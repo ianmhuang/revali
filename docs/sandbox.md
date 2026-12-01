@@ -136,6 +136,9 @@ the process limit to root (or to a user with `CAP_SYS_RESOURCE`), so
 `max_procs` has no effect when the sandbox runs as root. The local runner
 sets neither limit.
 `runner = "local"` uses a git worktree on the host with no isolation.
+The local runner records a step's standard output and standard error as one stream, in
+the order the step wrote them, as the wsl and ssh step logs do, so the end of a step's
+log, and the last 200 lines the diagnosis session reads, are what the step printed last.
 
 `runner = "ssh"` with `host = "<destination>"` does the same as `wsl` on a Linux
 host reached over ssh (a Windows host only with bash as its ssh shell; see
