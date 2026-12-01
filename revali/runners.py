@@ -301,7 +301,9 @@ class LocalRunner(Runner):
                     log("[%s] %s: %s" % (label, name, cmd))
                 start = time.monotonic()
                 try:
-                    r = run_shell(cmd, cwd=wt, timeout=timeout, log=None)
+                    # one stream, as in the wsl and ssh logs: the diagnosis prompt's tail
+                    # is then the last lines the step printed, whichever stream they took
+                    r = run_shell(cmd, cwd=wt, timeout=timeout, log=None, merge_stderr=True)
                     step = StepResult(
                         name=name,
                         cmd=cmd,

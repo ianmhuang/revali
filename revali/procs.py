@@ -339,18 +339,25 @@ def run_shell(
     timeout: Optional[float] = None,
     env: Optional[dict] = None,
     log: Optional[Callable[[str], None]] = None,
+    merge_stderr: bool = False,
 ) -> Result:
-    """Run a configured command string through the platform shell (lint/build/test lines)."""
+    """Run a configured command string through the platform shell (lint/build/test lines).
+    With `merge_stderr` standard error goes into standard output, in the order the command
+    wrote them, and `stderr` of the result is empty (the local runner's steps)."""
     start = time.monotonic()
     if log:
         log("$ " + cmd)
+    if merge_stderr:
+        streams = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
+    else:
+        streams = {"capture_output": True}
     try:
         proc = subprocess.run(
             cmd,
             shell=True,
             cwd=cwd,
             env=child_env(env),
-            capture_output=True,
+            **streams,
             text=True,
             encoding="utf-8",
             errors="replace",
