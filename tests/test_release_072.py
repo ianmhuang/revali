@@ -169,19 +169,8 @@ class AuditLows(unittest.TestCase):
         # review round 1 follow-up: the help text says what README's line says
         from revali.cli import build_parser
 
-        action = [a for a in build_parser()._actions if "--verbose" in a.option_strings][0]
-        self.assertIn("for a detached run, to logs/run.log", action.help)
-
-
-class ReleaseLabel(unittest.TestCase):
-    """review round 1 F2: a release change keeps `skip-changelog` with the audit's fixes"""
-
-    def test_releasing_says_so(self):
-        self.assertIn(
-            "carries `release: skip-changelog` in its change.md, also when it fixes the "
-            "audit's findings in the documents",
-            flat("docs", "releasing.md"),
-        )
+        shown = " ".join(build_parser().format_help().split())
+        self.assertIn("for a detached run, to logs/run.log", shown)
 
     def test_files_wsl_retries(self):
         text = flat("docs", "files.md")
@@ -219,6 +208,17 @@ class SandboxOrder(unittest.TestCase):
         text = flat("docs", "sandbox.md")
         self.assertIn("The order is that of the writes reaching the pipe", text)
         self.assertIn("shows that stream's lines when its buffer is written", text)
+
+
+class ReleaseLabel(unittest.TestCase):
+    """review round 1 F2: a release change keeps `skip-changelog` with the audit's fixes"""
+
+    def test_releasing_says_so(self):
+        self.assertIn(
+            "carries `release: skip-changelog` in its change.md, also when it fixes the "
+            "audit's findings in the documents",
+            flat("docs", "releasing.md"),
+        )
 
 
 if __name__ == "__main__":
