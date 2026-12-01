@@ -137,5 +137,6 @@ asks for it, and say so in `response-<n>.md`.
 
 ## Ending the day
 
-Run `revali status`; if a run is in progress, either wait for the stage to
-finish or `revali stop`. State resumes on the next `run`.
+Run `revali status`; if a run is in progress, either wait for the run to
+finish (`revali wait` until it returns something other than 4) or
+`revali stop`. State resumes on the next `run`.

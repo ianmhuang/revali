@@ -4,6 +4,47 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 0.7.2 - 2026-12-01
+
+The diagnosis session reads the end of a `local` runner step's output in the order the step
+wrote it, and a refusal of a diff as too large names the files it counted and the ones it
+left out (PR #125 and #126).
+
+Upgrading from 0.7.1:
+- PROMPT_VERSION goes from 20 to 21 (#126): on the `local` runner a step's standard error
+  goes into its standard output in the order written, as in the wsl and ssh logs, so the
+  diagnosis prompt's "(last $log_lines lines)" is what the step printed last and a long
+  standard error no longer pushes out the test runner's summary; this closes the 0.7.1
+  known issue. The local runner's step logs hold the same single stream.
+- #125: when preflight refuses a diff over `[review] max_diff_lines`, the lines under the
+  unchanged first line list the largest counted files with their line counts and the files
+  the count left out with the reason (`reviewer test` or `[review] exclude`). What is
+  counted is unchanged.
+- Unchanged: the `revali.toml` keys, the `defaults.toml` values, the exit codes, and the
+  layout of `state.json`.
+
+Documentation: docs/sandbox.md says the local runner records one stream (#126) and that its
+order is that of the writes reaching the pipe, so a stream a program buffers shows when its
+buffer is written (this release). From the 0.7.2 audit: README's `reset` line says it
+removes the reviewer's uncommitted test files a NEEDS_INFO or interrupted round left, its
+`archive` line that it deletes the merged local branch, and its `--verbose` line that a
+detached run echoes to logs/run.log; CONVENTIONS.md names the runner's session margins and
+the cancel margins of `procs.run` apart; docs/side-effects.md lists everything the summary
+comments on a repository that is not private carry; docs/files.md says `wsl-retries.log`
+has one line per retry of a wsl call; skill/SKILL.md says to wait for the run, not the
+stage, before ending the day; templates/CLAUDE-snippet.md (and revali's own CLAUDE.md) name
+the front matter fields `title`, `kind` and `author_model` among those to fill in; the
+`rerun_on_base` comment in templates/revali.toml says the same files run once more on the
+base tip when the reviewer's tests fail, as defaults.toml has it.
+
+Known issues:
+- prompts/review.md lists "Dependency manifests in the diff above" by each changed file's
+  current name, so a manifest the branch renames to a name no manifest pattern matches
+  (`setup.cfg` to `setup.cfg.bak`) is in the diff but not on the list. Fixing it changes the
+  prompt, which a release change does not do.
+- The two inexact sentences of the released 0.7.0 and 0.6.0 sections the 0.7.1 section
+  names stay as they are: released sections are not rewritten.
+
 ## 0.7.1 - 2026-11-24
 
 An existing test file that `[review] exclude` leaves out of the Reviewer's diff stays on

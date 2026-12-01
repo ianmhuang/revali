@@ -139,6 +139,9 @@ sets neither limit.
 The local runner records a step's standard output and standard error as one stream, in
 the order the step wrote them, as the wsl and ssh step logs do, so the end of a step's
 log, and the last 200 lines the diagnosis session reads, are what the step printed last.
+The order is that of the writes reaching the pipe: a program that buffers one stream
+(Python's standard output, when it is not a terminal and not flushed) shows that stream's
+lines when its buffer is written, as in the wsl and ssh logs.
 
 `runner = "ssh"` with `host = "<destination>"` does the same as `wsl` on a Linux
 host reached over ssh (a Windows host only with bash as its ssh shell; see

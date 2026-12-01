@@ -59,7 +59,8 @@ Things a linter cannot check; formatting is not listed.
   it.
 - What a user may want to change lives in [defaults.toml](defaults.toml), not in code:
   models, budgets, the stage and platform timeouts, paths. Internal timeouts and
-  margins (the `gh` and `git` calls, the runner's cancel margins), the default of
+  margins (the `gh` and `git` calls, the runner's session margins, the cancel margins of
+  `procs.run`), the default of
   `wait --timeout` and the fixed file names (`state.json`, `change.md`, `tests.md`,
   `config.toml`, ...) stay in code.
 - Files revali writes are read with `newline=""` and written with `newline="\n"` (LF);
