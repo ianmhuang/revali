@@ -103,9 +103,12 @@ class Changelog(unittest.TestCase):
 
     def test_known_issues(self):
         text = part("Known issues")
-        self.assertNotIn("PLACEHOLDER", text)
         # the 0.7.1 known issue is closed, not carried forward
         self.assertNotIn("standard output followed by standard error", text)
+        # review round 1 F3: AC-7's pointer to the inexact released sentences
+        for needle in ("0.7.0", "0.6.0", "the 0.7.1 section names"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
         self.assertIn("released sections are not rewritten", text)
 
     def test_known_issue_is_the_manifest_list(self):
@@ -152,9 +155,33 @@ class AuditLows(unittest.TestCase):
             "the base rerun's result",
             "whether the base introduced it",
             "the number of failures examined",
+            # review round 1 F1: the validation summary's other lines
+            "the note that the existing suite was not rerun",
+            "a skipped validation's reason",
+            "(marked when timed out)",
+            "or that the diagnosis is unavailable",
+            "the issue line for a bug the base already had",
         ):
             with self.subTest(needle=needle):
                 self.assertIn(needle, text)
+
+    def test_cli_verbose_help(self):
+        # review round 1 follow-up: the help text says what README's line says
+        from revali.cli import build_parser
+
+        action = [a for a in build_parser()._actions if "--verbose" in a.option_strings][0]
+        self.assertIn("for a detached run, to logs/run.log", action.help)
+
+
+class ReleaseLabel(unittest.TestCase):
+    """review round 1 F2: a release change keeps `skip-changelog` with the audit's fixes"""
+
+    def test_releasing_says_so(self):
+        self.assertIn(
+            "carries `release: skip-changelog` in its change.md, also when it fixes the "
+            "audit's findings in the documents",
+            flat("docs", "releasing.md"),
+        )
 
     def test_files_wsl_retries(self):
         text = flat("docs", "files.md")

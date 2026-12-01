@@ -141,10 +141,13 @@ stated.
   cost, the number of questions, finding ids with severity, kind and
   location, the previous findings' ids and status, counts of scope notes,
   changed existing test files (and how many are not justified) and
-  dependency changes, test files, AC coverage; for a validation the step
-  names with their exit codes and, on a FAIL, the failed step, the base
-  rerun's result, the diagnosis model and cause, whether the base
-  introduced it, and the number of failures examined); the full text stays
+  dependency changes, test files, AC coverage; for a validation the note
+  that the existing suite was not rerun, a skipped validation's reason,
+  the step names with their exit codes (marked when timed out) and, on a
+  FAIL, the failed step, the base rerun's result, the diagnosis model and
+  cause, whether the base introduced it, and the number of failures
+  examined, or that the diagnosis is unavailable, and the issue line for a
+  bug the base already had); the full text stays
   in the state directory. The
   PR body is change.md without its `Request` section on every repository,
   private or not (the user's verbatim words stay local; Goal, acceptance

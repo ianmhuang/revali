@@ -28,14 +28,16 @@ order is that of the writes reaching the pipe, so a stream a program buffers sho
 buffer is written (this release). From the 0.7.2 audit: README's `reset` line says it
 removes the reviewer's uncommitted test files a NEEDS_INFO or interrupted round left, its
 `archive` line that it deletes the merged local branch, and its `--verbose` line that a
-detached run echoes to logs/run.log; CONVENTIONS.md names the runner's session margins and
+detached run echoes to logs/run.log (and so does the `--verbose` help); CONVENTIONS.md names the runner's session margins and
 the cancel margins of `procs.run` apart; docs/side-effects.md lists everything the summary
 comments on a repository that is not private carry; docs/files.md says `wsl-retries.log`
 has one line per retry of a wsl call; skill/SKILL.md says to wait for the run, not the
 stage, before ending the day; templates/CLAUDE-snippet.md (and revali's own CLAUDE.md) name
 the front matter fields `title`, `kind` and `author_model` among those to fill in; the
 `rerun_on_base` comment in templates/revali.toml says the same files run once more on the
-base tip when the reviewer's tests fail, as defaults.toml has it.
+base tip when the reviewer's tests fail, as defaults.toml has it. docs/releasing.md says a
+release change keeps `release: skip-changelog` when it also fixes the audit's findings, as
+its changelog section records them (this release).
 
 Known issues:
 - prompts/review.md lists "Dependency manifests in the diff above" by each changed file's
