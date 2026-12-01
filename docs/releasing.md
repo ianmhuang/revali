@@ -103,6 +103,9 @@ there is used as written.
    - adds the new version and its date to `RELEASED` in tests/test_changelog.py, and the
      PR numbers its section must name to that test's list; nothing forces this, as the
      test checks only the tail of the list.
+   - carries `release: skip-changelog` in its change.md, also when it fixes the audit's
+     findings in the documents: the release's changelog section records those fixes, so
+     the generated notes need no line for the change itself.
 5. After the merge, and only on the maintainer's word: an annotated tag on the merge commit,
    pushed to origin, and the GitHub Release for it. The section's heading carries the tag's
    date; when the tag is made on another day than step 4 planned, a change that corrects the

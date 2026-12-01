@@ -23,7 +23,12 @@ def build_parser() -> argparse.ArgumentParser:
         prog=NAME,
         description="Review, validate and merge a feature branch with headless reviewer sessions.",
     )
-    parser.add_argument("--verbose", action="store_true", help="echo every command to the terminal")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="echo every command revali runs (to the terminal; for a detached run, to "
+        "logs/run.log)",
+    )
     parser.add_argument(
         "--version",
         action="version",

@@ -111,7 +111,7 @@ everything between them is automatic. Exit codes: `0` done / ready to merge,
 `1` pipeline error (not a verdict), `2` the Developer must act (fix, rebase,
 answer a question), `3` a human must decide, `4` (`wait` only) still running.
 
-Status: package version 0.7.1; [CHANGELOG.md](CHANGELOG.md) lists what each release
+Status: package version 0.7.2; [CHANGELOG.md](CHANGELOG.md) lists what each release
 contains. Verified end to end on a private GitHub repository with real Reviewer sessions
 and real WSL and ssh sandboxes ([docs/sandbox.md](docs/sandbox.md) has the record);
 revali reviews its own changes on this public one.
@@ -141,13 +141,13 @@ python <revali dir>/revali.py merge                    # after READY TO MERGE (d
 python <revali dir>/revali.py run --dry-run | --foreground   # what a run would do, sending nothing | run in this process
 python <revali dir>/revali.py status [--branch <b>]    # stage, last message, rounds, fix cycles, cost (per round too), PR
 python <revali dir>/revali.py stop                     # kill this working tree's run, or record a run that died as stopped
-python <revali dir>/revali.py reset                    # drop the branch's state.json, keep its files
+python <revali dir>/revali.py reset                    # drop the branch's state.json, keep its review files; removes the reviewer's uncommitted test files a NEEDS_INFO or interrupted round left
 python <revali dir>/revali.py clean <branch>           # delete a branch's state directory
-python <revali dir>/revali.py archive [--branch <b>]   # record a PR merged or closed without revali merge, archive its files
+python <revali dir>/revali.py archive [--branch <b>]   # record a PR merged or closed without revali merge, delete the merged local branch, archive its files
 python <revali dir>/revali.py release <v> [--notes <line>] [--dry-run]   # on the pushed tip of the base branch (or of [project] release_branch), no check run failed or running (none: released with a note): tag v<v>, push it, publish the GitHub Release
 python <revali dir>/revali.py stats                    # the run history per repository: first-try pass rate, rounds, cost
 python <revali dir>/revali.py version                  # the version; --version prints the same line
-python <revali dir>/revali.py --verbose <command>      # echo every command revali runs to the terminal
+python <revali dir>/revali.py --verbose <command>      # echo every command revali runs (to the terminal; for a detached run, to logs/run.log)
 ```
 
 What a run does, in order: preflight (ending with the existing suite in the sandbox
