@@ -94,7 +94,9 @@ class Changelog(unittest.TestCase):
                 self.assertIn(needle, text)
 
     def test_the_prompt_version_upgrading_names_is_the_code_s(self):
-        self.assertEqual(PROMPT_VERSION, "21")
+        # "21" when 0.7.2 was released; a later bump (22, fix/manifest-rename-list) keeps the
+        # released section's number true for its own release
+        self.assertGreaterEqual(int(PROMPT_VERSION), 21)
 
     def test_the_heading_upgrading_quotes_is_still_there(self):
         self.assertIn(

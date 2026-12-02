@@ -157,8 +157,23 @@ def modified_tests_value(ctx: Context, exclude: List[str], drop: Collection[str]
     return ", ".join(out) or "(none)"
 
 
-def manifests_touched(ctx: Context) -> List[str]:
-    return [p for p in ctx.changed_files if gitops.matches_any(p, MANIFEST_PATTERNS)]
+# a manifest the branch renames: its old name, then the new one
+RENAMED_MANIFEST = "%s (renamed to %s)"
+
+
+def manifests_touched(ctx: Context, exclude: List[str], drop: Collection[str]) -> List[str]:
+    """The prompt's list of the dependency manifests in the review's diff, in git's order: a
+    changed file whose name, or either name of a rename, matches MANIFEST_PATTERNS, so a
+    manifest renamed to a name no pattern matches is still listed. A rename is listed as
+    RENAMED_MANIFEST, any other file by its name. A file the review's diff leaves out
+    (`gitops.left_out`) is not listed."""
+    out = []
+    for _status, names in gitops.name_status(ctx.base_ref, "HEAD", ctx.repo_root):
+        if gitops.left_out(names, exclude, drop):
+            continue
+        if any(gitops.matches_any(n, MANIFEST_PATTERNS) for n in names):
+            out.append(RENAMED_MANIFEST % names if len(names) > 1 else names[0])
+    return out
 
 
 def _prior_findings_section(rdir: str, round_no: int) -> str:
@@ -517,7 +532,7 @@ def build_prompt(
         "exclude": ", ".join(cfg.review.exclude) or "(nothing)",
         "excluded_files": ", ".join(ctx.excluded_files) or "(none)",
         "modified_tests": modified_tests_value(ctx, exclude, drop),
-        "manifests": ", ".join(manifests_touched(ctx)) or "(none)",
+        "manifests": ", ".join(manifests_touched(ctx, exclude, drop)) or "(none)",
         "related_docs_section": _related_docs_section(ctx, diff, exclude, drop),
         "prior_section": _prior_findings_section(rdir, round_no),
         "response_section": _response_section(rdir, round_no),

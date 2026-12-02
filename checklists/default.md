@@ -23,4 +23,6 @@ confidential material as item 3 describes, in which case they are `security`.
 9. The PR's release label (change.md's `release:`, else the label its kind
    maps to) fits the diff: `internal` or `skip-changelog` on a change a user
    of the project can notice (a behaviour, an interface, a document a user
-   reads) is a finding.
+   reads) is a finding. The change that releases a version may carry
+   `skip-changelog` also when it fixes documents a user reads (the audit's
+   findings), since the release's changelog section records those fixes.
