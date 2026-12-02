@@ -149,7 +149,8 @@ class SideEffects(unittest.TestCase):
         """AC-5"""
         text = flat(raw("docs", "side-effects.md"))
         self.assertIn(
-            "when several platforms are listed, the validation summary has one "
+            "when several platforms are listed and the validation is not skipped as a whole, "
+            "the validation summary has one "
             "`### <platform>: RESULT` block per platform, with that platform's step exit "
             "codes and, on a FAIL, the lines above for that platform, or its skipped reason",
             text,

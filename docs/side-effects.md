@@ -147,10 +147,11 @@ stated.
   FAIL, the failed step, the base rerun's result, the diagnosis model and
   cause, whether the base introduced it, and the number of failures
   examined, or that the diagnosis is unavailable, and the issue line for a
-  bug the base already had); when several platforms are listed, the
-  validation summary has one `### <platform>: RESULT` block per platform,
-  with that platform's step exit codes and, on a FAIL, the lines above for
-  that platform, or its skipped reason. The full text stays in the state
+  bug the base already had); when several platforms are listed and the
+  validation is not skipped as a whole, the validation summary has one
+  `### <platform>: RESULT` block per platform, with that platform's step
+  exit codes and, on a FAIL, the lines above for that platform, or its
+  skipped reason. The full text stays in the state
   directory. The PR body is change.md without its `Request` section on every repository,
   private or not (the user's verbatim words stay local; Goal, acceptance
   criteria, Out of scope, Dependencies, What, Why and the status table are
