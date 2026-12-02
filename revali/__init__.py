@@ -6,7 +6,7 @@ CONFIG_VERSION = 1
 STATE_VERSION = 11  # 11: `validated_sha`; 10: stage `closed`, `merged_outside`
 # bumped when the reviewer's prompt as revali renders it, its schema or a checklist changes: a
 # file under prompts/, schemas/ or checklists/, or the code that fills the prompt
-PROMPT_VERSION = "21"
+PROMPT_VERSION = "22"
 
 # Exit codes shared by every subcommand.
 EXIT_OK = 0  # done / ready to merge
