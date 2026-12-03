@@ -38,15 +38,14 @@ the existing suite, and the merge waits for the result. Three roles take part.
 **Why separate sessions.** Each role runs in its own session with its own
 inputs, so nobody grades their own work: the Reviewer gets change.md (the request, the
 acceptance criteria and the Developer's What and Why), the diff and the documents the diff
-concerns, not the Developer's session, the Validator is a test run, not an opinion, and the diagnosis session gets change.md, tests.md, the
-Reviewer's test files, the failing step's output, the base rerun and the other platforms'
-outcomes, with read-only
-access to the repository, but neither the Developer's nor the Reviewer's reasoning. The models can differ by tier (`auto` puts the Reviewer one tier
-above the Developer) and, at the engine seam, by vendor
-(only `claude` exists today). Fresh context removes the author's bias toward
-its own change, not the blind spots the models share, which is why
-`revali stats` tracks the first-try pass rate. The full argument is in
-[docs/workflow.md](docs/workflow.md).
+concerns, not the Developer's session; the Validator is a test run, not an opinion; and the
+diagnosis session gets change.md, tests.md, the Reviewer's test files, the failing step's
+output, the base rerun and the other platforms' outcomes, with read-only access to the
+repository, but neither the Developer's session nor the Reviewer's. The models can differ by
+tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine seam, by
+vendor (only `claude` exists today). Fresh context removes the author's bias toward its own
+change, not the blind spots the models share, which is why `revali stats` tracks the
+first-try pass rate. The full argument is in [docs/workflow.md](docs/workflow.md).
 
 ```mermaid
 sequenceDiagram

@@ -24,11 +24,12 @@ Documentation: docs/side-effects.md says that, when several platforms are listed
 validation is not skipped as a whole, the validation summary comment has one
 `### <platform>: RESULT` block per platform (#128). From the 0.7.3 audit: README and
 docs/workflow.md say the Reviewer gets change.md, the Developer's What and Why included,
-and not the Developer's session; docs/sandbox.md and docs/configuration.md say only the
-preflight of `revali run` probes the runners, `revali preflight` and `run --dry-run` none;
-templates/change.md, skill/SKILL.md and docs/workflow.md say that inside an AC's text only
-a list item or an `AC-n:` line that starts like an AC stops preflight, so `-AC-2 text`
-right under an AC joins its text.
+and not the Developer's session, and that the diagnosis session gets neither session;
+docs/sandbox.md and docs/configuration.md say only the preflight of `revali run` probes
+the runners, `revali preflight` and `run --dry-run` none; templates/change.md,
+skill/SKILL.md and docs/workflow.md say that inside an AC's text only a list item or an
+`AC-n:` line that starts like an AC stops preflight, so `-AC-2 text` right under an AC
+joins its text.
 
 Known issues:
 - None new. The 0.7.2 section still lists the manifest gap this release closes: released

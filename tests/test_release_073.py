@@ -113,9 +113,30 @@ class Changelog(unittest.TestCase):
             "`### <platform>: RESULT` block per platform", flat("docs", "side-effects.md")
         )
 
+    def test_documentation_names_the_audit_fixes(self):  # review round 1 F1
+        text = part("Documentation:")
+        for needle in (
+            "From the 0.7.3 audit:",
+            # the Reviewer's and the diagnosis session's inputs
+            "README and docs/workflow.md say the Reviewer gets change.md, the Developer's "
+            "What and Why included, and not the Developer's session",
+            "the diagnosis session gets neither session",
+            # the probe
+            "docs/sandbox.md and docs/configuration.md say only the preflight of "
+            "`revali run` probes the runners, `revali preflight` and `run --dry-run` none",
+            # the AC rule
+            "templates/change.md, skill/SKILL.md and docs/workflow.md say that inside an "
+            "AC's text only a list item or an `AC-n:` line",
+            "`-AC-2 text` right under an AC joins its text",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
+
     def test_known_issues(self):
         text = part("Known issues")
         self.assertIn("None new", text)
+        # review round 1 follow-up 3: the 0.7.2 section's known issue stays there
+        self.assertIn("The 0.7.2 section still lists the manifest gap this release closes", text)
         self.assertIn("released sections are not rewritten", text)
 
 
@@ -133,6 +154,10 @@ class AuditLows(unittest.TestCase):
                     text,
                 )
                 self.assertNotIn("not the Developer's reasoning", text)
+                # review round 1 follow-up 1: the diagnosis session's clause in the same
+                # sentence
+                self.assertIn("neither the Developer's session nor the Reviewer's", text)
+                self.assertNotIn("nor the Reviewer's reasoning", text)
 
     def test_reviewer_prompt_carries_the_whole_change_md(self):
         self.assertIn("$change_md", raw("prompts", "review.md"))
