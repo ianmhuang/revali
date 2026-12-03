@@ -15,8 +15,8 @@ AC-4: the PROMPT_VERSION step the section gives starts where the previous sectio
 AC-7: the tests of tests/test_release_073.py read the documents with their whitespace folded
       and look the changelog headings up, so they go on passing when the section or a
       corrected document is wrapped elsewhere and once a later release adds its section
-      above this one; they fail when the section loses its parts, and they depend on what
-      `changedoc.parse` does.
+      above this one; they fail when the section loses its parts or any one of its
+      sentences (each statement has a test), and they depend on what `changedoc.parse` does.
 
 The version is compared as numbers and the changelog headings are looked up, so no assert
 call here holds a literal of the current version: this file is not one of the version pins
@@ -49,6 +49,8 @@ RELEASED_BLOB = "5924ffc038ea70d991854c28b9234e02752a3cff"
 # AC-4: the step of PROMPT_VERSION this release's section states
 PROMPT_STEP = (21, 22)
 STEP = re.compile(r"PROMPT_VERSION goes from (\d+) to (\d+)")
+# AC-7: where one sentence of a paragraph ends and the next begins
+SENTENCE_END = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 # the tests docs/releasing.md step 4 names as the pins of the version
 PINS = ("tests/test_docs_split.py", "tests/test_review_docssplit.py")
 # AC-6: the documents the audit's lows were fixed in
@@ -349,6 +351,37 @@ class TheReleaseTestsKeepPassing(unittest.TestCase):
         self.assertEqual(headings(text), headings(self.text))
         result = run_module(RELEASE_TESTS, {CHANGELOG: text})
         self.assertNotEqual(problems(result).strip(), "")
+
+    def test_they_fail_when_the_section_loses_any_one_sentence(self):
+        # round 2: each statement of the section has a test, so no sentence of it can be
+        # deleted with the release's tests still passing (round 1 F1 was one that could)
+        paragraphs = self.body.strip("\n").split("\n\n")
+        self.assertGreater(len(paragraphs), 1, paragraphs)
+        dropped = 0
+        for at, paragraph in enumerate(paragraphs):
+            sentences = SENTENCE_END.split(paragraph)
+            for skip, sentence in enumerate(sentences):
+                with self.subTest(dropped=fold(sentence)[:60]):
+                    kept = " ".join(sentences[:skip] + sentences[skip + 1 :])
+                    others = paragraphs[:at] + ([kept] if kept else []) + paragraphs[at + 1 :]
+                    text = with_section(self.text, "\n" + "\n\n".join(others) + "\n")
+                    # only the section changed: the preamble and the released sections are
+                    # as they were, so a failure is about the sentence that is gone
+                    self.assertEqual(headings(text), headings(self.text))
+                    self.assertEqual(
+                        text[: text.index("\n## ")], self.text[: self.text.index("\n## ")]
+                    )
+                    self.assertEqual(
+                        text[text.index("\n" + PREVIOUS + "\n") :],
+                        self.text[self.text.index("\n" + PREVIOUS + "\n") :],
+                    )
+                    self.assertNotIn(fold(sentence), fold(new_section(text)))
+                    result = run_module(RELEASE_TESTS, {CHANGELOG: text})
+                    self.assertGreater(result.testsRun, 0)
+                    self.assertNotEqual(problems(result).strip(), "")
+                    dropped += 1
+        # the lead and at least two sentences in each of the parts after it
+        self.assertGreater(dropped, len(paragraphs))
 
     def test_they_fail_when_the_released_sections_change(self):
         # one more line at the end of the file: the oldest released section is not as it was
