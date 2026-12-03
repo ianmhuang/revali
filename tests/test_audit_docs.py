@@ -25,7 +25,9 @@ class DiagnosisInput(unittest.TestCase):
                     "the diagnosis session gets change.md, tests.md",
                     "Reviewer's test files",
                     "read-only",
-                    "neither the Developer's nor the Reviewer's reasoning",
+                    # release/0.7.3: change.md carries the Developer's What and Why, so the
+                    # documents name the sessions the diagnosis does not get
+                    "neither the Developer's session nor the Reviewer's",
                 ):
                     self.assertIn(phrase, doc)
         self.assertIn(

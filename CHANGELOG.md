@@ -4,6 +4,37 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 0.7.3 - 2026-12-03
+
+The Reviewer's prompt lists a dependency manifest the branch renames under both of its
+names, which closes the 0.7.2 known issue (PR #128).
+
+Upgrading from 0.7.2:
+- PROMPT_VERSION goes from 21 to 22 (#128): the prompt line "Dependency manifests in the
+  diff above" lists a changed file when its name, or either name of a rename, matches a
+  manifest pattern, and writes a rename `<old> (renamed to <new>)`, so a manifest renamed to
+  a name no pattern matches (`setup.cfg` to `setup.cfg.bak`) is on the list; a manifest the
+  review's diff leaves out is still not. Checklist item 9 lets the change that releases a
+  version carry `skip-changelog` also when it fixes the audit's findings, as the release's
+  changelog section records them.
+- Unchanged: the `revali.toml` keys, the `defaults.toml` values, the exit codes, and the
+  layout of `state.json`.
+
+Documentation: docs/side-effects.md says that, when several platforms are listed and the
+validation is not skipped as a whole, the validation summary comment has one
+`### <platform>: RESULT` block per platform (#128). From the 0.7.3 audit: README and
+docs/workflow.md say the Reviewer gets change.md, the Developer's What and Why included,
+and not the Developer's session, and that the diagnosis session gets neither session;
+docs/sandbox.md and docs/configuration.md say only the preflight of `revali run` probes
+the runners, `revali preflight` and `run --dry-run` none; templates/change.md,
+skill/SKILL.md and docs/workflow.md say that inside an AC's text only a list item or an
+`AC-n:` line that starts like an AC stops preflight, so `-AC-2 text` right under an AC
+joins its text.
+
+Known issues:
+- None new. The 0.7.2 section still lists the manifest gap this release closes: released
+  sections are not rewritten.
+
 ## 0.7.2 - 2026-12-01
 
 The diagnosis session reads the end of a `local` runner step's output in the order the step
