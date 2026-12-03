@@ -164,6 +164,27 @@ def locate(cwd: str, base_override: str = "", log: Optional[RunLog] = None) -> C
     return ctx
 
 
+def guard_problems(ctx: Context) -> List[str]:
+    """`[validate] guard_tests`: each entry a file HEAD holds, and every listed platform's
+    new_test a command with `{files}` to add them to. Checked by preflight only, so `reset`
+    still runs on a branch whose guard file is gone."""
+    guards = ctx.cfg.validate.guard_tests
+    if not guards:
+        return []
+    problems = []
+    for path in guards:
+        if path not in gitops.committed_under(ctx.repo_root, path):
+            problems.append("validate.guard_tests: %s is not a file in HEAD" % path)
+    for name in ctx.cfg.project.platforms:
+        plat = ctx.cfg.validate.platforms.get(name)
+        if plat is not None and not wants_files(plat.new_test):
+            problems.append(
+                "validate.guard_tests is set but validate.%s.new_test has no {files} to add "
+                "them to" % name
+            )
+    return problems
+
+
 def dirty_tree_problem(root: str, state_dir: str, tolerate: Sequence[str] = ()) -> str:
     """The clean-tree refusal for `root`, or "" when the tree is clean. Changes under
     `state_dir` never count; `tolerate` lists paths that may be dirty: the reviewer's own
@@ -442,6 +463,9 @@ def preflight(
     lists the paths the clean-tree check accepts dirty (see check_tree).
     """
     ctx = locate(cwd, base_override, log)
+    problems = guard_problems(ctx)
+    if problems:
+        raise Stop(EXIT_ERROR, "before revali can run:\n  - " + "\n  - ".join(problems))
     ctx.dry_run = dry_run
     ctx.say("repo %s, branch %s, revali %s" % (ctx.repo_root, ctx.branch, build()))
     if before_tree is not None:

@@ -5,7 +5,7 @@ import string
 import threading
 import time
 from dataclasses import dataclass, field, replace
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from revali import EXIT_ERROR, engines, gitops, models
 from revali.config import PlatformCfg, listed_platform
@@ -86,6 +86,7 @@ class ValidationOutcome:
     section_md: str = ""
     skipped_reason: str = ""
     suite_note: str = ""  # why the existing suite was not rerun, when it was not
+    guard_note: str = ""  # the [validate] guard_tests new_test ran, when it ran any
     base_rerun: Optional[BaseRerun] = None  # set on FAIL
     issue: Optional[IssueRef] = None  # the issue for a pre-existing bug, when one applies
     # the platform this outcome is for, set only when several are listed; it names the
@@ -327,6 +328,15 @@ def with_note(stop: Stop, note: str) -> Stop:
     return Stop(stop.exit_code, message, cost=stop.cost)
 
 
+def guard_files(ctx: Context, test_files: List[str]) -> List[str]:
+    """The `[validate] guard_tests` validation adds to new_test's `{files}`: none when no
+    reviewer file is named (new_test is skipped then), and none already among the reviewer's
+    files. Preflight made sure every listed platform's new_test takes `{files}`."""
+    if not test_files:
+        return []
+    return [g for g in ctx.cfg.validate.guard_tests if g not in test_files]
+
+
 def baseline_reusable(ctx: Context, state: State) -> str:
     """The baseline commit when the existing suite validation would run is the one the
     baseline already ran: `[validate] reuse_baseline` is on, the baseline passed on a commit
@@ -371,7 +381,18 @@ def run_validation(
     tags = names if several(ctx) else [""]
     if suite_note and log and several(ctx) and ctx.doc.kind != "docs":
         log.stage("validate", suite_note)
-    parts = [_validate_on(ctx, state, rdir, log, number, tag, which, suite_note) for tag in tags]
+    guards = guard_files(ctx, list(state.test_files))
+    guard_note = (
+        "guard tests run with the new tests ([validate] guard_tests): %s" % ", ".join(guards)
+        if guards
+        else ""
+    )
+    if guard_note and log and ctx.doc.kind != "docs":
+        log.stage("validate", guard_note)
+    parts = [
+        _validate_on(ctx, state, rdir, log, number, tag, which, suite_note, guards, guard_note)
+        for tag in tags
+    ]
     round_no = max(1, len(state.rounds))
     for part in parts:
         if part.result != FAIL:
@@ -472,16 +493,25 @@ def _validate_on(
     tag: str,
     which: List[str],
     suite_note: str,
+    guards: Sequence[str] = (),
+    guard_note: str = "",
 ) -> ValidationOutcome:
-    """One platform's sandbox session; `tag` is its name when several are listed, else ""."""
-    outcome = ValidationOutcome(number=number, result=PASS, platform=tag, suite_note=suite_note)
+    """One platform's sandbox session; `tag` is its name when several are listed, else "".
+    `guards` are added to new_test's `{files}` after the reviewer's files."""
+    outcome = ValidationOutcome(
+        number=number, result=PASS, platform=tag, suite_note=suite_note, guard_note=guard_note
+    )
     if ctx.doc.kind == "docs":
         outcome.skipped_reason = "kind docs: nothing to run"
         return outcome
     on = _on(tag)
     # new_test names every reviewer file on the branch when it asks for {files}
     steps = steps_with_files(
-        platform(ctx, tag), which, list(state.test_files), log.stage if log else None, "validate"
+        platform(ctx, tag),
+        which,
+        list(state.test_files) + list(guards),
+        log.stage if log else None,
+        "validate",
     )
     if not any(name in ("test", "new_test") for name, _ in steps):
         # `test` is empty and new_test (required by preflight) was skipped: `{files}` had no
@@ -862,6 +892,8 @@ def render_section(ctx: Context, o: ValidationOutcome) -> str:
         return "\n".join(out)
     if o.suite_note:
         out += ["", o.suite_note]
+    if o.guard_note:
+        out += ["", o.guard_note]
     if len(o.platforms) > 1:
         for p in o.platforms:
             out += ["", "### %s: %s" % (p.platform, p.result)]
@@ -939,6 +971,8 @@ def render_section_summary(o: ValidationOutcome, state_dir: str) -> str:
         return "\n".join(out)
     if o.suite_note:
         out += [o.suite_note, ""]
+    if o.guard_note:
+        out += [o.guard_note, ""]
     if len(o.platforms) > 1:
         for p in o.platforms:
             out += ["### %s: %s" % (p.platform, p.result), ""]

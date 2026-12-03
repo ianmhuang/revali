@@ -135,6 +135,8 @@ class ValidateCfg:
     issue_on: bool = False  # open a GitHub issue when a failure is diagnosed as a pre-existing bug
     issue_assignee: str = ""  # "author" (the PR author's gh login) or "" (nobody)
     issue_template: str = ""  # empty = templates/issue.md shipped with revali
+    # suite test files that run next to the reviewer's tests in every validation
+    guard_tests: List[str] = field(default_factory=list)
     platforms: dict = field(default_factory=dict)  # name -> PlatformCfg
 
 
@@ -637,6 +639,20 @@ def parse_project_config(
         problems.append(
             'validate.issue_assignee must be "author" or "" (got %r)' % validate.issue_assignee
         )
+    guards = []
+    for entry in validate.guard_tests:
+        if (
+            not _repo_relative(entry)
+            or not _plain_dir(entry)
+            or any(p != p.strip() for p in re.split(r"[\\/]", entry))
+        ):
+            problems.append(
+                "validate.guard_tests must list files inside the repository, relative to its "
+                "root (got %r)" % (entry,)
+            )
+        elif _plain_dir(entry) not in guards:
+            guards.append(_plain_dir(entry))
+    validate.guard_tests = guards
     for name in sorted({p for p in project.platforms if project.platforms.count(p) > 1}):
         problems.append("project.platforms lists '%s' more than once" % name)
     if merge.auto_merge:

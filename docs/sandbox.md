@@ -40,6 +40,9 @@ the same tree (every commit since the baseline is a reviewer test commit
 touching only `test_dir`; `[validate] reuse_baseline = false` disables
 this), and says so in the log, in `tests.md` and in the PR comment; a fix
 round, an author commit or a rewritten history brings the full suite back.
+Test files of the suite that check the test files themselves, listed in `[validate]
+guard_tests`, are added to validation's `{files}` after the reviewer's files, so they run
+next to the new tests in either case ([configuration.md](configuration.md)).
 When validation fails in `new_test`, the reviewer's test files are run once
 more on the base tip (the commit preflight compared the branch against),
 copied into a sandbox clone of that commit, with `setup` and `build` first,
