@@ -142,7 +142,8 @@ stated.
   location, the previous findings' ids and status, counts of scope notes,
   changed existing test files (and how many are not justified) and
   dependency changes, test files, AC coverage; for a validation the note
-  that the existing suite was not rerun, a skipped validation's reason,
+  that the existing suite was not rerun, the note naming the `[validate]
+  guard_tests` files that ran with the new tests, a skipped validation's reason,
   the step names with their exit codes (marked when timed out) and, on a
   FAIL, the failed step, the base rerun's result, the diagnosis model and
   cause, whether the base introduced it, and the number of failures

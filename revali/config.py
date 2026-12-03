@@ -388,6 +388,17 @@ def _plain_dir(value: str) -> str:
     return "/".join(p for p in re.split(r"[\\/]", value) if p not in ("", "."))
 
 
+def _repo_path(value) -> str:
+    """`value` as a "/" separated path inside the repository without `.` parts, or "" when
+    it is not one: not a string, absolute, through `..`, nothing but `.` parts, or a part
+    with surrounding spaces (`tests ` would match no path)."""
+    if not _repo_relative(value):
+        return ""
+    if any(p != p.strip() for p in re.split(r"[\\/]", value)):
+        return ""
+    return _plain_dir(value)
+
+
 def _single_component(value: str) -> bool:
     return bool(value) and value not in (".", "..") and "/" not in value and "\\" not in value
 
@@ -641,31 +652,23 @@ def parse_project_config(
         )
     guards = []
     for entry in validate.guard_tests:
-        if (
-            not _repo_relative(entry)
-            or not _plain_dir(entry)
-            or any(p != p.strip() for p in re.split(r"[\\/]", entry))
-        ):
+        path = _repo_path(entry)
+        if not path:
             problems.append(
                 "validate.guard_tests must list files inside the repository, relative to its "
                 "root (got %r)" % (entry,)
             )
-        elif _plain_dir(entry) not in guards:
-            guards.append(_plain_dir(entry))
+        elif path not in guards:
+            guards.append(path)
     validate.guard_tests = guards
     for name in sorted({p for p in project.platforms if project.platforms.count(p) > 1}):
         problems.append("project.platforms lists '%s' more than once" % name)
     if merge.auto_merge:
         warnings.append("merge.auto_merge is ignored in this version; merges stay manual")
         merge.auto_merge = False
-    test_dir_parts = re.split(r"[\\/]", project.test_dir)
-    if (
-        _repo_relative(project.test_dir)
-        and _plain_dir(project.test_dir)
-        and all(p == p.strip() for p in test_dir_parts)  # `tests ` would match no path
-    ):
+    if _repo_path(project.test_dir):
         # one spelling for every `under_test_dir` caller, the prompt and the write permission
-        project.test_dir = _plain_dir(project.test_dir)
+        project.test_dir = _repo_path(project.test_dir)
     else:
         problems.append(
             "project.test_dir must be a directory inside the repository, relative to its root "

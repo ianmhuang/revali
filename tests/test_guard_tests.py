@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from revali import EXIT_ERROR, EXIT_OK
 from revali.validate import guard_files
-from tests.helpers import RepoCase, claude_entry, run_cli
+from tests.helpers import RepoCase, claude_entry, git, run_cli
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGS = ".revali/feature__mul/logs"
@@ -127,12 +127,16 @@ class TheBaseRerunLeavesThemOut(GuardCase):
 
 class PreflightRefuses(GuardCase):
     def assert_refused(self, needle):
-        for args in (["preflight"], ["run", "--dry-run"]):
+        for args in (["preflight"], ["run", "--dry-run"], ["run", "--foreground"]):
             with self.subTest(args=args):
                 code, out = run_cli(args)
                 self.assertEqual(code, EXIT_ERROR, out)
                 self.assertIn(needle, out)
-        self.assertEqual(self.fake_calls("gh-pr-create"), [])
+        # stopped before anything was pushed or a PR opened
+        self.assertEqual(git(["ls-remote", "--heads", "origin", "feature/mul"], self.repo), "")
+        self.assertEqual(
+            [c for c in self.fake_calls("gh") if c["argv"][:2] == ["pr", "create"]], []
+        )
 
     def test_a_path_outside_the_repository(self):
         for entry in ("../outside.py", "/abs/test.py", "C:/abs/test.py", " tests/x.py", ""):
