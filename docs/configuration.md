@@ -52,8 +52,9 @@ so a Windows machine over ssh needs bash as sshd's default shell (Git Bash,
 say) with git and coreutils `timeout` on its PATH, which is what
 preflight's probe checks; revali does not check the remote system itself,
 and has not been run against such a host. A `linux` table takes any
-runner, `local` on a Windows host included. Preflight probes the runner of
-every listed platform in list order (a dry run probes none) and stops at
+runner, `local` on a Windows host included. The preflight of `revali run` probes
+the runner of every listed platform in list order (`revali preflight` and
+`run --dry-run` probe none) and stops at
 the first that cannot start, naming it (`validate.<name>: ...`) when more
 than one platform is listed. The baseline and every validation
 run on every listed platform, one after another in list order: the

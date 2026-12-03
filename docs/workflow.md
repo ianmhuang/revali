@@ -9,9 +9,9 @@ To install revali first, see Installing revali below.
 
 Each role runs in its own session with its own inputs, so nobody grades
 their own work: the Developer never reviews the change it wrote; the
-Reviewer gets the acceptance criteria, the diff and the documents the diff
-concerns, not the Developer's reasoning, and derives its tests from the
-criteria; the Validator is a test
+Reviewer gets change.md (the request, the acceptance criteria and the
+Developer's What and Why), the diff and the documents the diff concerns, not
+the Developer's session, and derives its tests from the criteria; the Validator is a test
 run, not an opinion; the diagnosis session gets change.md, tests.md, the
 Reviewer's test files, the failing step's command and output, the rerun on the base
 tip and the other platforms' outcomes, and reads the repository read-only, but gets
@@ -46,7 +46,8 @@ on over the lines after it, indented continuation lines or unindented ones, up
 to a blank line, a `## ` section heading or a list item indented no deeper than the AC. Only
 the Acceptance criteria section is checked: any other line in it that starts like an AC
 (`- **AC-3**: ...`, `- AC-3 text`, `1. AC-4: ...`) stops preflight with exit 1,
-listed with the line's number among the other change.md problems; a paragraph
+listed with the line's number among the other change.md problems (inside an AC's text only a
+list item or an `AC-n:` line does, so `-AC-2 text` right under an AC joins it); a paragraph
 that merely begins with an AC id, without a bullet or a colon, is prose.
 Preflight's `ok:` line lists the ids it parsed, so a criterion that was not
 read is visible before anything is pushed.

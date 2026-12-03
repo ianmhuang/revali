@@ -44,7 +44,8 @@ project's CLAUDE.md says so; see `templates/CLAUDE-snippet.md`).
      (`- AC-2 (PR #30 F1): text`) is fine, and continuation lines, indented
      or not, join the AC's text up to a blank line, a `## ` section heading or a
      list item indented no deeper than it. In that section, any other line that starts like an
-     AC stops preflight; other sections are not checked. A paragraph
+     AC stops preflight (inside an AC's text only a list item or an `AC-n:` line does, so
+     `-AC-2 text` right under an AC joins it); other sections are not checked. A paragraph
      that merely begins with an AC id, without a bullet or a colon, is prose.
    - `Out of scope`, `Dependencies`.
    Leave `What` and `Why` for phase 2.

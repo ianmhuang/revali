@@ -36,9 +36,9 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | An audit of every document against the code before a release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
 
 **Why separate sessions.** Each role runs in its own session with its own
-inputs, so nobody grades their own work: the Reviewer gets the acceptance
-criteria, the diff and the documents the diff concerns, not the Developer's reasoning, the Validator is a
-test run, not an opinion, and the diagnosis session gets change.md, tests.md, the
+inputs, so nobody grades their own work: the Reviewer gets change.md (the request, the
+acceptance criteria and the Developer's What and Why), the diff and the documents the diff
+concerns, not the Developer's session, the Validator is a test run, not an opinion, and the diagnosis session gets change.md, tests.md, the
 Reviewer's test files, the failing step's output, the base rerun and the other platforms'
 outcomes, with read-only
 access to the repository, but neither the Developer's nor the Reviewer's reasoning. The models can differ by tier (`auto` puts the Reviewer one tier
@@ -111,7 +111,7 @@ everything between them is automatic. Exit codes: `0` done / ready to merge,
 `1` pipeline error (not a verdict), `2` the Developer must act (fix, rebase,
 answer a question), `3` a human must decide, `4` (`wait` only) still running.
 
-Status: package version 0.7.2; [CHANGELOG.md](CHANGELOG.md) lists what each release
+Status: package version 0.7.3; [CHANGELOG.md](CHANGELOG.md) lists what each release
 contains. Verified end to end on a private GitHub repository with real Reviewer sessions
 and real WSL and ssh sandboxes ([docs/sandbox.md](docs/sandbox.md) has the record);
 revali reviews its own changes on this public one.

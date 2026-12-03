@@ -155,9 +155,10 @@ whitespace). `host` is anything `ssh` accepts, so user, port and key belong
 in `~/.ssh/config`; `connect_timeout_s` and `transfer_timeout_min` bound the
 connection and each scp transfer. Every call runs with
 `BatchMode=yes`: nothing prompts, so key-based login must already work and
-the host key must be known (run `ssh <host>` once by hand). Preflight probes
-the host (reachable, git, bash and coreutils `timeout` present) before anything is pushed;
-the same probe runs inside the WSL distro for `runner = "wsl"`. The ssh runner was
+the host key must be known (run `ssh <host>` once by hand). The preflight of `revali run`
+probes the host (reachable, git, bash and coreutils `timeout` present) before anything is
+pushed, and `revali preflight` and `run --dry-run` probe none; the same probe runs inside
+the WSL distro for `runner = "wsl"`. The ssh runner was
 verified against sshd inside WSL (`ListenAddress 127.0.0.1`, a non-default
 port, key-only login); on Ubuntu 24.04 `Port` in `sshd_config` is ignored
 while `ssh.socket` is active, so disable the socket and enable `ssh.service`
