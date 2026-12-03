@@ -98,6 +98,17 @@ only). A fix round, an author commit or a
 rebase brings the full suite back; `revali reset` makes the next run redo
 the baseline, after which validation may reuse it again. Set the key to
 false to run the suite every time.
+`[validate] guard_tests` (default `[]`) lists repository-relative test files of the
+project's own suite that check the test files themselves, such as a test that fails when a
+test file is not registered. Every validation, on every listed platform, adds them to
+`new_test`'s `{files}` after the reviewer's files (a guard that is one of them is not named
+twice), whether it runs `test` or reuses the baseline, so a reviewer test file that breaks
+a guard fails validation in the round that added it. When no reviewer file is named
+`new_test` is skipped and the guards with it. The validation's log line, its `tests.md`
+section and the PR comment name the guards that ran. The base rerun and the review stage's
+smoke run do not add them. The preflight of `revali run`, `revali preflight` and
+`run --dry-run` stop with exit 1 when an entry is not a path inside the repository, names
+no file in HEAD, or when a listed platform's `new_test` has no `{files}` to add them to.
 `[validate] parallel_baseline` (default true) starts the baseline when the
 other preflight checks have passed and lets it run while the PR stage and
 the round 1 reviewer run, instead of before them. When it fails, the

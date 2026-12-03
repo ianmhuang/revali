@@ -58,6 +58,8 @@ fallback_model = "auto"
 budget_usd = 1.0
 reuse_baseline = true             # skip the existing suite in validation when only the reviewer's
                                   # test commits followed the baseline; false = run it every time
+guard_tests = []                  # suite test files that check the test files themselves (e.g. every
+                                  # test registered); added to new_test's {files} in every validation
 parallel_baseline = true          # run the baseline while the PR stage and round 1 review run; false =
                                   # baseline first, nothing pushed and no reviewer paid when it fails
 rerun_on_base = true              # when the reviewer's tests fail in validation, run the same files
