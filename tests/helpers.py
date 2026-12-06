@@ -227,19 +227,21 @@ def rmtree_force(path):
 
     The handler adds the owner's write permission (and read and search on a directory, which
     a test may have taken away on Linux or macOS) to what is there, and retries the call
-    when it takes a path alone; `os.open`, which rmtree uses to enter a directory, does not,
-    so a directory it could not open is left to the next attempt."""
+    when it removes a file or a directory. Any other call rmtree hands it (`os.open`,
+    `os.scandir`, `os.close`, `os.lstat`) is not retried: its failure is recorded and what
+    it left is removed on the next attempt."""
     import stat
     import time
 
     first = []  # the first OSError of the current attempt
+    retried = (os.unlink, os.remove, os.rmdir)
 
     def _onexc(func, p, exc):
         try:
             mode = os.stat(p).st_mode
             extra = stat.S_IRWXU if stat.S_ISDIR(mode) else stat.S_IWRITE
             os.chmod(p, stat.S_IMODE(mode) | extra)
-            if func is os.open:
+            if func not in retried:
                 raise exc
             func(p)
         except OSError as again:

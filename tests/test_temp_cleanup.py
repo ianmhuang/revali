@@ -158,22 +158,27 @@ class RmtreeForce(unittest.TestCase):
         self.assertEqual(cause.filename, os.path.join(self.tmp, "sub", "held"))
         self.assertIn(str(cause), str(caught.exception))
 
-    def test_a_directory_it_cannot_open_is_reported(self):
-        # rmtree enters a directory with os.open, which needs flags the handler cannot
-        # supply; the error is the refusal itself, not a TypeError without the path
-        def cannot_open(path, onexc=None, onerror=None):
-            exc = PermissionError(13, "Permission denied", path)
-            if onexc is not None:
-                onexc(os.open, path, exc)
-            else:
-                onerror(os.open, path, (PermissionError, exc, None))
+    def test_a_failure_of_a_call_that_removes_nothing_is_reported(self):
+        # rmtree also hands the handler its failures to enter, list, close or inspect a
+        # directory. Retried with the path alone they raise TypeError (os.open needs flags,
+        # os.close a descriptor) or succeed without removing anything (os.scandir); the
+        # error is the refusal itself
+        for func in (os.open, os.close, os.scandir, os.lstat):
+            with self.subTest(func=func.__name__):
 
-        with mock.patch.object(shutil, "rmtree", cannot_open), mock.patch("time.sleep"):
-            with self.assertRaises(OSError) as caught:
-                rmtree_force(self.tmp)
-        cause = caught.exception.__cause__
-        self.assertIsInstance(cause, PermissionError)
-        self.assertEqual(cause.filename, self.tmp)
+                def fails(path, onexc=None, onerror=None, func=func):
+                    exc = PermissionError(13, "Permission denied", path)
+                    if onexc is not None:
+                        onexc(func, path, exc)
+                    else:
+                        onerror(func, path, (PermissionError, exc, None))
+
+                with mock.patch.object(shutil, "rmtree", fails), mock.patch("time.sleep"):
+                    with self.assertRaises(OSError) as caught:
+                        rmtree_force(self.tmp)
+                cause = caught.exception.__cause__
+                self.assertIsInstance(cause, PermissionError)
+                self.assertEqual(cause.filename, self.tmp)
 
     @unittest.skipIf(os.name == "nt", "a directory's permission bits do not lock it on Windows")
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads any directory")
