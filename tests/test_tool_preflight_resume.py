@@ -273,6 +273,24 @@ class ReviewRound1(BenchResume):
         self.assertEqual(code, 0, out)
         self.assertNotIn("two directories", out)
 
+    def test_a_name_in_another_case_reaching_a_chosen_directory_is_not_added(self):
+        # review round 2 F1: where the file system ignores case, `B-Two` finds `b-two`
+        for name in ("a-one", "b-two"):
+            self.make_case(name)
+        self.claude(claude_entry(answer(finding())))
+        self.run_bench("a-one", "b-two", budget="1.2")
+        recorded = self.results()[0]["selected"]
+        upper = os.path.join(self.cases, "B-Two")
+        reaches = os.path.isdir(upper) and os.path.samefile(upper, self.case_path("b-two"))
+        selected = bench._selection(recorded, [upper], True, True)
+        if reaches:
+            self.assertEqual(selected, recorded)
+        else:  # a case-sensitive file system: another directory, another case
+            self.assertEqual(selected, recorded + [os.path.abspath(upper)])
+        # whatever the file system, the same directory given again is never added twice
+        same = os.path.join(self.cases, ".", "b-two")
+        self.assertEqual(bench._selection(recorded, [same], True, True), recorded)
+
     def test_a_chosen_case_gone_before_the_run_reached_it_is_malformed(self):  # F2
         for name in ("a-one", "b-two", "c-three"):
             self.make_case(name)

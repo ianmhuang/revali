@@ -544,19 +544,22 @@ def _same_dirs(a: List[str], b: List[str]) -> bool:
 
 def _selection(recorded, paths: List[str], named: bool, resumed: bool):
     """What results.json records as the run's cases: null for every case of the case
-    directories, else their directories, absolute; a resume adds the cases it names. Keyed
-    by case name, as the results are: a name already chosen keeps its first directory
-    (review round 1 F1)."""
+    directories, else their directories, absolute; a resume adds the cases it names. A case
+    already chosen is not added again, found by its name, as the results are keyed (review
+    round 1 F1), or by its directory, which a name spelled in another case reaches where
+    the file system ignores case (round 2 F1): it keeps its first directory."""
     if resumed and recorded is None:  # every case, or a file from before M3.49.8
         return None
     if not named:
         return list(recorded) if resumed else None
     selected = list(recorded or [])
     names = {os.path.basename(os.path.normpath(d)) for d in selected}
+    keys = {_key(d) for d in selected}
     for p in paths:
         name = os.path.basename(os.path.normpath(p))
-        if name not in names:
+        if name not in names and _key(p) not in keys:
             names.add(name)
+            keys.add(_key(p))
             selected.append(os.path.abspath(p))
     return selected
 
