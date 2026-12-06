@@ -9,7 +9,9 @@ AC-1: an `InitCase` test that ends inside a subdirectory of its temporary direct
 AC-2: `rmtree_force` raises an error naming the path when the directory is still there after
       its retries, so the test that registered it errors. The removal is made to fail by
       standing in for `shutil.rmtree` (nothing fails the same way on every platform), and
-      once for real on Windows with a file held open.
+      once for real on Windows with a file held open. With the real `rmtree` and one entry
+      refused, the error names that entry and not the directories above it; a directory a
+      test made read-only (Linux, macOS) is removed and is no error.
 AC-3: nothing under `tests/` removes a tree with `ignore_errors` set, called directly or
       handed to a cleanup; the fake ssh stub is exempt.
 """
@@ -18,6 +20,7 @@ import ast
 import contextlib
 import os
 import shutil
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -169,8 +172,48 @@ class DirectoryThatStays(unittest.TestCase):
         finally:
             fh.close()
         self.assertIn(self.victim, str(caught.exception))
+        self.assertIn("held.txt", str(caught.exception))  # the entry, not "not empty" above it
         self.assertTrue(os.path.isdir(self.victim))
         rmtree_force(self.victim)  # nothing holds it now
+        self.assertFalse(os.path.exists(self.victim))
+
+    def test_the_error_names_the_entry_that_was_refused(self):
+        # the real rmtree goes on after a refusal and then fails on every directory above the
+        # entry ("not empty"), the last of them the tree itself; the error is the refusal
+        held = os.path.join(self.victim, "sub", "f.txt")
+        real = os.unlink
+
+        def unlink(path, *a, **kw):
+            if os.path.basename(os.fspath(path)) == "f.txt":
+                raise PermissionError(13, "held by the test", path)
+            return real(path, *a, **kw)
+
+        with mock.patch.object(os, "unlink", unlink), mock.patch("time.sleep"):
+            with self.assertRaises(OSError) as caught:
+                rmtree_force(self.victim)
+        self.assertTrue(os.path.isfile(held))
+        text = str(caught.exception)
+        self.assertIn(self.victim, text)
+        self.assertIn("held by the test", text)
+        cause = caught.exception.__cause__
+        self.assertIsInstance(cause, PermissionError)
+        self.assertTrue(same_path(cause.filename, held), cause.filename)
+
+    @unittest.skipIf(os.name == "nt", "permission bits do not lock a directory on Windows")
+    def test_a_directory_made_read_only_is_removed(self):
+        if os.geteuid() == 0:
+            self.skipTest("root removes entries from a read-only directory")
+        sub = os.path.join(self.victim, "sub")
+        os.chmod(sub, stat.S_IRUSR | stat.S_IXUSR)  # its file cannot be unlinked
+
+        def unlock():  # for this test's own cleanup, when the removal did not work
+            for path in (self.victim, sub):
+                if os.path.isdir(path):
+                    os.chmod(path, stat.S_IRWXU)
+
+        self.addCleanup(unlock)
+        with mock.patch("time.sleep"):
+            rmtree_force(self.victim)
         self.assertFalse(os.path.exists(self.victim))
 
 
