@@ -70,6 +70,21 @@ def section(text, version):
     return m.group(1) if m else None
 
 
+def audit_problem(text):
+    """None when one of the three newest sections names its own version's audit ("the
+    <version> audit", whitespace folded, any case), else a message naming those versions.
+    docs/releasing.md runs the full documentation audit at every third release."""
+    headings = [HEADING.match(line) for line in text.splitlines() if line.startswith("## ")]
+    versions = ["%s.%s.%s" % m.group(1, 2, 3) for m in headings if m][:3]
+    for version in versions:
+        own = re.compile(r"\bthe %s audit\b" % re.escape(version), re.I)
+        if own.search(unwrap(section(text, version) or "")):
+            return None
+    return "no documentation audit in %s: the audit runs at every third release" % ", ".join(
+        versions
+    )
+
+
 def status_paragraph(readme):
     return unwrap(readme.split("\nStatus:", 1)[1].split("\n\n", 1)[0])
 
@@ -151,6 +166,42 @@ class ChangelogChecker(unittest.TestCase):
         self.assertEqual(changelog_problems("# Changelog\n", "7.3.0"), ["no release section"])
 
 
+class AuditCadence(unittest.TestCase):
+    """docs__audit-every-third AC-4: one of the three newest releases ran the documentation
+    audit (made-up 7.x versions, so these literals never pin the current one)."""
+
+    @staticmethod
+    def changelog(*bodies):
+        # bodies newest first: 7.9.0, 7.8.0, ...
+        parts = ["# Changelog\n"]
+        for i, body in enumerate(bodies):
+            parts.append("## 7.%d.0 - 2026-09-%02d\n\n%s\n" % (9 - i, 20 - i, body))
+        return "\n".join(parts)
+
+    def test_newest_audited(self):
+        text = self.changelog("From the 7.9.0 audit: none.", "b", "c", "d")
+        self.assertIsNone(audit_problem(text))
+
+    def test_only_the_third_newest_audited(self):
+        text = self.changelog("a", "b", "The 7.7.0\naudit found nothing.", "d")
+        self.assertIsNone(audit_problem(text))
+
+    def test_none_of_three_audited(self):
+        text = self.changelog("a", "b", "c", "From the 7.6.0 audit: x.")
+        problem = audit_problem(text)
+        self.assertIsNotNone(problem)
+        self.assertIn("7.9.0, 7.8.0, 7.7.0", problem)
+
+    def test_another_versions_audit_does_not_count(self):
+        text = self.changelog("Fixes what the 7.6.0 audit found.", "b", "c", "From the 7.6.0 audit")
+        self.assertIsNotNone(audit_problem(text))
+
+    def test_fewer_than_three_sections(self):
+        self.assertIsNone(audit_problem(self.changelog("a", "From the 7.8.0 audit: x.")))
+        problem = audit_problem(self.changelog("a", "b"))
+        self.assertIn("7.9.0, 7.8.0", problem)
+
+
 class Changelog(unittest.TestCase):
     """AC-1, AC-2"""
 
@@ -159,6 +210,9 @@ class Changelog(unittest.TestCase):
 
     def test_headings_order_and_version(self):
         self.assertEqual(changelog_problems(self.text, VERSION), [])
+
+    def test_audited_at_least_every_third_release(self):
+        self.assertIsNone(audit_problem(self.text))
 
     def test_released_versions_with_their_tag_dates(self):
         headings = [line for line in self.text.splitlines() if line.startswith("## ")]
@@ -248,6 +302,21 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn("git tag -a v<version>", tag)
         self.assertIn("git push origin v<version>", tag)
         self.assertIn("maintainer", tag)
+
+    def test_audit_every_third_release(self):
+        # docs__audit-every-third AC-1 to AC-3
+        audit = self.steps[1]
+        self.assertTrue(audit.startswith("At every third release, audit main"), audit)
+        self.assertIn("a release is audited when neither of the two releases before it was", audit)
+        self.assertIn("may audit any other release too", audit)
+        self.assertIn('"the <version> audit"', audit)
+        self.assertIn("The <version> audit found nothing.", audit)
+        self.assertIn("tests/test_changelog.py", audit)
+        page = unwrap(read("docs/releasing.md"))
+        self.assertTrue(page.startswith("# Releasing At every third release, every document"))
+        readme = read("README.md")
+        self.assertIn("An audit of every document against the code every third release", readme)
+        self.assertNotIn("against the code before a release", readme)
 
 
 class BumpPlaces(unittest.TestCase):

@@ -1,10 +1,12 @@
 # Releasing
 
-Before a release, every document a reader can reach is checked against the code. Review
-covers the documents a change touches, those that link to a file it changes, and those
+At every third release, every document a reader can reach is checked against the code.
+Review covers the documents a change touches, those that link to a file it changes, and those
 whose code spans name a file it changes or a word on a line it adds or removes (see
 `doc_roots` in [configuration.md](configuration.md)); a statement elsewhere that has gone stale is only
-caught by reading each document against the code, which is what the audit does.
+caught by reading each document against the code, which is what the audit does. Such
+statements pile up slowly, so the audit, one session per document, waits for the third
+release instead of running before each one.
 
 ## The documentation audit
 
@@ -79,11 +81,17 @@ there is used as written.
 
 1. When: a release is made when the maintainer decides, normally when a milestone is done;
    there is no fixed schedule.
-2. Audit main with [tools/doc_audit.py](../tools/doc_audit.py), as above. A high or medium
+2. At every third release, audit main with [tools/doc_audit.py](../tools/doc_audit.py), as
+   above: a release is audited when neither of the two releases before it was, and the
+   maintainer may audit any other release too. A high or medium
    finding blocks the release until a change fixes it; low findings do not block and go
    into the release's changelog section as known issues. CHANGELOG.md is audited too, but
    a released section records what that release did and is not rewritten: a finding that
-   only says a past section no longer matches the code does not block.
+   only says a past section no longer matches the code does not block. An audited
+   release's changelog section names the audit as "the <version> audit" with its own
+   version ("From the <version> audit: ...", or "The <version> audit found nothing."
+   when it found nothing); [tests/test_changelog.py](../tests/test_changelog.py) fails
+   when none of the three newest sections does.
 3. Pick the version. Before 1.0, raise the minor number for new behaviour or an interface
    change (a CLI flag, a `revali.toml` key, an exit code, a file under `.revali/<branch>/`)
    and the patch number for fixes only.
@@ -92,7 +100,8 @@ there is used as written.
    - adds the section `## <version> - <YYYY-MM-DD>` at the top of
      [CHANGELOG.md](../CHANGELOG.md), dated the day the tag is planned: what the changes
      merged since the previous tag added or changed, with their PR numbers
-     (`git log --oneline v<previous>..main`), and the audit's low findings as known issues
+     (`git log --oneline v<previous>..main`), and, when the release is audited, the audit's
+     low findings as known issues
    - updates the version in README's Status paragraph
    - updates the tests that pin the version:
      [tests/test_docs_split.py](../tests/test_docs_split.py) and
