@@ -88,10 +88,11 @@ there is used as written.
    into the release's changelog section as known issues. CHANGELOG.md is audited too, but
    a released section records what that release did and is not rewritten: a finding that
    only says a past section no longer matches the code does not block. An audited
-   release's changelog section names the audit as "the <version> audit" with its own
-   version ("From the <version> audit: ...", or "The <version> audit found nothing."
-   when it found nothing); [tests/test_changelog.py](../tests/test_changelog.py) fails
-   when none of the three newest sections does.
+   release's changelog section records the audit with its own version, in one of two
+   forms: "From the <version> audit: ..." before its low findings, or "The <version>
+   audit found nothing." A release that was not audited uses neither;
+   [tests/test_changelog.py](../tests/test_changelog.py) fails when none of the three
+   newest sections has one.
 3. Pick the version. Before 1.0, raise the minor number for new behaviour or an interface
    change (a CLI flag, a `revali.toml` key, an exit code, a file under `.revali/<branch>/`)
    and the patch number for fixes only.

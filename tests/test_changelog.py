@@ -71,13 +71,17 @@ def section(text, version):
 
 
 def audit_problem(text):
-    """None when one of the three newest sections names its own version's audit ("the
-    <version> audit", whitespace folded, any case), else a message naming those versions.
+    """None when one of the three newest sections records its own version's audit in one of
+    the two forms docs/releasing.md gives ("From the <version> audit:" or "The <version>
+    audit found nothing", whitespace folded), else a message naming those versions.
     docs/releasing.md runs the full documentation audit at every third release."""
     headings = [HEADING.match(line) for line in text.splitlines() if line.startswith("## ")]
     versions = ["%s.%s.%s" % m.group(1, 2, 3) for m in headings if m][:3]
+    if not versions:
+        return "no release section to look for a documentation audit in"
     for version in versions:
-        own = re.compile(r"\bthe %s audit\b" % re.escape(version), re.I)
+        v = re.escape(version)
+        own = re.compile(r"\bFrom the %s audit:|\bThe %s audit found nothing\b" % (v, v))
         if own.search(unwrap(section(text, version) or "")):
             return None
     return "no documentation audit in %s: the audit runs at every third release" % ", ".join(
@@ -196,6 +200,23 @@ class AuditCadence(unittest.TestCase):
         text = self.changelog("Fixes what the 7.6.0 audit found.", "b", "c", "From the 7.6.0 audit")
         self.assertIsNotNone(audit_problem(text))
 
+    def test_other_wording_does_not_count(self):
+        # review-1 F1: a release that skipped the audit may still mention it
+        for body in (
+            "The 7.9.0 audit was skipped (every third release).",
+            "No run of the 7.9.0 audit.",
+            "from the 7.9.0 audit: lower case",
+        ):
+            with self.subTest(body=body):
+                self.assertIsNotNone(audit_problem(self.changelog(body, "b", "c")))
+
+    def test_no_section_at_all(self):
+        # review-1 F2: a message that names what is missing, not an empty list
+        self.assertEqual(
+            audit_problem("# Changelog\n"),
+            "no release section to look for a documentation audit in",
+        )
+
     def test_fewer_than_three_sections(self):
         self.assertIsNone(audit_problem(self.changelog("a", "From the 7.8.0 audit: x.")))
         problem = audit_problem(self.changelog("a", "b"))
@@ -309,8 +330,9 @@ class ReleaseSteps(unittest.TestCase):
         self.assertTrue(audit.startswith("At every third release, audit main"), audit)
         self.assertIn("a release is audited when neither of the two releases before it was", audit)
         self.assertIn("may audit any other release too", audit)
-        self.assertIn('"the <version> audit"', audit)
-        self.assertIn("The <version> audit found nothing.", audit)
+        self.assertIn('"From the <version> audit: ..."', audit)
+        self.assertIn('"The <version> audit found nothing."', audit)
+        self.assertIn("A release that was not audited uses neither", audit)
         self.assertIn("tests/test_changelog.py", audit)
         page = unwrap(read("docs/releasing.md"))
         self.assertTrue(page.startswith("# Releasing At every third release, every document"))
