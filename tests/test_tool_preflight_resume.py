@@ -274,18 +274,19 @@ class ReviewRound1(BenchResume):
         self.assertNotIn("two directories", out)
 
     def test_a_name_in_another_case_reaching_a_chosen_directory_is_not_added(self):
-        # review round 2 F1: where the file system ignores case, `B-Two` finds `b-two`
+        # review round 2 F1: on Windows `B-Two` is `b-two`; where `_key` keeps the case
+        # (macOS ignores case too, but normcase does not fold it) it is a case of its own
         for name in ("a-one", "b-two"):
             self.make_case(name)
         self.claude(claude_entry(answer(finding())))
         self.run_bench("a-one", "b-two", budget="1.2")
         recorded = self.results()[0]["selected"]
         upper = os.path.join(self.cases, "B-Two")
-        reaches = os.path.isdir(upper) and os.path.samefile(upper, self.case_path("b-two"))
+        reaches = bench._key(upper) == bench._key(self.case_path("b-two"))  # round 3 F1
         selected = bench._selection(recorded, [upper], True, True)
         if reaches:
             self.assertEqual(selected, recorded)
-        else:  # a case-sensitive file system: another directory, another case
+        else:  # another key, another case: no later resume sees it twice
             self.assertEqual(selected, recorded + [os.path.abspath(upper)])
         # whatever the file system, the same directory given again is never added twice
         same = os.path.join(self.cases, ".", "b-two")

@@ -546,8 +546,9 @@ def _selection(recorded, paths: List[str], named: bool, resumed: bool):
     """What results.json records as the run's cases: null for every case of the case
     directories, else their directories, absolute; a resume adds the cases it names. A case
     already chosen is not added again, found by its name, as the results are keyed (review
-    round 1 F1), or by its directory, which a name spelled in another case reaches where
-    the file system ignores case (round 2 F1): it keeps its first directory."""
+    round 1 F1), or by its directory as `_key` compares it, which on Windows folds case, so
+    a name spelled in another case reaches it there (round 2 F1): it keeps its first
+    directory. Elsewhere such a name is a case of its own, as on the base branch."""
     if resumed and recorded is None:  # every case, or a file from before M3.49.8
         return None
     if not named:
