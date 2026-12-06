@@ -134,22 +134,59 @@ class RmtreeForce(unittest.TestCase):
         self.assertIsInstance(caught.exception.__cause__, PermissionError)
 
     def test_a_failure_inside_the_tree_is_reported(self):
-        # rmtree hands a failure on a file to the handler, which retries it once
+        # rmtree hands a refusal inside the tree to the handler, then goes on and fails on
+        # the directory above it; the error names the inner entry. Neither path exists, so
+        # the handler's chmod and retry fail without touching the real directory.
         def handler_fails(path, onexc=None, onerror=None):
-            inner = os.path.join(path, "held")  # never made, so the handler's retry fails
-            first = FileNotFoundError(2, "first try", inner)
-            if onexc is not None:
-                onexc(os.unlink, inner, first)
-            else:
-                onerror(os.unlink, inner, (FileNotFoundError, first, None))
+            sub = os.path.join(path, "sub")
+            inner = os.path.join(sub, "held")
+            calls = (
+                (os.unlink, inner, FileNotFoundError(2, "first try", inner)),
+                (os.rmdir, sub, OSError(39, "Directory not empty", sub)),
+            )
+            for func, p, exc in calls:
+                if onexc is not None:
+                    onexc(func, p, exc)
+                else:
+                    onerror(func, p, (type(exc), exc, None))
 
         with mock.patch.object(shutil, "rmtree", handler_fails), mock.patch("time.sleep"):
             with self.assertRaises(OSError) as caught:
                 rmtree_force(self.tmp)
         cause = caught.exception.__cause__
         self.assertIsInstance(cause, OSError)
-        self.assertEqual(cause.filename, os.path.join(self.tmp, "held"))
+        self.assertEqual(cause.filename, os.path.join(self.tmp, "sub", "held"))
         self.assertIn(str(cause), str(caught.exception))
+
+    def test_a_directory_it_cannot_open_is_reported(self):
+        # rmtree enters a directory with os.open, which needs flags the handler cannot
+        # supply; the error is the refusal itself, not a TypeError without the path
+        def cannot_open(path, onexc=None, onerror=None):
+            exc = PermissionError(13, "Permission denied", path)
+            if onexc is not None:
+                onexc(os.open, path, exc)
+            else:
+                onerror(os.open, path, (PermissionError, exc, None))
+
+        with mock.patch.object(shutil, "rmtree", cannot_open), mock.patch("time.sleep"):
+            with self.assertRaises(OSError) as caught:
+                rmtree_force(self.tmp)
+        cause = caught.exception.__cause__
+        self.assertIsInstance(cause, PermissionError)
+        self.assertEqual(cause.filename, self.tmp)
+
+    @unittest.skipIf(os.name == "nt", "a directory's permission bits do not lock it on Windows")
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads any directory")
+    def test_a_directory_without_read_permission_is_removed(self):
+        tree = os.path.join(self.tmp, "tree")
+        locked = os.path.join(tree, "locked")
+        os.makedirs(locked)
+        with open(os.path.join(locked, "f"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("x\n")
+        os.chmod(locked, stat.S_IWUSR)  # what the handler used to set
+        with mock.patch("time.sleep"):
+            rmtree_force(tree)
+        self.assertFalse(os.path.exists(tree))
 
 
 class InitCaseLeavesNothing(unittest.TestCase):

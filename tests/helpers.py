@@ -221,31 +221,49 @@ def rmtree_force(path):
     """rmtree that copes with read-only files (git objects on Windows) and raises OSError
     naming the path when the directory is still there after the retries, so a cleanup that
     fails makes its test error instead of leaving the directory behind unnoticed. The error
-    carries what the operating system said on the last failed removal, when there was one."""
+    carries what the operating system said on the first refusal of the last attempt: rmtree
+    goes on after a refusal and then fails on every directory above it ("not empty"), so
+    the first one names the entry that is held.
+
+    The handler adds the owner's write permission (and read and search on a directory, which
+    a test may have taken away on Linux or macOS) to what is there, and retries the call
+    when it takes a path alone; `os.open`, which rmtree uses to enter a directory, does not,
+    so a directory it could not open is left to the next attempt."""
     import stat
     import time
 
-    last = []  # the most recent OSError of a removal
+    first = []  # the first OSError of the current attempt
 
     def _onexc(func, p, exc):
         try:
-            os.chmod(p, stat.S_IWRITE)
+            mode = os.stat(p).st_mode
+            extra = stat.S_IRWXU if stat.S_ISDIR(mode) else stat.S_IWRITE
+            os.chmod(p, stat.S_IMODE(mode) | extra)
+            if func is os.open:
+                raise exc
             func(p)
         except OSError as again:
-            last[:] = [again]
+            if not first:
+                first.append(again)
+
+    def _onerror(func, p, exc_info):  # Python < 3.12
+        _onexc(func, p, exc_info[1])
 
     for attempt in range(4):  # a detached child may still hold the directory briefly
         if not os.path.isdir(path):
             return
+        first.clear()
         try:
-            shutil.rmtree(path, onexc=_onexc)
-        except TypeError:  # Python < 3.12
-            shutil.rmtree(path, onerror=lambda f, p, e: _onexc(f, p, e[1]))
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(path, onexc=_onexc)
+            else:
+                shutil.rmtree(path, onerror=_onerror)
         except OSError as exc:
-            last[:] = [exc]
+            if not first:
+                first.append(exc)
         if os.path.isdir(path):
             time.sleep(0.5 * (attempt + 1))
     if os.path.isdir(path):
-        if last:
-            raise OSError("could not remove %s: %s" % (path, last[0])) from last[0]
+        if first:
+            raise OSError("could not remove %s: %s" % (path, first[0])) from first[0]
         raise OSError("could not remove %s: still there after the removal" % path)
