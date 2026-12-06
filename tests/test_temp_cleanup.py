@@ -38,7 +38,7 @@ def _ignores_errors(args, keywords):
 
 def silent_rmtree_calls(source):
     """Line numbers of the rmtree calls in `source` that ignore errors, called directly or
-    registered as a cleanup (`addCleanup(rmtree_force, path)`)."""
+    registered as a cleanup (`addCleanup(shutil.rmtree, path, True)`)."""
     lines = []
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Call):
@@ -122,6 +122,35 @@ class RmtreeForce(unittest.TestCase):
         self.assertIn(self.tmp, str(caught.exception))
         self.assertTrue(os.path.isdir(self.tmp))  # the real cleanup above removes it
 
+    def test_the_error_carries_what_the_system_said(self):
+        def refused(path, *a, **kw):
+            raise PermissionError(13, "Access is denied", path)
+
+        with mock.patch.object(shutil, "rmtree", refused), mock.patch("time.sleep"):
+            with self.assertRaises(OSError) as caught:
+                rmtree_force(self.tmp)
+        self.assertIn(self.tmp, str(caught.exception))
+        self.assertIn("Access is denied", str(caught.exception))
+        self.assertIsInstance(caught.exception.__cause__, PermissionError)
+
+    def test_a_failure_inside_the_tree_is_reported(self):
+        # rmtree hands a failure on a file to the handler, which retries it once
+        def handler_fails(path, onexc=None, onerror=None):
+            inner = os.path.join(path, "held")  # never made, so the handler's retry fails
+            first = FileNotFoundError(2, "first try", inner)
+            if onexc is not None:
+                onexc(os.unlink, inner, first)
+            else:
+                onerror(os.unlink, inner, (FileNotFoundError, first, None))
+
+        with mock.patch.object(shutil, "rmtree", handler_fails), mock.patch("time.sleep"):
+            with self.assertRaises(OSError) as caught:
+                rmtree_force(self.tmp)
+        cause = caught.exception.__cause__
+        self.assertIsInstance(cause, OSError)
+        self.assertEqual(cause.filename, os.path.join(self.tmp, "held"))
+        self.assertIn(str(cause), str(caught.exception))
+
 
 class InitCaseLeavesNothing(unittest.TestCase):
     """AC-1: the test ends inside a subdirectory of its temporary directory, which Windows
@@ -137,12 +166,26 @@ class InitCaseLeavesNothing(unittest.TestCase):
                 os.chdir(place)
                 seen["tmp"] = self.tmp
 
+        # Linux and macOS delete a working directory, so the order is checked by what the
+        # working directory is when the tree goes, not by whether it went
+        real = shutil.rmtree
+        removed_from = []
+
+        def recording(path, *a, **kw):
+            if os.path.normcase(str(path)) == os.path.normcase(seen.get("tmp", "")):
+                removed_from.append(os.getcwd())
+            return real(path, *a, **kw)
+
         cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
         result = unittest.TestResult()
-        Probe("test_ends_inside").run(result)
+        with mock.patch.object(shutil, "rmtree", recording):
+            Probe("test_ends_inside").run(result)
         self.assertEqual(result.errors + result.failures, [])
         self.assertEqual(os.getcwd(), cwd)
         self.assertFalse(os.path.exists(seen["tmp"]), seen["tmp"])
+        self.assertTrue(removed_from, "the tree was never removed through rmtree")
+        self.assertEqual(set(removed_from), {cwd})
 
     def test_inside_the_repository(self):
         self.run_init_case("proj")

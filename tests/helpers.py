@@ -220,17 +220,19 @@ def run_cli(argv):
 def rmtree_force(path):
     """rmtree that copes with read-only files (git objects on Windows) and raises OSError
     naming the path when the directory is still there after the retries, so a cleanup that
-    fails makes its test error instead of leaving the directory behind unnoticed."""
+    fails makes its test error instead of leaving the directory behind unnoticed. The error
+    carries what the operating system said on the last failed removal, when there was one."""
     import stat
+    import time
+
+    last = []  # the most recent OSError of a removal
 
     def _onexc(func, p, exc):
         try:
             os.chmod(p, stat.S_IWRITE)
             func(p)
-        except OSError:
-            pass
-
-    import time
+        except OSError as again:
+            last[:] = [again]
 
     for attempt in range(4):  # a detached child may still hold the directory briefly
         if not os.path.isdir(path):
@@ -239,9 +241,11 @@ def rmtree_force(path):
             shutil.rmtree(path, onexc=_onexc)
         except TypeError:  # Python < 3.12
             shutil.rmtree(path, onerror=lambda f, p, e: _onexc(f, p, e[1]))
-        except OSError:
-            pass
+        except OSError as exc:
+            last[:] = [exc]
         if os.path.isdir(path):
             time.sleep(0.5 * (attempt + 1))
     if os.path.isdir(path):
-        raise OSError("could not remove %s (in use, or the working directory?)" % path)
+        if last:
+            raise OSError("could not remove %s: %s" % (path, last[0])) from last[0]
+        raise OSError("could not remove %s: still there after the removal" % path)
