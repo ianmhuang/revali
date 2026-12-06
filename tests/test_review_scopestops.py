@@ -166,13 +166,26 @@ class UserSettings(StopsCase):
         self.assertNotIn("settings.json", out)
 
     def test_a_file_that_cannot_be_parsed_passes_and_one_line_says_so(self):
-        for data in (b'{"apiKeyHelper": ', b'\xff\xfe{"apiKeyHelper": "x"}'):
+        # cut short, not UTF-8, and JSON that is not an object (so it has no keys to check)
+        for data in (b'{"apiKeyHelper": ', b'\xff\xfe{"apiKeyHelper": "x"}', b'["apiKeyHelper"]'):
             self.settings(data)
             code, out = run_cli(["preflight"])
             self.assertEqual(code, EXIT_OK, (data, out))
             lines = [line for line in out.splitlines() if "settings.json" in line]
             self.assertEqual(len(lines), 1, (data, out))
             self.assertIn("not checked", lines[0])
+
+    def test_a_file_a_windows_editor_saved_with_a_bom_is_still_checked(self):
+        data = json.dumps({"apiKeyHelper": SECRET}).encode("utf-8")
+        self.settings(b"\xef\xbb\xbf" + data)
+        self.claude(claude_entry())
+        for argv in ENTRY_POINTS:
+            code, out = run_cli(argv)
+            self.assertEqual(code, EXIT_ERROR, (argv, out))
+            self.assertIn("apiKeyHelper", out, argv)
+            self.assertNotIn("not checked", out, argv)
+            self.assertNotIn(SECRET, out, argv)
+        self.assert_nothing_started()
 
     def test_user_context_true_does_not_run_the_check(self):
         self.settings({"apiKeyHelper": "x", "env": {"ANTHROPIC_API_KEY": SECRET}})
