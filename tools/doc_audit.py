@@ -6,7 +6,9 @@ repository the command runs in, plus the `.toml` files under `templates/` among 
 session reads the repository through revali's engine for the review role with no edits and
 no shell, and answers in tools/doc_audit.schema.json: findings with a severity (high,
 medium, low), the line, the statement, what the code does instead and the evidence.
-docs/releasing.md describes the audit and where it sits in a release.
+docs/releasing.md describes the audit and where it sits in a release. Before anything is
+written it runs the settings check of `revali run` (docs/configuration.md): user Claude Code
+settings a session would lose stop it with exit 1.
 
     python tools/doc_audit.py --budget-usd TOTAL [--doc-usd N] [--model M] [--out DIR]
                               [--only DOC ...]
@@ -442,6 +444,13 @@ def _main(args) -> int:
         except procs.ExeNotFound as exc:
             print("doc_audit: %s" % exc)
             return 1
+    # the settings check of `revali run` (M3.49.8); the auditor's prompt has no checklist
+    found, notes = engine.preflight_problems(cfg.review.user_context)
+    for note in notes:
+        print("note: %s" % note)
+    if found:
+        print("doc_audit: %s" % "; ".join(found))
+        return 1
 
     record: dict = {}  # document -> its latest Result; saved in selection order
     earlier = 0.0

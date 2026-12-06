@@ -60,6 +60,14 @@ the session never reports what it spent) and the rest `not-run`; a run that ends
 Python noticing (the machine shuts down) leaves the case `started`. No case found (a
 mistyped `--cases`) is exit 1, and so is a case named twice on the command line.
 
+Before a case's session the tool runs the checks `revali run` runs on the sessions' scope
+([configuration.md](../docs/configuration.md)), with the case's configuration after
+`--user-context`: a user checklist that is not a file, or user Claude Code settings a
+session would lose. A problem makes that case and every later one `not-run` with the same
+message, charges nothing and starts no session; `--resume` runs them once it is fixed, and
+`--dry-run` reports it the same way. A settings file that cannot be checked is said once, in
+a `note:` line, and the run goes on.
+
 ## Continuing a stopped run
 
 ```
@@ -69,8 +77,13 @@ python tools/review_bench.py --resume ../bench-out --budget-usd 95
 `--resume DIR` continues the run whose `results.json` is in DIR and writes to the same
 directory. Cases that ended with a result (`caught-strict`, `caught-loose`, `missed`,
 `error`, `malformed`) are kept and reported as kept; cases that are `started`,
-`interrupted` or `not-run`, and cases in the case directories that the file does not list,
-run. A `started` or `interrupted` case keeps the cap already charged for it, and a
+`interrupted` or `not-run`, and cases of the run that the file does not list yet, run. The
+cases of the run are the ones it was started on: `results.json` records their directories
+(`selected`, absolute paths) when the first invocation named cases, and a resume without
+names runs only those, never another case of the case directories; the cases a resume names
+join them. A run started without names records `selected` as `null` and covers every case of
+the case directories, cases added since included, and so does a `results.json` written
+before `selected` existed. A `started` or `interrupted` case keeps the cap already charged for it, and a
 `not-run` case stopped by the usage limit or an overloaded model keeps what its session
 spent in both `cost` and `charged`; either is said in its message, and the case runs again. To run an `error` case again, run it by name into a new output
 directory.

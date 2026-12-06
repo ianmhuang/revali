@@ -21,7 +21,11 @@ answer stay under the output directory.
 Exit 0 when every case was scored (caught or missed), 1 when a case was malformed, failed,
 was interrupted, or was not run for the budget. With --dry-run no session runs: exit 0 when
 every case got as far as its prompt. --resume continues a stopped run in DIR with the
-settings recorded there: cases with a result are kept, the others run.
+settings recorded there: cases with a result are kept, the others run. Without case names it
+runs the cases the run was started on (every case of the case directories when it named
+none), and the cases a resume names join them. Before a case's session the sessions' scope
+is checked as `revali run` checks it (docs/configuration.md); a problem leaves that case and
+the later ones not-run.
 """
 
 import argparse
@@ -45,7 +49,12 @@ from revali import PROMPT_VERSION, VERSION, gitops  # noqa: E402
 from revali.config import CACHE_TTLS  # noqa: E402
 from revali.engines.base import ModelUnavailable, loop_advice, loop_stopped  # noqa: E402
 from revali.engines.claude import EFFORTS  # noqa: E402
-from revali.preflight import Stop, locate, review_left_out  # noqa: E402
+from revali.preflight import (  # noqa: E402
+    Stop,
+    locate,
+    review_left_out,
+    session_scope_problems,
+)
 from revali.review import CHANGES_REQUESTED, build_prompt, spawn_reviewer  # noqa: E402
 from revali.state import State, safe_branch, write_json_atomic  # noqa: E402
 
@@ -350,6 +359,12 @@ def _run_in(
         if args.cache_ttl:
             ctx.cfg.review.cache_ttl = args.cache_ttl
         effort = known["effort"] = ctx.cfg.review.effort
+        before = len(ctx.notes)
+        problems = session_scope_problems(ctx)  # as `revali run` (M3.49.8)
+        known["notes"] = ctx.notes[before:]
+        if problems:  # the user's machine, not the case: every later case would stop too
+            stop = "; ".join(problems)
+            return Result(case.name, "not-run", message=stop), stop
         if cap:
             ctx.cfg.review.budget_usd = cap
         cap = ctx.cfg.review.budget_usd
@@ -527,6 +542,22 @@ def _same_dirs(a: List[str], b: List[str]) -> bool:
     return norm(a) == norm(b)
 
 
+def _selection(recorded, paths: List[str], named: bool, resumed: bool):
+    """What results.json records as the run's cases: null for every case of the case
+    directories, else their directories, absolute; a resume adds the cases it names."""
+    if resumed and recorded is None:  # every case, or a file from before M3.49.8
+        return None
+    if not named:
+        return list(recorded) if resumed else None
+    selected = list(recorded or [])
+    keys = {_key(d) for d in selected}
+    for p in paths:
+        if _key(p) not in keys:
+            keys.add(_key(p))
+            selected.append(os.path.abspath(p))
+    return selected
+
+
 def _prior_results(path: str):
     """The cases of an earlier run's results.json as Results, in their order; (None, reason)
     when the file cannot be resumed."""
@@ -564,6 +595,14 @@ def _prior_results(path: str):
         and (prior.get("user_context") is None or isinstance(prior.get("user_context"), bool))
         and prior.get("cache_ttl", "") in ("",) + CACHE_TTLS
         and isinstance(prior.get("line_margin", DEFAULT_MARGIN), int)
+        # absent before M3.49.8, and null for a run of every case: the case directories
+        and (
+            prior.get("selected") is None
+            or (
+                isinstance(prior.get("selected"), list)
+                and all(isinstance(d, str) for d in prior["selected"])
+            )
+        )
         and not any(isinstance(prior.get(k), bool) for k in ("session_budget_usd", "line_margin"))
     )
     if not ok:
@@ -630,6 +669,7 @@ def resume_from(args):
     if differ:
         return None, "cannot resume %s with a different %s" % (args.resume, "; ".join(differ))
     args.out = args.resume
+    args.recorded_selection = prior.get("selected")
     return results, ""
 
 
@@ -714,7 +754,12 @@ def main(argv=None) -> int:
     if missing:  # one of several: the run would cover part of the set and say nothing
         print("no case directory under %s: not a directory" % ", ".join(missing), file=sys.stderr)
         return 1
+    recorded = getattr(args, "recorded_selection", None)
+    named = bool(args.cases)
+    if recorded is not None and not named:  # the cases the run was started on (M3.49.8)
+        args.cases = list(recorded)
     paths = case_dirs(args.cases_dir, args.cases)
+    args.selected = _selection(recorded, paths, named, bool(args.resume))
     if not paths:
         print("no case directory under %s" % ", ".join(args.cases_dir), file=sys.stderr)
         return 1
@@ -757,6 +802,7 @@ def main(argv=None) -> int:
 
     spent = sum(r.charged for r in prior.values())  # what earlier invocations counted
     stopped = ""
+    noted: List[str] = []
     for path in paths:
         name = os.path.basename(os.path.normpath(path))
         earlier = prior.get(name)
@@ -794,6 +840,10 @@ def main(argv=None) -> int:
                     result = _interrupted(name, session["cap"])
                     result.effort = session["effort"]
                     stopped = "the run was interrupted"
+        for note in session.get("notes", []):  # the same file each case: said once
+            if note not in noted:
+                noted.append(note)
+                print("note: " + note, flush=True)
         if carried:
             result.charged += carried
             result.cost += carried_cost  # PR #99 round 3 F1: a known earlier spend stays known
@@ -889,6 +939,7 @@ def _write_results(out_dir: str, args, results: List[Result]) -> None:
             "cache_ttl": args.cache_ttl,
             "dry_run": args.dry_run,
             "cases_dirs": args.cases_dir,
+            "selected": args.selected,
             "budget_usd": args.budget_usd,
             "session_budget_usd": args.session_budget_usd,
             "line_margin": args.line_margin,

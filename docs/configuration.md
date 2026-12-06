@@ -298,8 +298,10 @@ The message names the file and the keys, not their values; set `user_context = t
 keep the user's settings. A settings file that cannot be read or parsed, or whose content is
 not a JSON object, is not checked, and the run says so in a `note:` line. A subscription
 login made with `claude /login` is not a setting and keeps working. The tools in `tools/`
-start their sessions with the same defaults but do not run this check; a login they lose
-shows as a failed session. Skipping the user's settings file also drops what else it holds:
+start their sessions with the same defaults and run the same checks before their first
+session: [tools/review_bench.py](../tools/review_bench.py) both, before each case's session
+with that case's configuration, and [tools/doc_audit.py](../tools/doc_audit.py) the settings
+check only, since its prompt has no checklist. Skipping the user's settings file also drops what else it holds:
 user-level `permissions` rules (a `deny` such as `Read(~/.ssh/**)`), `hooks` and `sandbox`
 settings do not apply to revali's sessions, while the project's `.claude/settings.json` and
 `.claude/settings.local.json` still do. Put a rule a session must keep there, or set
