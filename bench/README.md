@@ -42,6 +42,11 @@ case; without it the case repository's own configuration chooses, as `revali run
 does the same for `[review] effort`, replacing a case's own `revali.toml` too; any other
 value is a usage error. Each case's line and its entry in `results.json` (`effort`) give
 the effort its session ran at, `--dry-run` included.
+`--user-context` / `--no-user-context` and `--cache-ttl 5m|default` do the same for
+`[review] user_context` and `[review] cache_ttl` ([configuration.md](../docs/configuration.md)):
+`--user-context --cache-ttl default` runs the sessions as revali did before both keys
+existed, so the two can be measured on one set. `results.json` records them (`user_context`
+is `null` and `cache_ttl` empty when the case configuration chose).
 
 A case that fails in any way is reported as `error` (or `malformed` when its directory does
 not load) and the next case runs, except a session
@@ -71,9 +76,10 @@ spent in both `cost` and `charged`; either is said in its message, and the case 
 directory.
 
 `--budget-usd` is the total of every invocation: what `results.json` already charges counts
-against it before the first new session. The model, effort, session cap, line margin and case
-directories come from `results.json` (a file written before `--effort` existed resumes as
-one that gave none, and a recorded `--effort` the claude engine does not take is refused,
+against it before the first new session. The model, effort, session scope (`--user-context`,
+`--cache-ttl`), session cap, line margin and case directories come from `results.json` (a
+file written before `--effort` or the session scope existed resumes as one that gave none,
+and a recorded `--effort` the claude engine does not take is refused,
 since a resume passes it to every session); given on the command line they must match it, and so
 must `PROMPT_VERSION`, or the run is refused before anything starts (a set measured with two
 settings has no single rate). `--out` and `--dry-run` cannot go with `--resume`. The case

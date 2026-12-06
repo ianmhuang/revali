@@ -97,6 +97,32 @@ def check_engines(cfg: Config) -> List[str]:
     return problems
 
 
+def session_scope_problems(ctx: Context) -> List[str]:
+    """What the sessions' scope needs before anything is pushed: the user checklist the
+    configuration names exists (the user's review rules reach the Reviewer only through it
+    when the sessions skip the user's own settings), and each engine's own check of what a
+    session would lose. An engine's notes go to ctx.notes."""
+    from revali import engines  # local: engines imports Stop from this module
+
+    problems: List[str] = []
+    user = ctx.user_cfg
+    if user and user.checklist and not os.path.isfile(user.checklist):
+        problems.append(
+            'checklist in %s names %s, which is not a file; fix the path or set checklist = ""'
+            % (user.path, user.checklist)
+        )
+    seen = set()
+    for role in ("review", "validate"):
+        engine = engines.for_role(ctx.cfg, role)
+        if engine.name in seen:
+            continue
+        seen.add(engine.name)
+        found, notes = engine.preflight_problems(ctx.cfg.review.user_context)
+        problems.extend(found)
+        ctx.notes.extend(notes)
+    return problems
+
+
 def _tail(text: str, lines: int = 30) -> str:
     parts = text.strip().splitlines()
     return "\n".join(parts[-lines:])
@@ -463,7 +489,7 @@ def preflight(
     lists the paths the clean-tree check accepts dirty (see check_tree).
     """
     ctx = locate(cwd, base_override, log)
-    problems = guard_problems(ctx)
+    problems = guard_problems(ctx) + session_scope_problems(ctx)
     if problems:
         raise Stop(EXIT_ERROR, "before revali can run:\n  - " + "\n  - ".join(problems))
     ctx.dry_run = dry_run

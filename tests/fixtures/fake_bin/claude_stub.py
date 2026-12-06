@@ -50,7 +50,10 @@ def main(argv):
     prompt = sys.stdin.read() if not sys.stdin.isatty() else ""
     log = os.environ.get("REVALI_FAKE_LOG")
     if log:
-        fakelog.record(log, {"exe": "claude", "argv": argv, "prompt": prompt, "cwd": os.getcwd()})
+        entry_log = {"exe": "claude", "argv": argv, "prompt": prompt, "cwd": os.getcwd()}
+        if "FORCE_PROMPT_CACHING_5M" in os.environ:  # the prompt-cache TTL asked for (M3.49.2)
+            entry_log["cache_5m"] = os.environ["FORCE_PROMPT_CACHING_5M"]
+        fakelog.record(log, entry_log)
     for rel, content in (entry.get("write_files") or {}).items():
         path = os.path.join(os.getcwd(), rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -1,7 +1,8 @@
 """Engine for Claude Code: `claude -p` with a JSON schema and a tool allowlist."""
 
 import json
-from typing import List, Optional
+import os
+from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR
 from revali.engines.base import (
@@ -21,6 +22,23 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")  # what `claude --effort` ta
 BUDGET_SUBTYPE = "error_max_budget_usd"
 USAGE_LIMIT = "usage_limit_reached"  # the result's `api_error` when the model's limit is reached
 OVERLOADED_STATUS = "529"  # the API's "overloaded" status in `api_error_status`, number or text
+PROJECT_SOURCES = "project,local"  # `--setting-sources` without `user`: no ~/.claude settings
+# or instructions
+CACHE_5M_ENV = "FORCE_PROMPT_CACHING_5M"  # "1" forces the 5-minute prompt cache TTL over every
+# other TTL setting (Claude Code env-vars and prompt-caching pages)
+# What a session started without the user's settings would lose (Claude Code settings,
+# environment variable and authentication pages, read 2026-12-06): keys that choose how it
+# logs in or which provider and endpoint it talks to, and `env` entries of the same kind.
+LOGIN_KEYS = (
+    "apiKeyHelper",
+    "awsAuthRefresh",
+    "awsCredentialExport",
+    "gcpAuthRefresh",
+    "forceLoginGatewayUrl",
+    "modelOverrides",
+)
+LOGIN_ENV_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_CLIENT_")
+LOGIN_ENV_NAMES = ("CLAUDE_CODE_OAUTH_TOKEN", "AWS_BEARER_TOKEN_BEDROCK")
 
 
 def failure_message(
@@ -75,9 +93,63 @@ def permission_args(request: EngineRequest) -> List[str]:
     return args
 
 
+def scope_args(request: EngineRequest) -> List[str]:
+    """Where the session loads settings and instructions from."""
+    return [] if request.user_context else ["--setting-sources", PROJECT_SOURCES]
+
+
+def scope_env(request: EngineRequest) -> Optional[dict]:
+    """The environment the session adds to revali's own; None adds nothing, so a value the
+    user's environment already has passes through."""
+    return {CACHE_5M_ENV: "1"} if request.cache_ttl == "5m" else None
+
+
+def settings_path() -> str:
+    """The user's Claude Code settings file."""
+    folder = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    return os.path.join(folder, "settings.json")
+
+
+def settings_problems(data) -> Tuple[List[str], str]:
+    """The entries of a parsed settings file that a session without the user's settings would
+    lose ("env.<NAME>" for an `env` entry), and why the file could not be checked ("" when
+    it could). Names only: a value may be a secret."""
+    if not isinstance(data, dict):
+        return [], "it is not a JSON object"
+    found = [key for key in LOGIN_KEYS if key in data]
+    env = data.get("env")
+    if isinstance(env, dict):
+        for name in env:  # an empty value counts: it clears a variable the shell has
+            if name in LOGIN_ENV_NAMES or name.startswith(LOGIN_ENV_PREFIXES):
+                found.append("env." + name)
+    return found, ""
+
+
 class ClaudeEngine(Engine):
     name = "claude"
     supports_schema = True
+
+    def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
+        if user_context:
+            return [], []
+        path = settings_path()
+        if not os.path.exists(path):
+            return [], []
+        try:
+            with open(path, encoding="utf-8", newline="") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError) as exc:
+            return [], ["%s not checked for login settings: %s" % (path, exc)]
+        found, why = settings_problems(data)
+        if why:
+            return [], ["%s not checked for login settings: %s" % (path, why)]
+        if not found:
+            return [], []
+        return [
+            "%s sets %s, which the claude sessions would not load with [review] user_context = "
+            "false; set [review] user_context = true (in ~/.revali/config.toml for every "
+            "project) so they keep it" % (path, ", ".join(found))
+        ], []
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
         role = request.role
@@ -101,6 +173,7 @@ class ClaudeEngine(Engine):
                 str(request.budget_usd),
             ]
             + permission_args(request)
+            + scope_args(request)
         )
         if request.fallback_model:
             cmd += ["--fallback-model", request.fallback_model]
@@ -109,6 +182,7 @@ class ClaudeEngine(Engine):
                 cmd,
                 cwd=request.cwd,
                 timeout=request.timeout_s,
+                env=scope_env(request),
                 input_text=request.prompt,
                 log=log.detail if log else None,
                 cancel=request.cancel,

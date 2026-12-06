@@ -7,7 +7,7 @@ outside revali/engines/ knows a CLI flag.
 
 import threading
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR, models
 from revali.config import EngineCfg
@@ -119,6 +119,10 @@ class EngineRequest:
     )  # command prefixes it may run, e.g. "git diff"
     cancel: Optional[threading.Event] = None  # set by another thread to stop the session
     # (the parallel baseline failed); the engine then raises SessionCancelled
+    user_context: bool = True  # load the user's own settings and instructions, or the
+    # project's only; the default is the behaviour of a caller that does not say
+    cache_ttl: str = "default"  # "5m" = ask for the 5-minute prompt cache; "default" = add
+    # nothing, the engine and the environment choose
 
 
 @dataclass
@@ -145,6 +149,11 @@ class Engine:
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
         raise NotImplementedError
+
+    def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
+        """What stops a run before anything is pushed, and notes for the log, given how the
+        sessions will load the user's own settings. The base engine has nothing to check."""
+        return [], []
 
     def model_family(self, model: str) -> str:
         """The tier name inside a model id ("claude-opus-5" -> "opus"), else the id itself."""

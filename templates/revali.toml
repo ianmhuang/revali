@@ -50,6 +50,11 @@ exclude = ["*.lock", "dist/**", "vendor/**"]   # the whole path, the file name, 
 tests = "commit"                  # the reviewer's tests are committed on the branch;
                                   # tests = "archive" keeps them under .revali/<branch>/tests/ instead, never
                                   # committed, archived with the branch directory at merge (needs [paths] archive_dir)
+# user_context = false            # every session revali starts loads the project's agent settings
+#                                 # and instructions only; true = the user's own too (needed when
+#                                 # ~/.claude/settings.json holds how claude logs in)
+# cache_ttl = "5m"                # the sessions write the 5-minute prompt cache;
+#                                 # "default" = the engine's own choice
 
 [validate]
 engine = "claude"                 # which CLI runs the diagnosis session on FAIL
