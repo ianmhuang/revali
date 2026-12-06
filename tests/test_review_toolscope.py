@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 
 from tests.helpers import claude_entry
 from tests.test_bench_tool import BenchCase, answer, bench, finding
@@ -92,6 +93,24 @@ class AC1TheChosenCases(Bench):
         self.assertIn("kept from the earlier run", kept)
         self.assertEqual(data["selected"], self.dirs("a-one", "c-three"))
 
+    def test_a_chosen_case_that_no_longer_loads_does_not_stop_the_others(self):
+        for name in ("a-one", "b-two", "c-three"):
+            self.make_case(name)
+        code, out, cases, results = self.run_bench("a-one", "b-two", "c-three", budget="1.2")
+        self.assertEqual(cases["b-two"]["outcome"], "not-run", out)
+        # what a run killed before it reached c-three leaves: chosen, no entry yet
+        results["cases"] = [c for c in results["cases"] if c["case"] != "c-three"]
+        self.put(results)
+        shutil.rmtree(os.path.join(self.cases, "c-three"))
+        code, out = self.resume()  # no name was given: nothing to refuse
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.sessions(), 2)  # b-two
+        data, cases = self.results()
+        self.assertEqual(cases["a-one"]["outcome"], "caught-strict", out)
+        self.assertEqual(cases["b-two"]["outcome"], "caught-strict", out)
+        self.assertEqual(cases["c-three"]["outcome"], "malformed", out)
+        self.assertEqual(data["selected"], self.dirs("a-one", "b-two", "c-three"))
+
 
 class AC2NamedCasesJoin(Bench):
     def test_the_cases_a_resume_names_join_the_selection(self):
@@ -127,6 +146,28 @@ class AC2NamedCasesJoin(Bench):
         data, cases = self.results()
         self.assertEqual(data["selected"], self.dirs("a-one", "b-two"))
         self.assertEqual(cases["b-two"]["outcome"], "caught-strict")
+
+    def test_a_case_chosen_by_path_and_named_again_stays_one_case_of_the_run(self):
+        elsewhere = os.path.join(self.tmp, "elsewhere")
+        inside, self.cases = self.cases, elsewhere
+        self.make_case("b-two")  # outside the case directories
+        self.cases = inside
+        self.make_case("a-one")
+        self.make_case("b-two")  # the same name inside them
+        by_path = os.path.join(elsewhere, "b-two")
+        code, out, cases, results = self.run_bench(by_path, "a-one")
+        self.assertEqual(code, 0, out)
+        chosen = [os.path.abspath(by_path)] + self.dirs("a-one")
+        self.assertEqual(results["selected"], chosen)
+        code, out = self.resume("b-two")  # already a case of the run, under that name
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.results()[0]["selected"], chosen)
+        code, out = self.resume()  # the selection still loads: one b-two, not two
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.sessions(), 2)
+        data, cases = self.results()
+        self.assertEqual(sorted(cases), ["a-one", "b-two"])
+        self.assertEqual(data["selected"], chosen)
 
 
 class AC3EveryCase(Bench):
