@@ -12,9 +12,10 @@ AC-3: the section opens with one sentence and names every PR merged between v0.7
       change (#130 to #134) and no other.
 AC-4: what the Upgrading part says is what the code does: the default it gives for each of
       the three new keys is the one in defaults.toml, the PROMPT_VERSION step starts where
-      the previous section's ended and ends at a number the code has reached, and the flag
-      and the environment variable it names are the ones the claude engine uses. The wording
-      of the part is documentation.
+      the previous section's ended and ends at a number the code has reached, the flag and
+      the environment variable it names are the ones the claude engine uses, and a prompt
+      placeholder it names is one the diagnosis prompt holds. The wording of the part is
+      documentation.
 AC-5: the section does not record a documentation audit of its own in either form
       docs/releasing.md keeps for an audited release, while the changelog still satisfies
       the every-third-release rule. The wording of the parts is documentation.
@@ -61,6 +62,8 @@ KEYS = (("review", "user_context"), ("review", "cache_ttl"), ("validate", "guard
 STATED_DEFAULT = r"`\[%s\] %s`[^`]*\bdefault `([^`]*)`"
 CODE_SPAN = re.compile(r"`([^`]+)`")
 ENV_SETTING = re.compile(r"[A-Z][A-Z0-9_]*=\S+")
+# a placeholder of a prompt template, as a code span names it and as the template holds it
+PLACEHOLDER = re.compile(r"\$[a-z_][a-z0-9_]*")
 # the tests docs/releasing.md step 4 names as the pins of the version
 PINS = ("tests/test_docs_split.py", "tests/test_review_docssplit.py")
 # what a later release would add at the top (made up, so it names no real version)
@@ -381,6 +384,15 @@ class UpgradingIsTheCode(SectionCase):
             with self.subTest(variable=name):
                 self.assertEqual(five.get(name), value)
                 self.assertNotIn(name, default)
+
+    def test_a_placeholder_it_names_is_one_the_diagnosis_prompt_holds(self):
+        # the part need not name one (its wording is documentation); one it names exists
+        named = [s for s in CODE_SPAN.findall(self.upgrading) if PLACEHOLDER.fullmatch(s)]
+        held = PLACEHOLDER.findall(read("prompts", "diagnose.md"))
+        self.assertTrue(held, "prompts/diagnose.md holds no placeholder")
+        for name in named:
+            with self.subTest(placeholder=name):
+                self.assertIn(name, held)
 
 
 class NotAudited(SectionCase):
