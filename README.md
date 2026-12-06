@@ -33,7 +33,7 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | Every round, validation and cost on record: `review-<n>.md`, `tests.md`, logs, a history row, `revali stats` | [docs/files.md](docs/files.md) |
 | Configuration in three layers: revali's defaults, your user file, the project's `revali.toml` | [docs/configuration.md](docs/configuration.md) |
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](bench/README.md) |
-| An audit of every document against the code before a release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
+| An audit of every document against the code every third release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
 
 **Why separate sessions.** Each role runs in its own session with its own inputs, so nobody
 grades their own work: the Reviewer gets change.md (the request, the acceptance criteria and
