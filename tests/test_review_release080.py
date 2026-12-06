@@ -143,6 +143,8 @@ def list_items(paragraph):
     """Where the list items of a paragraph are: (first line, the line after its last)."""
     lines = paragraph.split("\n")
     starts = [i for i, line in enumerate(lines) if line.startswith("- ")]
+    if not starts:
+        return []
     return list(zip(starts, starts[1:] + [len(lines)], strict=True))
 
 

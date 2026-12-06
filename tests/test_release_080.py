@@ -133,6 +133,10 @@ class Upgrading(unittest.TestCase):
         text = bullet(self.text, "PROMPT_VERSION goes from 22 to 23 (#132)")
         self.assertIn("has not seen the author's session", text)
         self.assertIn("names the guard files", text)
+        # review round 1, follow-up 1
+        self.assertIn("own `[validate] prompt` can take that text", text)
+        self.assertIn("`$guard_tests`", text)
+        self.assertIn("$guard_tests", flat("prompts", "diagnose.md"))
 
     def test_unchanged(self):
         text = bullet(self.text, "Unchanged:")
@@ -167,7 +171,13 @@ class OtherParts(unittest.TestCase):
 
     def test_review_names_the_bench(self):
         text = part("Review:")
-        for needle in ("18-case bench", "16 cases strictly and 16 loosely", "none dropped"):
+        for needle in (
+            "18-case bench",
+            "16 cases strictly and 16 loosely",
+            "none dropped",
+            # review round 1, F1
+            "On the 15 cases both runs completed the new defaults cost $52.15 against $55.07",
+        ):
             with self.subTest(needle=needle):
                 self.assertIn(needle, text)
 
@@ -176,6 +186,8 @@ class OtherParts(unittest.TestCase):
         for needle in (
             "`--user-context` / `--no-user-context` and `--cache-ttl`",
             "a `--resume` without names runs only those cases (#133)",
+            # review round 1, F1
+            "`tools/doc_audit.py` runs the settings check before it starts",
             "before a session is paid for (#133)",
         ):
             with self.subTest(needle=needle):

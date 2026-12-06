@@ -41,7 +41,8 @@ Upgrading from 0.7.3:
   seen the author's session and gets the author's account only through change.md and, in
   a re-review, the author's response to the previous round; the diagnosis prompt names the
   guard files that ran in the failed `new_test` step and says the base rerun ran without
-  them.
+  them. A project's own `[validate] prompt` can take that text from the new `$guard_tests`
+  placeholder.
 - Unchanged: `defaults.toml` apart from those three keys, the exit codes, and the layout
   of `state.json`.
 
