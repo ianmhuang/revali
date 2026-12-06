@@ -145,6 +145,13 @@ class AC2CacheTtl(ScopeCase):
         self.assertTrue(any("review.cache_ttl" in p for p in cm.exception.problems))
 
 
+class SuiteEnvironment(unittest.TestCase):
+    def test_the_suite_never_inherits_the_cache_variable(self):
+        # tests/__init__.py clears it, so the fake claude's record has the same keys in
+        # every test whatever the shell exports (review round 1, F2)
+        self.assertNotIn(CACHE_5M_ENV, os.environ)
+
+
 class AC3EngineNeutral(unittest.TestCase):
     def test_request_carries_neutral_fields(self):
         names = set(EngineRequest.__dataclass_fields__)
@@ -295,6 +302,13 @@ class AC8UserSettings(ScopeCase):
         self.assertEqual(found, [])
         found, why = settings_problems({"env": "not a table"})
         self.assertEqual(found, [])
+
+    def test_a_file_with_a_bom_is_checked(self):
+        self.claude_settings(None, raw="\N{BYTE ORDER MARK}" + json.dumps({"apiKeyHelper": "x"}))
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("apiKeyHelper", out)
+        self.assertNotIn("not checked", out)
 
     def test_the_engine_reads_claude_config_dir(self):
         self.claude_settings({"awsAuthRefresh": "x"})

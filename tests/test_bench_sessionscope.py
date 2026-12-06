@@ -9,7 +9,7 @@ import os
 
 from tests.helpers import claude_entry
 from tests.test_bench_tool import BenchCase, answer, bench, finding
-from tests.test_review_sessionscope import sources_of
+from tests.test_session_scope import sources_of
 
 
 class Scope(BenchCase):

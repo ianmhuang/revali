@@ -293,10 +293,16 @@ skipping it: a top-level `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`
 `ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_CLIENT_*` or
 `AWS_BEARER_TOKEN_BEDROCK` (how it logs in, or which provider and endpoint it talks to).
 The message names the file and the keys, not their values; set `user_context = true` to
-keep the user's settings. A settings file that cannot be read or parsed is not checked, and
-the run says so in a `note:` line. A subscription login made with `claude /login` is not a
-setting and keeps working. With `user_context = true` the sessions load what an interactive
-`claude` would, and nothing is checked.
+keep the user's settings. A settings file that cannot be read or parsed, or whose content is
+not a JSON object, is not checked, and the run says so in a `note:` line. A subscription
+login made with `claude /login` is not a setting and keeps working. The tools in `tools/`
+start their sessions with the same defaults but do not run this check; a login they lose
+shows as a failed session. Skipping the user's settings file also drops what else it holds:
+user-level `permissions` rules (a `deny` such as `Read(~/.ssh/**)`), `hooks` and `sandbox`
+settings do not apply to revali's sessions, while the project's `.claude/settings.json` and
+`.claude/settings.local.json` still do. Put a rule a session must keep there, or set
+`user_context = true`. With `user_context = true` the sessions load what an interactive
+`claude` would, and the settings file is not checked; the user checklist still is.
 `cache_ttl = "5m"`, the default, makes those sessions write the 5-minute prompt cache
 instead of the 1-hour one a subscription uses otherwise (`FORCE_PROMPT_CACHING_5M=1` in the
 session's environment). A cache write at 5 minutes costs less than one at an hour; the

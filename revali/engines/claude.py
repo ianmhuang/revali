@@ -136,7 +136,7 @@ class ClaudeEngine(Engine):
         if not os.path.exists(path):
             return [], []
         try:
-            with open(path, encoding="utf-8", newline="") as fh:
+            with open(path, encoding="utf-8-sig", newline="") as fh:  # a Windows editor's BOM
                 data = json.load(fh)
         except (OSError, ValueError) as exc:
             return [], ["%s not checked for login settings: %s" % (path, exc)]
