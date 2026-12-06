@@ -169,6 +169,30 @@ class AC2NamedCasesJoin(Bench):
         self.assertEqual(sorted(cases), ["a-one", "b-two"])
         self.assertEqual(data["selected"], chosen)
 
+    def test_a_chosen_case_named_in_another_letter_case_leaves_the_run_resumable(self):
+        for name in ("a-one", "b-two"):
+            self.make_case(name)
+        code, out, cases, results = self.run_bench("a-one", "b-two", budget="1.2")
+        self.assertEqual(cases["b-two"]["outcome"], "not-run", out)
+        chosen = self.dirs("a-one", "b-two")
+        self.assertEqual(results["selected"], chosen)
+        before = self.raw()
+        code, out = self.resume("B-Two")
+        if not os.path.isdir(os.path.join(self.cases, "B-Two")):
+            # a file system that tells the two apart: no such case, and nothing joins the run
+            self.assertEqual(code, 1, out)
+            self.assertIn("no case B-Two", out)
+            self.assertEqual(self.raw(), before)
+            return
+        self.assertNotIn("named twice", out)
+        code, out = self.resume()  # the directory is in the run once: nothing to refuse
+        self.assertNotIn("named twice", out)
+        self.assertEqual(code, 0, out)
+        data, cases = self.results()
+        self.assertEqual(cases["b-two"]["outcome"], "caught-strict", out)
+        if os.path.normcase("B") == "b":  # the platform compares paths without case
+            self.assertEqual(data["selected"], chosen)
+
 
 class AC3EveryCase(Bench):
     def stopped_run_of_every_case(self):
