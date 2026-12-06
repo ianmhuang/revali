@@ -11,7 +11,10 @@ AC-2: `rmtree_force` raises an error naming the path when the directory is still
       standing in for `shutil.rmtree` (nothing fails the same way on every platform), and
       once for real on Windows with a file held open. With the real `rmtree` and one entry
       refused, the error names that entry and not the directories above it; a directory a
-      test made read-only (Linux, macOS) is removed and is no error.
+      test made read-only (Linux, macOS) is removed and is no error. A refused call that
+      removes nothing (entering, listing, closing or inspecting a directory) is the error
+      itself, with the path, and does not end the attempts; a refused removal is tried again
+      once the entry is unlocked.
 AC-3: nothing under `tests/` removes a tree with `ignore_errors` set, called directly or
       handed to a cleanup; the fake ssh stub is exempt.
 """
@@ -34,6 +37,19 @@ EXEMPT = {"fixtures/fake_bin/ssh_stub.py"}  # emulates `rm -rf`
 
 def same_path(a, b):
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+# what rmtree calls on a directory besides the removals; none of them removes anything
+REMOVES_NOTHING = (os.open, os.close, os.scandir, os.lstat, os.path.islink)
+
+
+def hand(kw, func, path, exc):
+    """Report a refused call to the handler `rmtree_force` gave rmtree, the way rmtree does:
+    `onexc` takes the exception, `onerror` (Python before 3.12) what `sys.exc_info()` held."""
+    if kw.get("onexc") is not None:
+        kw["onexc"](func, path, exc)
+    else:
+        kw["onerror"](func, path, (type(exc), exc, exc.__traceback__))
 
 
 class InitCaseEndsElsewhere(unittest.TestCase):
@@ -198,6 +214,82 @@ class DirectoryThatStays(unittest.TestCase):
         cause = caught.exception.__cause__
         self.assertIsInstance(cause, PermissionError)
         self.assertTrue(same_path(cause.filename, held), cause.filename)
+
+    def test_a_refused_call_that_removes_nothing_raises_with_the_path(self):
+        # rmtree also reports to its handler the calls that enter, list, close or inspect a
+        # directory. Calling one of them again removes nothing, and `os.open` and `os.close`
+        # do not take a path alone; the error is the refusal, with the tree's path
+        sub = os.path.join(self.victim, "sub")
+        for func in REMOVES_NOTHING:
+            with self.subTest(func=func.__name__):
+
+                def refused(path, *a, func=func, **kw):
+                    hand(kw, func, sub, PermissionError(13, "refused by the test", sub))
+
+                with self.removal(refused):
+                    with self.assertRaises(OSError) as caught:
+                        rmtree_force(self.victim)
+                text = str(caught.exception)
+                self.assertIn(self.victim, text)
+                self.assertIn("refused by the test", text)
+                cause = caught.exception.__cause__
+                self.assertIsInstance(cause, PermissionError)
+                self.assertEqual(cause.filename, sub)
+                self.assertTrue(os.path.isdir(sub))
+
+    def test_a_refused_close_reaches_the_test_as_an_error_with_the_path(self):
+        victim = self.victim
+
+        class Leaves(unittest.TestCase):
+            def runTest(self):
+                self.addCleanup(rmtree_force, victim)
+
+        def refused(path, *a, **kw):
+            hand(kw, os.close, path, OSError(9, "refused by the test", path))
+
+        result = unittest.TestResult()
+        with self.removal(refused):
+            Leaves().run(result)
+        self.assertEqual(len(result.errors), 1, result.errors)
+        self.assertEqual(result.failures, [])
+        self.assertIn(victim, result.errors[0][1])
+        self.assertNotIn("TypeError", result.errors[0][1])
+
+    def test_a_refused_close_does_not_end_the_attempts(self):
+        real = shutil.rmtree
+        calls = []
+
+        def first_refused(path, *a, **kw):
+            calls.append(path)
+            if len(calls) == 1:
+                hand(kw, os.close, path, OSError(9, "refused by the test", path))
+                return None
+            return real(path, *a, **kw)
+
+        with self.removal(first_refused):
+            rmtree_force(self.victim)
+        self.assertFalse(os.path.exists(self.victim))
+        self.assertEqual(len(calls), 2)
+
+    def test_a_refused_removal_is_tried_again_once_unlocked(self):
+        # what rmtree reports for a read-only file on Windows and for the directories above
+        # it. The stand-in removes nothing itself, so the tree goes only when the handler
+        # unlocks each entry and repeats the removal, within the one attempt
+        sub = os.path.join(self.victim, "sub")
+        held = os.path.join(sub, "f.txt")
+        os.chmod(held, stat.S_IREAD)
+        calls = []
+
+        def reports(path, *a, **kw):
+            calls.append(path)
+            hand(kw, os.unlink, held, PermissionError(13, "Access is denied", held))
+            hand(kw, os.rmdir, sub, OSError(39, "Directory not empty", sub))
+            hand(kw, os.rmdir, path, OSError(39, "Directory not empty", path))
+
+        with self.removal(reports):
+            rmtree_force(self.victim)
+        self.assertFalse(os.path.exists(self.victim))
+        self.assertEqual(len(calls), 1)
 
     @unittest.skipIf(os.name == "nt", "permission bits do not lock a directory on Windows")
     def test_a_directory_made_read_only_is_removed(self):
