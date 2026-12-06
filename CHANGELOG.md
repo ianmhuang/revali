@@ -4,6 +4,70 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 0.8.0 - 2026-12-06
+
+The Reviewer and the diagnosis session load the project's Claude Code settings without the
+user's own and write the 5-minute prompt cache, and a project can name guard tests that
+every validation runs next to the Reviewer's tests (PR #130 to #134).
+
+Upgrading from 0.7.3:
+- New key `[review] user_context` (#131), default `false`: every session revali starts
+  through the claude engine (the Reviewer, the diagnosis session and the auditor of
+  `tools/doc_audit.py`) runs with `--setting-sources project,local`, so it loads the
+  project's CLAUDE.md and `.claude/settings*.json` but not `~/.claude/CLAUDE.md` or
+  `~/.claude/settings.json`, whose permissions, hooks and sandbox settings stop applying to
+  it too. `true` keeps the 0.7.3 behaviour. The user's own review rules reach the Reviewer
+  through the user checklist (`checklist` in `~/.revali/config.toml`).
+- New key `[review] cache_ttl` (#131), default `"5m"`: the same sessions run with
+  `FORCE_PROMPT_CACHING_5M=1` and pay the 5-minute cache-write price; the prompt and the
+  answer are the same. `"default"` leaves the choice to the engine.
+- Two new preflight checks (#131) stop `revali run`, `revali preflight` and `run --dry-run`
+  with exit 1 before anything is pushed: with `user_context = false`, a user
+  `settings.json` that sets a login, provider or endpoint key a session would lose (the
+  message names the keys, not their values, and says to set `user_context = true`); and a
+  `checklist` in `~/.revali/config.toml` that names no file. A machine whose
+  `~/.claude/settings.json` holds how claude logs in sets `[review] user_context = true`
+  before its first run on 0.8.0.
+- New key `[validate] guard_tests` (#130), default `[]`: test files of the project's own
+  suite that check the test files themselves (a test that fails when a test file is not
+  registered). When a validation's `new_test` names at least one Reviewer test file, the
+  guards are added to its `{files}` after the Reviewer's, also when the baseline is reused;
+  the base rerun and the review stage's smoke run leave them out. The validation's log
+  line, its `tests.md` section and its PR comment name them. `revali run`, `revali
+  preflight` and `run --dry-run` stop with exit 1 when an entry leaves the repository or
+  names no file at HEAD, or when the key is not empty and a listed platform's `new_test`
+  has no `{files}`.
+- PROMPT_VERSION goes from 22 to 23 (#132): the Reviewer's prompt says the Reviewer has not
+  seen the author's session and gets the author's account only through change.md and, in
+  a re-review, the author's response to the previous round; the diagnosis prompt names the
+  guard files that ran in the failed `new_test` step and says the base rerun ran without
+  them. A project's own `[validate] prompt` can take that text from the new `$guard_tests`
+  placeholder.
+- Unchanged: `defaults.toml` apart from those three keys, the exit codes, and the layout
+  of `state.json`.
+
+Review:
+- Measured on the 18-case bench at effort high, the new defaults caught 16 cases strictly
+  and 16 loosely, the 0.7.3 behaviour 16 and 17; the three cases that differed were run
+  twice more with each setting and, judged by reading the answers, none dropped. On the 15
+  cases both runs completed the new defaults cost $52.15 against $55.07 (#131).
+
+Tools:
+- `tools/review_bench.py` takes `--user-context` / `--no-user-context` and `--cache-ttl`
+  and records them (#131). A bench started with case names records its selection, and a
+  `--resume` without names runs only those cases (#133).
+- Before each case's session `tools/review_bench.py` runs the checks `revali run` runs on
+  the sessions' scope, and `tools/doc_audit.py` runs the settings check before it starts;
+  a problem stops them with exit 1 before a session is paid for (#133).
+
+Documentation: docs/releasing.md runs the full documentation audit at every third release,
+when neither of the two releases before it was audited, and tests/test_changelog.py fails
+when none of the three newest sections records its own audit (#134). 0.7.3 was audited, so
+this release is not.
+
+Known issues:
+- None.
+
 ## 0.7.3 - 2026-12-03
 
 The Reviewer's prompt lists a dependency manifest the branch renames under both of its
