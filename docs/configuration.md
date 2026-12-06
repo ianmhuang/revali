@@ -73,7 +73,7 @@ platforms. The reviewer's smoke run uses the first platform only. A
 project's own `[validate] prompt` gets the diagnosis prompt's placeholders
 (`$branch`, `$base`, `$kind`, `$platform`, `$runner`, `$other_platforms`,
 `$failed_step`, `$failed_cmd`, `$failed_exit`, `$timed_out_note`,
-`$change_md`, `$tests_md`, `$test_files`, `$log_lines`, `$log_tail`,
+`$change_md`, `$tests_md`, `$test_files`, `$guard_tests`, `$log_lines`, `$log_tail`,
 `$base_sha`, `$base_rerun`); one written before a placeholder existed
 leaves that text out. With more than one platform listed, the sandbox
 labels, logs and diagnosis files carry the platform's name
@@ -105,8 +105,10 @@ test file is not registered. Every validation, on every listed platform, adds th
 twice), whether it runs `test` or reuses the baseline, so a reviewer test file that breaks
 a guard fails validation in the round that added it. When no reviewer file is named
 `new_test` is skipped and the guards with it. The validation's log line, its `tests.md`
-section and the PR comment name the guards that ran. The base rerun and the review stage's
-smoke run do not add them. The preflight of `revali run`, `revali preflight` and
+section and the PR comment name the guards that ran, and so does the diagnosis prompt when
+the failed step is `new_test`, saying that the guards belong to the project's suite and that
+the base rerun leaves them out. The base rerun and the review stage's smoke run do not add
+them. The preflight of `revali run`, `revali preflight` and
 `run --dry-run` stop with exit 1 when an entry is not a path inside the repository, names
 no file in HEAD, or when a listed platform's `new_test` has no `{files}` to add them to.
 `[validate] parallel_baseline` (default true) starts the baseline when the

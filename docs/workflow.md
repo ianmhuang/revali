@@ -11,9 +11,11 @@ Each role runs in its own session with its own inputs, so nobody grades
 their own work: the Developer never reviews the change it wrote; the
 Reviewer gets change.md (the request, the acceptance criteria and the
 Developer's What and Why), the diff and the documents the diff concerns, not
-the Developer's session, and derives its tests from the criteria; the Validator is a test
+the Developer's session (in a re-review it also gets the Developer's response to the
+previous round), and derives its tests from the criteria; the Validator is a test
 run, not an opinion; the diagnosis session gets change.md, tests.md, the
-Reviewer's test files, the failing step's command and output, the rerun on the base
+Reviewer's test files, the `[validate] guard_tests` files that ran with them, the failing
+step's command and output, the rerun on the base
 tip and the other platforms' outcomes, and reads the repository read-only, but gets
 neither the Developer's session nor the Reviewer's. None of these sessions loads the
 user's own Claude Code settings or instructions unless `[review] user_context` says so

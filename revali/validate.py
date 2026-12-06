@@ -87,6 +87,7 @@ class ValidationOutcome:
     skipped_reason: str = ""
     suite_note: str = ""  # why the existing suite was not rerun, when it was not
     guard_note: str = ""  # the [validate] guard_tests new_test ran, when it ran any
+    guards: List[str] = field(default_factory=list)  # those files, for the diagnosis
     base_rerun: Optional[BaseRerun] = None  # set on FAIL
     issue: Optional[IssueRef] = None  # the issue for a pre-existing bug, when one applies
     # the platform this outcome is for, set only when several are listed; it names the
@@ -499,7 +500,12 @@ def _validate_on(
     """One platform's sandbox session; `tag` is its name when several are listed, else "".
     `guards` are added to new_test's `{files}` after the reviewer's files."""
     outcome = ValidationOutcome(
-        number=number, result=PASS, platform=tag, suite_note=suite_note, guard_note=guard_note
+        number=number,
+        result=PASS,
+        platform=tag,
+        suite_note=suite_note,
+        guard_note=guard_note,
+        guards=list(guards),
     )
     if ctx.doc.kind == "docs":
         outcome.skipped_reason = "kind docs: nothing to run"
@@ -692,6 +698,22 @@ def _base_rerun_for_prompt(rerun: BaseRerun) -> str:
     )
 
 
+def _guards_for_prompt(guards: Sequence[str]) -> str:
+    """The `$guard_tests` value of the diagnosis prompt: the `[validate] guard_tests` files
+    the failed new_test step ran next to the reviewer's, or nothing when it ran none."""
+    if not guards:
+        return ""
+    return (
+        "\n\n## Guard tests that ran with them\n\n"
+        "The failed `new_test` step also ran these files of the project's own suite, listed "
+        "in `[validate] guard_tests`; the reviewer did not write them:\n\n%s\n\n"
+        "A guard checks the test files themselves (for example that every test file is "
+        "registered), so a failing guard can mean that a reviewer's test file breaks a rule "
+        "of the suite. The base rerun runs the reviewer's test files only, never the guards."
+        % "\n".join("- " + g for g in guards)
+    )
+
+
 def _other_platforms(others: List[ValidationOutcome]) -> str:
     """The `$other_platforms` value of the diagnosis prompt: how the same validation went on
     the other listed platforms; empty with one platform listed."""
@@ -767,6 +789,7 @@ def _diagnose(
         "change_md": ctx.doc.raw.strip(),
         "tests_md": read_text(tests_md_path).strip() if os.path.isfile(tests_md_path) else "(none)",
         "test_files": _test_files_for_prompt(ctx, state, rdir),
+        "guard_tests": _guards_for_prompt(outcome.guards if failed.name == "new_test" else []),
         "log_lines": LOG_LINES,
         "log_tail": tail(failed.text, LOG_LINES) or "(empty)",
         "base_sha": ctx.base_sha,
