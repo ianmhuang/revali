@@ -89,8 +89,9 @@ there is used as written.
    a released section records what that release did and is not rewritten: a finding that
    only says a past section no longer matches the code does not block. An audited
    release's changelog section records the audit with its own version, in one of two
-   forms: "From the <version> audit: ..." before its low findings, or "The <version>
-   audit found nothing." A release that was not audited uses neither;
+   forms: "From the <version> audit: ..." before what it found (the findings fixed before
+   the release, the low ones left as known issues), or "The <version> audit found
+   nothing." when it found nothing at all. A release that was not audited uses neither;
    [tests/test_changelog.py](../tests/test_changelog.py) fails when none of the three
    newest sections has one.
 3. Pick the version. Before 1.0, raise the minor number for new behaviour or an interface
