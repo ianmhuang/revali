@@ -3,7 +3,7 @@
 AC-1: the Reviewer's prompt, as revali renders it, no longer says the Reviewer has not seen
 the author's reasoning; its opening says the Reviewer has not seen the author's session and
 that the author's account reaches it through change.md (request, acceptance criteria, What
-and Why).
+and Why) and, in a re-review, through the author's response to the previous round.
 AC-2: the diagnosis prompt of a validation that failed in `new_test` names every
 `[validate] guard_tests` file that step ran, says they belong to the project's suite, are
 listed under that key and were not written by the Reviewer, and says the base rerun leaves
@@ -133,6 +133,29 @@ class ReviewerPromptOpening(Case):
         self.assertIn("change.md", opening)
         for part in ("request", "acceptance criteria", "What and Why"):
             self.assertIn(part, opening)
+
+    def test_a_re_review_opening_names_the_response_the_prompt_carries(self):
+        """AC-1 as amended after round 1: from round 2 the prompt carries response-<n>.md,
+        so the opening names it as the second way the author's account arrives."""
+        cr = approve_response(verdict="CHANGES_REQUESTED", findings=[finding()])
+        ok = approve_response(
+            previous_findings=[{"id": "F1", "status": "resolved", "note": "fixed"}]
+        )
+        self.claude(claude_entry(cr), claude_entry(ok, write_tests=False))
+        self.go(EXIT_ACTION)
+        self.write("src/calc.py", self.read("src/calc.py") + "\n# handles negatives\n")
+        self.commit_all("handle negative numbers")
+        self.write(RDIR + "/response-1.md", "- F1: fixed: negative factors are handled now\n")
+        self.go(EXIT_OK)
+        prompt = self.read(LOGS + "/prompt-r2-1.md")
+        # the premise: the round-2 prompt carries the author's response
+        self.assertIn("negative factors are handled now", prompt)
+        opening = flat(prompt.split("# What you are reviewing", 1)[0])
+        self.assertNotIn("reasoning", opening)
+        self.assertIn("have not seen the author's session", opening)
+        self.assertIn("change.md", opening)
+        self.assertIn("re-review", opening)
+        self.assertIn("author's response to the previous round", opening)
 
 
 class DiagnosisNamesTheGuards(Case):
