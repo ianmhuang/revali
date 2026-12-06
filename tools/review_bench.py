@@ -544,16 +544,19 @@ def _same_dirs(a: List[str], b: List[str]) -> bool:
 
 def _selection(recorded, paths: List[str], named: bool, resumed: bool):
     """What results.json records as the run's cases: null for every case of the case
-    directories, else their directories, absolute; a resume adds the cases it names."""
+    directories, else their directories, absolute; a resume adds the cases it names. Keyed
+    by case name, as the results are: a name already chosen keeps its first directory
+    (review round 1 F1)."""
     if resumed and recorded is None:  # every case, or a file from before M3.49.8
         return None
     if not named:
         return list(recorded) if resumed else None
     selected = list(recorded or [])
-    keys = {_key(d) for d in selected}
+    names = {os.path.basename(os.path.normpath(d)) for d in selected}
     for p in paths:
-        if _key(p) not in keys:
-            keys.add(_key(p))
+        name = os.path.basename(os.path.normpath(p))
+        if name not in names:
+            names.add(name)
             selected.append(os.path.abspath(p))
     return selected
 
@@ -598,8 +601,9 @@ def _prior_results(path: str):
         # absent before M3.49.8, and null for a run of every case: the case directories
         and (
             prior.get("selected") is None
-            or (
+            or (  # never empty: no names means every case, written as null (round 1 F3)
                 isinstance(prior.get("selected"), list)
+                and prior["selected"]
                 and all(isinstance(d, str) for d in prior["selected"])
             )
         )
@@ -776,7 +780,9 @@ def main(argv=None) -> int:
         if not os.path.isfile(os.path.join(p, CASE_FILE))
         and os.path.basename(os.path.normpath(p)) not in prior
     ]
-    if prior and args.cases and unknown:  # it would be a `malformed` entry every resume keeps
+    # a name the user gave; a recorded one that no longer loads is `malformed`, as the first
+    # invocation would have recorded it (review round 1 F2)
+    if prior and named and unknown:  # it would be a `malformed` entry every resume keeps
         print(
             "no case %s in the earlier run or the case directories" % ", ".join(unknown),
             file=sys.stderr,
@@ -803,6 +809,15 @@ def main(argv=None) -> int:
     spent = sum(r.charged for r in prior.values())  # what earlier invocations counted
     stopped = ""
     noted: List[str] = []
+
+    def say_notes(session) -> None:
+        """The engine's notes (a settings file it could not check), each said once, before
+        the session that follows them (review round 1 F4)."""
+        for note in session.get("notes", []):
+            if note not in noted:
+                noted.append(note)
+                print("note: " + note, flush=True)
+
     for path in paths:
         name = os.path.basename(os.path.normpath(path))
         earlier = prior.get(name)
@@ -819,6 +834,7 @@ def main(argv=None) -> int:
             cap, effort, name=name, carried=carried, carried_cost=carried_cost, session=session
         ):
             session["cap"] = cap
+            say_notes(session)
             # the earlier known spend stays in `cost` while this session runs (PR #99 round 4 F1)
             started = Result(name, "started", effort=effort, cost=carried_cost)
             started.charged, started.message = cap + carried, STARTED
@@ -840,10 +856,7 @@ def main(argv=None) -> int:
                     result = _interrupted(name, session["cap"])
                     result.effort = session["effort"]
                     stopped = "the run was interrupted"
-        for note in session.get("notes", []):  # the same file each case: said once
-            if note not in noted:
-                noted.append(note)
-                print("note: " + note, flush=True)
+        say_notes(session)  # a case stopped before its session, or a dry run
         if carried:
             result.charged += carried
             result.cost += carried_cost  # PR #99 round 3 F1: a known earlier spend stays known

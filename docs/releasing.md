@@ -48,7 +48,7 @@ revali.toml), so give `--doc-usd` whenever the budget is small.
 | `--only DOC ...` | just these documents (paths as `--dry-run` lists them), audited once each in the order `--dry-run` lists them, not the order given; an unknown name stops the command |
 | `--out DIR` | output directory; default a new temporary directory, printed at the start; a DIR that already holds a run is refused (continue it with `--resume`), one written by `--dry-run` is not |
 | `--resume DIR` | run again the documents in DIR that are not done, with DIR's selection, model and cap; DIR's earlier spending counts against `--budget-usd`; a `--doc-usd` given here replaces the recorded cap, a `--model` other than the recorded one is refused; refused for a DIR a dry run wrote, another repository, or when the document list has changed; cannot be combined with `--dry-run`, `--out` or `--only` |
-| `--dry-run` | write the prompts, start no session |
+| `--dry-run` | write the prompts, start no session; the settings check below still runs |
 
 The output directory holds `results.json` (per document: status `done`, `error`,
 `not-run` or `started`, or `ready` after a dry run; the model, cost, duration and
@@ -62,7 +62,10 @@ each document it selects, and the dry run's other prompt files stay.
 Exit codes: `0` no high or medium finding and every document audited, or a `--dry-run`
 that wrote its prompts; `2` at least one
 high or medium finding; `1` otherwise (a document failed or was not run, or the command
-could not start, for instance with the engine's executable missing). A session that fails,
+could not start, for instance with the engine's executable missing, or, with
+`[review] user_context = false`, the user's Claude Code settings setting a login key a
+session would lose: the check of `revali run` ([docs/configuration.md](configuration.md)),
+which stops a `--dry-run` and a `--resume` too, before anything is written). A session that fails,
 or answers outside the schema, marks its document `error` and the audit goes on with the
 next one; a failed session that reported no cost (a timeout) is charged its cap. A session
 stopped by its model's usage limit or by an overloaded model ends its document as `error`,

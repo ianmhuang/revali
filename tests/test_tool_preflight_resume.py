@@ -8,6 +8,9 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import sys
+from unittest import mock
 
 from tests.helpers import ROOT, claude_entry
 from tests.test_bench_tool import BenchCase, answer, bench, finding
@@ -155,7 +158,7 @@ class AC3EveryCase(BenchResume):
         self.stopped_whole_run()
         path = os.path.join(self.out, "results.json")
         data, _ = self.results()
-        for bad in ("a-one", [1], {"a": 1}, [None]):
+        for bad in ("a-one", [1], {"a": 1}, [None], []):  # [] : review round 1 F3
             data["selected"] = bad
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(data, fh)
@@ -249,6 +252,63 @@ class AC4BenchScopeChecks(BenchResume):
         notes = [line for line in out.splitlines() if line.startswith("note: ")]
         self.assertEqual(len(notes), 1, out)
         self.assertIn("not checked for login settings", notes[0])
+
+
+class ReviewRound1(BenchResume):
+    def test_a_name_chosen_by_path_and_named_again_is_recorded_once(self):  # F1
+        outside = os.path.join(self.tmp, "elsewhere")
+        self.cases, cases_dir = outside, self.cases
+        self.make_case("b-two")
+        self.cases = cases_dir
+        self.make_case("a-one")
+        self.make_case("b-two")  # the same name in the case directories
+        self.claude(claude_entry(answer(finding())))
+        b = os.path.join(outside, "b-two")
+        code, out, cases, results = self.run_bench(b, "a-one")
+        self.assertEqual(code, 0, out)
+        self.resume("b-two")
+        data, _ = self.results()
+        self.assertEqual(data["selected"], [os.path.abspath(b), self.case_path("a-one")])
+        code, out = self.resume()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("two directories", out)
+
+    def test_a_chosen_case_gone_before_the_run_reached_it_is_malformed(self):  # F2
+        for name in ("a-one", "b-two", "c-three"):
+            self.make_case(name)
+        self.claude(claude_entry(answer(finding())))
+        self.run_bench("a-one", "b-two", "c-three", budget="1.2")
+        path = os.path.join(self.out, "results.json")
+        data, _ = self.results()
+        data["cases"] = [c for c in data["cases"] if c["case"] != "c-three"]  # never reached
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        shutil.rmtree(os.path.join(self.cases, "c-three"))
+        code, out = self.resume()
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("no case c-three", out)
+        _, cases = self.results()
+        self.assertEqual(cases["b-two"]["outcome"], "caught-strict")
+        self.assertEqual(cases["c-three"]["outcome"], "malformed")
+
+    def test_the_note_comes_before_the_first_session(self):  # F4
+        self.make_case("a-one")
+        write_settings(raw="{not json")
+        self.claude(claude_entry(answer(finding())))
+        seen = []
+        real = bench.spawn_reviewer
+
+        def spawn(*a, **kw):
+            seen.append(sys.stdout.getvalue())
+            return real(*a, **kw)
+
+        with mock.patch.object(bench, "spawn_reviewer", spawn):
+            code, out, cases, _ = self.run_bench()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(seen), 1)
+        self.assertIn("note: ", seen[0])
+        self.assertIn("not checked for login settings", seen[0])
+        self.assertEqual(out.count("note: "), 1)
 
 
 class AC5DocAuditSettingsCheck(AuditCase):
