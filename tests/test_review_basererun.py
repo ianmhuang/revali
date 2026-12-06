@@ -5,7 +5,6 @@ the fixture repository with the fake runner and the fake claude."""
 
 import json
 import os
-import shutil
 import tempfile
 import types
 import unittest
@@ -15,7 +14,7 @@ from revali.config import PlatformCfg
 from revali.state import State
 from revali.validate import rerun_on_base
 from tests.fixtures.make_sample_repo import LOCAL_NEW_TEST, PY, toml_str
-from tests.helpers import RepoCase, approve_response, claude_entry, git, run_cli
+from tests.helpers import RepoCase, approve_response, claude_entry, git, rmtree_force, run_cli
 
 RDIR = ".revali/feature__mul"
 TESTS_MD = RDIR + "/tests.md"
@@ -388,7 +387,7 @@ class UnreadableReviewerFile(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="revali-base-rerun-")
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.addCleanup(rmtree_force, self.tmp)
         os.makedirs(os.path.join(self.tmp, "tests"))
         self.logs = os.path.join(self.tmp, "logs")
         self.scenario = os.path.join(self.tmp, "runner.json")

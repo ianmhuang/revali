@@ -5,7 +5,6 @@ already wrote it is not a conflict (AC-4); the `wait --branch` hint repeats the 
 `merge` holds the tree lock (AC-6); README shows the layout (AC-7)."""
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,7 +26,7 @@ from revali.state import (
     tree_lock_path,
     write_json_atomic,
 )
-from tests.helpers import RepoCase, claude_entry, git, run_cli
+from tests.helpers import RepoCase, claude_entry, git, rmtree_force, run_cli
 from tests.test_ssh_runner import HAVE_BASH, SID, SshCase, plat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,7 +70,7 @@ class SandboxLayoutTests(unittest.TestCase):
             raise RunnerError("captured")
 
         logs = tempfile.mkdtemp(prefix="revali-scope-")
-        self.addCleanup(shutil.rmtree, logs, True)
+        self.addCleanup(rmtree_force, logs)
         with (
             mock.patch.object(WslRunner, "wslpath", lambda self, p, log=None: p),
             mock.patch.object(WslRunner, "script", capture),

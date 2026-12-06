@@ -7,12 +7,11 @@ path to one checkout (AC-3).
 elsewhere."""
 
 import os
-import shutil
 import tempfile
 import unittest
 
 from revali import gitops
-from tests.helpers import RepoCase, git
+from tests.helpers import RepoCase, git, rmtree_force
 
 
 def short_path(path: str) -> str:
@@ -41,7 +40,7 @@ class ShortTempCase(RepoCase):
 
     def setUp(self):
         long_dir = tempfile.mkdtemp(prefix="revali-long-name-for-8dot3 ")
-        self.addCleanup(shutil.rmtree, long_dir, True)
+        self.addCleanup(rmtree_force, long_dir)
         short = short_path(long_dir)
         if not short:
             self.skipTest("no 8.3 name for %s" % long_dir)

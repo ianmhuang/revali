@@ -26,6 +26,7 @@ import tempfile
 import unittest
 
 from revali import VERSION
+from tests.helpers import rmtree_force
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -181,7 +182,7 @@ class TheProjectTestCatchesIt(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.copy = tempfile.mkdtemp(prefix="revali review changelog ")
-        cls.addClassCleanup(shutil.rmtree, cls.copy, True)
+        cls.addClassCleanup(rmtree_force, cls.copy)
         for name in sorted(os.listdir(ROOT)):
             src = os.path.join(ROOT, name)
             if os.path.isfile(src) and name.endswith(COPIED_FILES):

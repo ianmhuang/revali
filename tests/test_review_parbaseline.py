@@ -20,7 +20,6 @@ through `held` and wall-clock stamps, never through a sleep that happens to be l
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import threading
@@ -31,7 +30,7 @@ from unittest import mock
 from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, procs
 from revali.preflight import Stop
 from revali.state import State, read_history
-from tests.helpers import RepoCase, approve_response, claude_entry, git, run_cli
+from tests.helpers import RepoCase, approve_response, claude_entry, git, rmtree_force, run_cli
 
 BROKEN = "branch is broken before review"
 REVIEW_FILE = "tests/test_review_mul.py"
@@ -419,7 +418,7 @@ class StoppingTheSessionIsBounded(unittest.TestCase):
         """Seconds between "the baseline failed" and the cancelled session's `run` returning,
         with a descendant of the session alive and holding its pipes throughout."""
         tmp = tempfile.mkdtemp(prefix="revali-cancel-")
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         up = os.path.join(tmp, "descendant-up")
         release = os.path.join(tmp, "release")
         orphaned = os.path.join(tmp, "orphaned")

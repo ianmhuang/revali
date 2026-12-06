@@ -32,6 +32,9 @@ class InitCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="revali init "))
+        # registered first so it runs last (cleanups are LIFO): after os.chdir below has
+        # been undone, since Windows cannot delete the working directory
+        self.addCleanup(rmtree_force, self.tmp)
         self.repo = os.path.join(self.tmp, "proj")
         os.makedirs(self.repo)
         git(["init", "-q", "-b", "main"], self.repo)
@@ -71,7 +74,6 @@ class InitCase(unittest.TestCase):
         cwd = os.getcwd()
         os.chdir(self.repo)
         self.addCleanup(os.chdir, cwd)
-        self.addCleanup(rmtree_force, self.tmp)  # runs last: cleanups are LIFO
 
     def write(self, rel, text):
         path = os.path.join(self.repo, rel)

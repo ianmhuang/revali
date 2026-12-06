@@ -3,12 +3,12 @@ a fence of its own character that is at least as long, and a link whose target e
 in another letter case is broken on every platform."""
 
 import os
-import shutil
 import tempfile
 import unittest
 from unittest import mock
 
 from revali import docgraph
+from tests.helpers import rmtree_force
 
 
 def prose_numbers(text):
@@ -18,7 +18,7 @@ def prose_numbers(text):
 class Tree(unittest.TestCase):
     def setUp(self):
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="revali fencecase "))
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.addCleanup(rmtree_force, self.root)
 
     def put(self, rel, text=""):
         path = os.path.join(self.root, *rel.split("/"))

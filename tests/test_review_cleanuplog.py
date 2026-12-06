@@ -24,7 +24,7 @@ from unittest import mock
 from revali.config import PlatformCfg
 from revali.procs import ProcError
 from revali.runners import LocalRunner, RunnerError, SshRunner, WslRunner
-from tests.helpers import RepoCase, _quote, git
+from tests.helpers import RepoCase, _quote, git, rmtree_force
 from tests.test_ssh_runner import HAVE_BASH, SshCase, plat
 
 LABEL = "validate-r1"
@@ -247,7 +247,7 @@ class LocalWorktreeCleanup(RepoCase):
             with self.assertRaises(RunnerError) as cm:
                 self.session([("test", "exit 0")], decide, lines)
         tmp = os.path.dirname(self.cmds.worktree())
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         self.assertIn("git worktree add failed: fatal: invalid reference: nope", str(cm.exception))
         self.one_line(lines, tmp, "left for you to delete")
 
@@ -261,7 +261,7 @@ class LocalWorktreeCleanup(RepoCase):
         with self.assertRaises(ProcError) as cm:
             self.session([("test", "exit 0")], decide, lines)
         tmp = os.path.dirname(self.cmds.worktree())
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         self.assertIn("timed out", str(cm.exception))
         self.assertFalse(os.path.exists(tmp), tmp)
         self.assertEqual(about(lines, "left for you to delete"), [])
@@ -289,7 +289,7 @@ class LocalWorktreeCleanup(RepoCase):
         with self.assertRaises((ProcError, RunnerError)) as cm:
             self.session([("test", "exit 0")], decide, lines)
         tmp = os.path.dirname(self.cmds.worktree())
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         # neither the directory nor its entry in the repository's worktree list is left
         self.assertFalse(os.path.exists(tmp), tmp)
         listed = git(["worktree", "list", "--porcelain"], self.repo)

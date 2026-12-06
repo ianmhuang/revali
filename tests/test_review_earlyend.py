@@ -19,14 +19,13 @@ and exits 1: what is left on disk when the session is stopped from outside part 
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import unittest
 
 from revali.config import PlatformCfg
 from revali.runners import RunnerError, SshRunner, WslRunner, report_from_results
-from tests.helpers import FAKE_BIN, RepoCase, _quote, git
+from tests.helpers import FAKE_BIN, RepoCase, _quote, git, rmtree_force
 
 HAVE_BASH = os.name == "nt" or os.path.exists("/bin/bash")
 LABEL = "validate-r1"
@@ -112,7 +111,7 @@ class ResultRows(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="rv-rows-")
-        self.addCleanup(shutil.rmtree, self.logs, ignore_errors=True)
+        self.addCleanup(rmtree_force, self.logs)
 
     def report(self, *rows, steps=None):
         path = os.path.join(self.logs, LABEL + ".results")

@@ -6,7 +6,6 @@ the ssh host shared a directory, and the script's `rm -rf` of it deleted the oth
 
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -24,7 +23,7 @@ from revali.runners import (
     sandbox_key,
     sandbox_scope,
 )
-from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, run_cli
+from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, rmtree_force, run_cli
 from tests.test_review_basererun import BaseRerunCase
 from tests.test_ssh_runner import HAVE_BASH, SID, SshCase, plat
 
@@ -48,7 +47,7 @@ def clone_as(src, parent, name):
 class KeyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="revali-key-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(rmtree_force, self.tmp)
 
     def test_eight_hex_characters_and_stable(self):  # AC-4
         a = sandbox_key(self.tmp, BRANCH)
@@ -87,7 +86,7 @@ class WslLayout(unittest.TestCase):
             raise RunnerError("captured")
 
         logs = tempfile.mkdtemp(prefix="revali-key-")
-        self.addCleanup(shutil.rmtree, logs, True)
+        self.addCleanup(rmtree_force, logs)
         r = WslRunner(PlatformCfg(runner="wsl", distro="Ubuntu", sandbox_dir="~/.revali/sandbox"))
         with (
             mock.patch.object(WslRunner, "wslpath", lambda self, p, log=None: p),
@@ -120,7 +119,7 @@ class WslStubCase(RepoCase):
         self.use_real_local_runner()
         os.environ["REVALI_WSL_CMD"] = "%s %s" % (_quote(sys.executable), _quote(WSL_STUB))
         self.sand = tempfile.mkdtemp(prefix="revali-sand-")
-        self.addCleanup(shutil.rmtree, self.sand, True)
+        self.addCleanup(rmtree_force, self.sand)
 
     def runner_(self):
         return WslRunner(
@@ -259,7 +258,7 @@ class CloneSourceFallback(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="revali-src-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(rmtree_force, self.tmp)
 
     def test_a_hanging_git(self):
         def hang(*a, **kw):
@@ -306,7 +305,7 @@ class CutOffRow(unittest.TestCase):
 
     def test_is_a_session_that_ended_early(self):
         logs = tempfile.mkdtemp(prefix="revali-cut-")
-        self.addCleanup(shutil.rmtree, logs, True)
+        self.addCleanup(rmtree_force, logs)
         with open(os.path.join(logs, "v.results"), "w", encoding="utf-8", newline="") as fh:
             fh.write("setup\t0\t0\ntest\t")
         with self.assertRaises(SessionEndedEarly):
@@ -314,7 +313,7 @@ class CutOffRow(unittest.TestCase):
 
     def test_a_mismatched_row_is_not(self):
         logs = tempfile.mkdtemp(prefix="revali-cut-")
-        self.addCleanup(shutil.rmtree, logs, True)
+        self.addCleanup(rmtree_force, logs)
         with open(os.path.join(logs, "v.results"), "w", encoding="utf-8", newline="") as fh:
             fh.write("deploy\t0\t0\n")
         with self.assertRaises(RunnerError) as ctx:

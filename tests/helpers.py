@@ -218,7 +218,9 @@ def run_cli(argv):
 
 
 def rmtree_force(path):
-    """rmtree that copes with read-only files (git objects on Windows)."""
+    """rmtree that copes with read-only files (git objects on Windows) and raises OSError
+    naming the path when the directory is still there after the retries, so a cleanup that
+    fails makes its test error instead of leaving the directory behind unnoticed."""
     import stat
 
     def _onexc(func, p, exc):
@@ -241,3 +243,5 @@ def rmtree_force(path):
             pass
         if os.path.isdir(path):
             time.sleep(0.5 * (attempt + 1))
+    if os.path.isdir(path):
+        raise OSError("could not remove %s (in use, or the working directory?)" % path)

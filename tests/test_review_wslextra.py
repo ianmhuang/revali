@@ -11,14 +11,13 @@ its arguments unchanged, so it has no failure to stage from outside.
 """
 
 import os
-import shutil
 import sys
 import tempfile
 import unittest
 
 from revali.config import PlatformCfg
 from revali.runners import RunnerError, WslRunner
-from tests.helpers import _quote
+from tests.helpers import _quote, rmtree_force
 
 LABEL = "validate-r1"
 
@@ -57,7 +56,7 @@ if __name__ == "__main__":
 class ExtraDirectory(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="revali-wslextra-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(rmtree_force, self.tmp)
         env = dict(os.environ)
         self.addCleanup(os.environ.update, env)
         self.addCleanup(os.environ.clear)

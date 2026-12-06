@@ -18,7 +18,7 @@ from revali.config import PlatformCfg, history_path
 from revali.procs import ExeNotFound, ProcError, ProcTimeout, Result
 from revali.runners import LocalRunner, RunnerError, SshRunner, WslRunner
 from revali.state import read_history
-from tests.helpers import ROOT, RepoCase, git, run_cli
+from tests.helpers import ROOT, RepoCase, git, rmtree_force, run_cli
 from tests.test_merge_pull import GitStandIn, MergeCase, PrimaryTreeCase, failed
 from tests.test_ssh_runner import HAVE_BASH, SshCase, plat
 
@@ -247,7 +247,7 @@ class LocalTempDir(LocalCleanupCase):
                 self.session([("test", "exit 0")], {"add": bad}, lines)
         self.assertIn("git worktree add failed: fatal: invalid ref", str(cm.exception))
         tmp = os.path.dirname(self.worktrees[0])
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         self.assertEqual(len(problems(lines, tmp)), 1, lines)
 
     def test_an_add_that_raises_still_removes_the_temp_dir(self):
@@ -292,7 +292,7 @@ class StaleExtraDir(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="revali-stale-")
-        self.addCleanup(shutil.rmtree, self.logs, True)
+        self.addCleanup(rmtree_force, self.logs)
         self.extra = os.path.join(self.logs, LABEL + "-extra")
         os.makedirs(os.path.join(self.extra, "t"))
         with open(os.path.join(self.extra, "t", "old.py"), "w", encoding="utf-8") as fh:
@@ -325,7 +325,7 @@ class RemoveDirReason(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="revali-keep-")
-        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.addCleanup(rmtree_force, self.dir)
 
     def left(self, rmtree):
         from revali.runners import remove_dir
@@ -371,7 +371,7 @@ class WslExtraLeft(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="revali-extra-")
-        self.addCleanup(shutil.rmtree, self.logs, True)
+        self.addCleanup(rmtree_force, self.logs)
 
     def test_named_once_and_the_error_is_raised(self):
         runner = WslRunner(PlatformCfg(runner="wsl", distro="Ubuntu", command_timeout_min=1))

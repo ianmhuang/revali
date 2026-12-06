@@ -17,12 +17,11 @@ connection (exit 255).
 """
 
 import os
-import shutil
 import tempfile
 import unittest
 
 from revali.runners import RunnerError, SessionEndedEarly, SshRunner, report_from_results
-from tests.helpers import git
+from tests.helpers import git, rmtree_force
 from tests.test_ssh_runner import HAVE_BASH, SshCase, plat
 
 LABEL = "validate-r1"
@@ -33,7 +32,7 @@ FORK_FAIL = "bash: fork: retry: Resource temporarily unavailable"
 class RowsCase(unittest.TestCase):
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="revali-earlyrows-")
-        self.addCleanup(shutil.rmtree, self.logs, True)
+        self.addCleanup(rmtree_force, self.logs)
         self.results = os.path.join(self.logs, LABEL + ".results")
         self.script_log = os.path.join(self.logs, LABEL + "-script.log")
 
