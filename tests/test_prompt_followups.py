@@ -1,15 +1,19 @@
 """M3.49.10: the Reviewer's prompt says it has not seen the author's session and gets the
-author's account only through change.md (AC-1); the diagnosis prompt names the
-`[validate] guard_tests` files the failed new_test step ran and says the base rerun leaves
-them out (AC-2); PROMPT_VERSION moves to 23 (AC-3); the docs say the diagnosis is told
-(AC-4)."""
+author's account only through change.md and, in a re-review, the author's response (AC-1);
+the diagnosis prompt names the `[validate] guard_tests` files the failed new_test step ran
+and says the base rerun leaves them out (AC-2); PROMPT_VERSION moves to 23 (AC-3); the docs
+say the diagnosis is told (AC-4)."""
 
+import json
 import os
 import unittest
 
 from revali import PROMPT_VERSION
-from revali.validate import _guards_for_prompt
-from tests.helpers import run_cli
+from revali.preflight import preflight
+from revali.review import CHANGES_REQUESTED, build_prompt
+from revali.state import State
+from revali.validate import _guards_for_prompt, run_validation
+from tests.helpers import approve_response, run_cli
 from tests.test_guard_tests import GUARD, LOGS, GuardCase
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,10 +36,33 @@ class ReviewerPromptOpening(GuardCase):  # AC-1
         self.assertIn("reaches you only through change.md", opening)
         self.assertIn("the author's What and Why", opening)
 
+    def test_a_re_review_names_the_response_it_carries(self):
+        # review round 1 F1: from round 2 the prompt also carries response-<n>.md, so the
+        # opening must not say change.md is the only channel
+        ctx = preflight(self.repo)
+        rdir = os.path.join(self.repo, ".revali", "feature__mul")
+        os.makedirs(rdir, exist_ok=True)
+        prev = {"data": approve_response(verdict=CHANGES_REQUESTED)}
+        with open(os.path.join(rdir, "review-1.json"), "w", encoding="utf-8") as fh:
+            json.dump(prev, fh)
+        with open(os.path.join(rdir, "response-1.md"), "w", encoding="utf-8") as fh:
+            fh.write("- F1: wontfix: the AC allows it\n")
+        state = State()
+        state.rounds.append({"round": 1})
+        prompt = build_prompt(ctx, state, rdir, 2)
+        opening = " ".join(prompt[:700].split())
+        self.assertIn("wontfix: the AC allows it", prompt)
+        self.assertIn("in a re-review, the author's response to the previous round", opening)
+
     def test_the_documents_use_the_same_terms(self):
         for rel in ("README.md", "docs/workflow.md"):
             text = " ".join(read(rel).split())
             self.assertIn("not the Developer's session", text, rel)
+            self.assertIn(
+                "in a re-review it also gets the Developer's response to the previous round",
+                text,
+                rel,
+            )
             self.assertNotIn("author's reasoning", text, rel)
 
 
@@ -75,10 +102,27 @@ class DiagnosisNamesTheGuards(GuardCase):  # AC-2
         self.assertNotIn("$guard_tests", prompt)
 
     def test_a_guard_that_is_a_reviewer_file_adds_nothing(self):
-        # guard_files drops a guard the reviewer's files already name, so the outcome
-        # carries no guard and the prompt no section
+        # a reviewer may not touch the author's files in its round, so a guard is one of its
+        # files only from an earlier round on; the validation is driven with that state:
+        # new_test names the file once, the outcome carries no guard, the prompt no text
+        self.configure([GUARD], reuse_baseline=False)
+        self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
+        ctx = preflight(self.repo)
+        state = State()
+        state.test_files.append(GUARD)
+        rdir = os.path.join(self.repo, ".revali", "feature__mul")
+        os.makedirs(rdir, exist_ok=True)
+        outcome = run_validation(ctx, state, rdir, None)
+        self.assertEqual((outcome.failed_step, outcome.guards), ("new_test", []))
+        self.assertEqual(self.step_cmd("validate-r1", "new_test"), "run-new " + GUARD)
+        prompt = self.read(LOGS + "/prompt-diagnose-1.md")
+        self.assertNotIn(HEADING, prompt)
+        self.assertNotIn("$guard_tests", prompt)
+
+    def test_the_section_text_for_each_list(self):
         self.assertEqual(_guards_for_prompt([]), "")
-        self.assertIn("- tests/b.py", _guards_for_prompt(["tests/b.py"]))
+        text = _guards_for_prompt(["tests/a.py", "tests/b.py"])
+        self.assertIn("- tests/a.py\n- tests/b.py\n", text)
 
 
 class PromptVersion(unittest.TestCase):  # AC-3
