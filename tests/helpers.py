@@ -218,26 +218,54 @@ def run_cli(argv):
 
 
 def rmtree_force(path):
-    """rmtree that copes with read-only files (git objects on Windows)."""
+    """rmtree that copes with read-only files (git objects on Windows) and raises OSError
+    naming the path when the directory is still there after the retries, so a cleanup that
+    fails makes its test error instead of leaving the directory behind unnoticed. The error
+    carries what the operating system said on the first refusal of the last attempt: rmtree
+    goes on after a refusal and then fails on every directory above it ("not empty"), so
+    the first one names the entry that is held.
+
+    The handler adds the owner's write permission (and read and search on a directory, which
+    a test may have taken away on Linux or macOS) to what is there, and retries the call
+    when it removes a file or a directory. Any other call rmtree hands it (`os.open`,
+    `os.scandir`, `os.close`, `os.lstat`) is not retried: its failure is recorded and what
+    it left is removed on the next attempt."""
     import stat
+    import time
+
+    first = []  # the first OSError of the current attempt
+    retried = (os.unlink, os.remove, os.rmdir)
 
     def _onexc(func, p, exc):
         try:
-            os.chmod(p, stat.S_IWRITE)
+            mode = os.stat(p).st_mode
+            extra = stat.S_IRWXU if stat.S_ISDIR(mode) else stat.S_IWRITE
+            os.chmod(p, stat.S_IMODE(mode) | extra)
+            if func not in retried:
+                raise exc
             func(p)
-        except OSError:
-            pass
+        except OSError as again:
+            if not first:
+                first.append(again)
 
-    import time
+    def _onerror(func, p, exc_info):  # Python < 3.12
+        _onexc(func, p, exc_info[1])
 
     for attempt in range(4):  # a detached child may still hold the directory briefly
         if not os.path.isdir(path):
             return
+        first.clear()
         try:
-            shutil.rmtree(path, onexc=_onexc)
-        except TypeError:  # Python < 3.12
-            shutil.rmtree(path, onerror=lambda f, p, e: _onexc(f, p, e[1]))
-        except OSError:
-            pass
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(path, onexc=_onexc)
+            else:
+                shutil.rmtree(path, onerror=_onerror)
+        except OSError as exc:
+            if not first:
+                first.append(exc)
         if os.path.isdir(path):
             time.sleep(0.5 * (attempt + 1))
+    if os.path.isdir(path):
+        if first:
+            raise OSError("could not remove %s: %s" % (path, first[0])) from first[0]
+        raise OSError("could not remove %s: still there after the removal" % path)

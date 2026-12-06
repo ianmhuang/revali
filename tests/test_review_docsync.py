@@ -7,7 +7,6 @@ input, names the item."""
 import glob
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import tomllib
@@ -16,7 +15,7 @@ import unittest
 from revali import docgraph
 from revali.cli import build_parser
 from revali.state import STAGES
-from tests.helpers import ROOT
+from tests.helpers import ROOT, rmtree_force
 
 ROOTS = ["README.md", "CONVENTIONS.md", "CLAUDE.md"]
 # AC-3: not counted
@@ -108,7 +107,7 @@ def repository_markdown():
 class TreeCase(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="revali review sync ")
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.addCleanup(rmtree_force, self.root)
 
     def put(self, rel, text=""):
         path = os.path.join(self.root, *rel.split("/"))

@@ -8,14 +8,13 @@ repo-local identity, and a test that builds a repository by other means sets its
 import glob
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
 from tests.fixtures import make_sample_repo
-from tests.helpers import ROOT
+from tests.helpers import ROOT, rmtree_force
 
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "test.yml")
 IDENTITY_ENV = (
@@ -69,7 +68,7 @@ class NoGlobalIdentity(unittest.TestCase):
             self.skipTest("git still finds an identity here; the runner's state cannot be set up")
 
     def _cleanup(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        rmtree_force(self.tmp)
 
     def test_fixture_repo_commits_with_its_own_identity(self):
         # AC-5: the repository every RepoCase test builds carries a repo-local identity

@@ -15,14 +15,13 @@ and says so in the session's log, and a wsl that cannot be run is a RunnerError.
 
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
 
 from revali.config import PlatformCfg
 from revali.runners import RunnerError, WslRunner
-from tests.helpers import FAKE_BIN, RepoCase, _quote, git
+from tests.helpers import FAKE_BIN, RepoCase, _quote, git, rmtree_force
 from tests.test_ssh_runner import HAVE_BASH
 
 LABEL = "validate-r1"
@@ -82,7 +81,7 @@ class FromALinkedWorktree(RepoCase):
         os.environ["WTSIM_FAKE_BIN"] = FAKE_BIN
         os.environ.pop("WTSIM_DOTGIT", None)
         self.sand = tempfile.mkdtemp(prefix="revali-sand-")
-        self.addCleanup(shutil.rmtree, self.sand, True)
+        self.addCleanup(rmtree_force, self.sand)
         # a linked worktree on its own branch, one commit ahead of the primary tree
         self.wt = os.path.join(self.tmp, "wt")
         git(["worktree", "add", "-q", "-b", "feature/other", self.wt], self.repo)

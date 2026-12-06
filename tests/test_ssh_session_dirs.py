@@ -6,7 +6,6 @@ early names a non-empty script log (AC-6)."""
 
 import os
 import re
-import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -21,7 +20,7 @@ from revali.runners import (
     report_from_results,
     session_id,
 )
-from tests.helpers import ROOT, git
+from tests.helpers import ROOT, git, rmtree_force
 from tests.test_ssh_runner import HAVE_BASH, SID, SshCase, plat
 
 LABEL = "validate-r1"
@@ -217,7 +216,7 @@ class DamagedResults(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="revali-rows-")
-        self.addCleanup(shutil.rmtree, self.logs, True)
+        self.addCleanup(rmtree_force, self.logs)
 
     def read(self, rows):
         path = os.path.join(self.logs, "v.results")
@@ -250,7 +249,7 @@ class WslExtraDir(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="revali-extra-")
-        self.addCleanup(shutil.rmtree, self.logs, True)
+        self.addCleanup(rmtree_force, self.logs)
         self.runner = WslRunner(PlatformCfg(runner="wsl", distro="Ubuntu", command_timeout_min=1))
 
     def extra(self):
@@ -348,7 +347,7 @@ class ScriptLogNote(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="revali-note-")
-        self.addCleanup(shutil.rmtree, self.logs, True)
+        self.addCleanup(rmtree_force, self.logs)
 
     def ended_early(self, script_log, max_procs=4096, rows="setup\t0\t0\n"):
         with open(os.path.join(self.logs, "v.results"), "w", encoding="utf-8") as fh:

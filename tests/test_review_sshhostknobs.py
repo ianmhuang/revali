@@ -5,13 +5,12 @@ runs them: as separate processes, the host first.
 """
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from tests.helpers import FAKE_BIN
+from tests.helpers import FAKE_BIN, rmtree_force
 
 SSH_STUB = os.path.join(FAKE_BIN, "ssh_stub.py")
 SCP_STUB = os.path.join(FAKE_BIN, "scp_stub.py")
@@ -21,7 +20,7 @@ ROWS = "setup 0\nbuild 0\ntest 0\n"
 class KnobCase(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="revali knobs "))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(rmtree_force, self.tmp)
         self.remote = os.path.join(self.tmp, "remote")
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(self.remote)

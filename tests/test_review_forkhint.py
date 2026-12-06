@@ -23,7 +23,6 @@ count this user's other processes against the test.
 
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -32,7 +31,7 @@ from revali import EXIT_ERROR
 from revali.config import PlatformCfg
 from revali.runners import RunnerError, SessionEndedEarly, SshRunner, WslRunner, report_from_results
 from tests.fixtures.make_sample_repo import PY, toml_str
-from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, run_cli
+from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, rmtree_force, run_cli
 
 HAVE_BASH = os.name == "nt" or os.path.exists("/bin/bash")
 LABEL = "validate-r1"
@@ -264,7 +263,7 @@ class EarlyEndMessage(unittest.TestCase):
 
     def setUp(self):
         self.logs = tempfile.mkdtemp(prefix="rv-forkhint-")
-        self.addCleanup(shutil.rmtree, self.logs, ignore_errors=True)
+        self.addCleanup(rmtree_force, self.logs)
 
     def put(self, name, text):
         with open(os.path.join(self.logs, name), "w", encoding="utf-8", newline="") as fh:

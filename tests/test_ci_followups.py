@@ -7,7 +7,6 @@ import importlib.util
 import io
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +14,7 @@ import unittest
 from typing import List, Optional
 from unittest import mock
 
-from tests.helpers import ROOT, git
+from tests.helpers import ROOT, git, rmtree_force
 
 
 def read(*parts: str) -> str:
@@ -90,7 +89,7 @@ class NothingTrackedUnderRevali(unittest.TestCase):
 
     def test_the_check_sees_a_forced_add_and_ignores_the_ignored(self):
         tmp = tempfile.mkdtemp(prefix="revali test ")
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         git(["init", "--quiet"], tmp)
         # no commit here, but the suite's rule is an identity with every git init
         git(["config", "user.email", "test@example.invalid"], tmp)
@@ -108,7 +107,7 @@ class NothingTrackedUnderRevali(unittest.TestCase):
 
     def test_outside_a_checkout_the_check_skips(self):
         tmp = tempfile.mkdtemp(prefix="revali test ")
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": os.path.dirname(tmp)}):
             self.assertIsNone(tracked_under(tmp, ".revali"))
 

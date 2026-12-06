@@ -6,11 +6,11 @@ reported with its page and line."""
 
 import os
 import re
-import shutil
 import tempfile
 import unittest
 
 from revali import docgraph
+from tests.helpers import rmtree_force
 
 
 def nodes(graph):
@@ -29,7 +29,7 @@ def linkers(node):
 class TreeCase(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="revali review graph ")
-        self.addCleanup(shutil.rmtree, self.root, True)
+        self.addCleanup(rmtree_force, self.root)
 
     def put(self, rel, text=""):
         path = os.path.join(self.root, *rel.split("/"))

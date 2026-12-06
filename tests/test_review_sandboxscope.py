@@ -6,7 +6,6 @@ and the pipeline through the CLI; the scripts execute under the host's bash via 
 
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -15,7 +14,7 @@ from revali import EXIT_OK, gitops
 from revali.config import PlatformCfg
 from revali.runners import SshRunner, WslRunner, sandbox_key
 from revali.state import State
-from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, run_cli
+from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, rmtree_force, run_cli
 from tests.test_ssh_runner import HAVE_BASH, SshCase, plat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,7 +40,7 @@ class WslScopeCleanupTests(RepoCase):
         os.environ["REVALI_WSL_CMD"] = "%s %s" % (_quote(sys.executable), _quote(WSL_STUB))
         # a sandbox root of our own, without whitespace, so the on-disk layout can be inspected
         self.sand = tempfile.mkdtemp(prefix="revali-sand-")
-        self.addCleanup(shutil.rmtree, self.sand, True)
+        self.addCleanup(rmtree_force, self.sand)
 
     def make_runner(self):
         return WslRunner(

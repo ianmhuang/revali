@@ -3,7 +3,6 @@ rmdir and the on-host cleanup it makes visible (AC-6), and the sandbox script's 
 a failed clone or checkout (AC-7)."""
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,7 +11,7 @@ import unittest
 from revali import VERSION
 from revali.config import PlatformCfg
 from revali.runners import RunnerError, SshRunner, WslRunner
-from tests.helpers import FAKE_BIN, RepoCase, _quote, git
+from tests.helpers import FAKE_BIN, RepoCase, _quote, git, rmtree_force
 from tests.test_ssh_runner import HAVE_BASH, SshCase, plat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -119,7 +118,7 @@ class SshStubRmdir(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="revali-fake-remote-")
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(rmtree_force, self.tmp)
         self.remote = os.path.join(self.tmp, "home")
         os.makedirs(self.remote)
         self.log = os.path.join(self.tmp, "calls.log")
@@ -188,7 +187,7 @@ class SandboxCloneFailure(RepoCase):
         self.use_real_local_runner()
         os.environ["REVALI_WSL_CMD"] = "%s %s" % (_quote(sys.executable), _quote(WSL_STUB))
         self.sand = tempfile.mkdtemp(prefix="revali-sand-")
-        self.addCleanup(shutil.rmtree, self.sand, True)
+        self.addCleanup(rmtree_force, self.sand)
 
     def make_runner(self):
         return WslRunner(

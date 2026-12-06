@@ -7,7 +7,6 @@ the test fails on its timeout rather than passing by luck.
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import threading
@@ -21,6 +20,7 @@ from tests.helpers import (
     RepoCase,
     claude_entry,
     git,
+    rmtree_force,
     run_cli,
 )
 
@@ -313,7 +313,7 @@ class CancellableRun(unittest.TestCase):
         # the grandchild proves its death by never writing `late`; a pid check could be fooled
         # by Windows handing the pid to another process at once
         tmp = tempfile.mkdtemp(prefix="revali cancel ")
-        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(rmtree_force, tmp)
         started, late = os.path.join(tmp, "started"), os.path.join(tmp, "late")
         grandchild = "import sys, time; time.sleep(3); open(sys.argv[1], 'w').close()"
         script = (

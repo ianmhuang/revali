@@ -4,7 +4,6 @@ rows the results file held, so a session killed after `setup` passed came back a
 
 import json
 import os
-import shutil
 import sys
 import tempfile
 import unittest
@@ -13,7 +12,7 @@ from revali import EXIT_ERROR, EXIT_OK
 from revali.runners import RunnerError, report_from_results
 from revali.state import State
 from tests.fixtures.make_sample_repo import LOCAL_NEW_TEST, LOCAL_TEST, PY, toml_str
-from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, run_cli
+from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, rmtree_force, run_cli
 from tests.test_ssh_runner import HAVE_BASH
 
 STEPS = [("setup", "s"), ("build", ""), ("test", "t"), ("new_test", "n")]  # build: no command
@@ -23,7 +22,7 @@ TERMINATED = "The Windows Subsystem for Linux instance has terminated."
 class Rows(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="revali results ")
-        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.addCleanup(rmtree_force, self.dir)
 
     def report(self, *rows, steps=STEPS):
         path = os.path.join(self.dir, "validate-r1.results")

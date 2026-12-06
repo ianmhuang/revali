@@ -28,7 +28,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests.helpers import FAKE_BIN
+from tests.helpers import FAKE_BIN, rmtree_force
 
 sys.path.insert(0, FAKE_BIN)
 
@@ -259,7 +259,7 @@ class Stubs(unittest.TestCase):
 
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix="review-hostbash-")
-        self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
+        self.addCleanup(rmtree_force, self.home)
         env = mock.patch.dict(os.environ, {"REVALI_HOME": self.home})
         env.start()
         self.addCleanup(env.stop)

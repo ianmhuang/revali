@@ -16,7 +16,6 @@ the wsl runner, the scp upload target on the ssh runner.
 
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -25,7 +24,7 @@ from revali import EXIT_OK
 from revali.config import PlatformCfg
 from revali.runners import SshRunner, WslRunner, sandbox_key
 from revali.state import safe_branch
-from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, run_cli
+from tests.helpers import FAKE_BIN, RepoCase, _quote, claude_entry, git, rmtree_force, run_cli
 from tests.test_review_basererun import BaseRerunCase
 from tests.test_ssh_runner import HAVE_BASH, SshCase, plat
 
@@ -65,7 +64,7 @@ class WslDirectories(RepoCase):
         os.environ["REVALI_WSL_CMD"] = "%s %s" % (_quote(sys.executable), _quote(WSL_STUB))
         # a sandbox root of our own, without whitespace, so what is left on disk can be listed
         self.sand = tempfile.mkdtemp(prefix="revali-sand-")
-        self.addCleanup(shutil.rmtree, self.sand, True)
+        self.addCleanup(rmtree_force, self.sand)
         self.count = 0
 
     def session(self, repo_root, branch, keyed=True):
