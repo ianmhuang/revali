@@ -88,6 +88,8 @@ class Settings:
     effort: str
     cap: float
     timeout_s: int
+    user_context: bool = True
+    cache_ttl: str = "default"
 
 
 def slug(doc: str) -> str:
@@ -174,6 +176,8 @@ def settings(cfg, args, engine: engines.Engine) -> Settings:
         effort=review.effort,
         cap=args.doc_usd if args.doc_usd is not None else review.budget_usd,
         timeout_s=review.timeout_min * 60,
+        user_context=review.user_context,
+        cache_ttl=review.cache_ttl,
     )
 
 
@@ -198,6 +202,8 @@ def audit_one(
                 cwd=repo,
                 raw_path=os.path.join(out, slug(doc) + ".raw.json"),
                 read_only=True,
+                user_context=s.user_context,
+                cache_ttl=s.cache_ttl,
             )
         )
     except ModelUnavailable as limit:  # its usage limit, or overloaded (PR #99 round 6)

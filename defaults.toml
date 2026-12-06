@@ -58,6 +58,11 @@ tests = "commit"                 # where the reviewer's tests go: "commit" = int
                                  # commit per round); "archive" = under <state_dir>/<branch>/tests/,
                                  # never committed, sent into the sandbox as extra files, moved to
                                  # archive_dir with the branch directory at merge (needs archive_dir)
+user_context = false             # every session revali starts (Reviewer, diagnosis, doc audit)
+                                 # loads the project's agent settings and instructions only, not
+                                 # the user's own (~/.claude); true = the user's too
+cache_ttl = "5m"                 # the prompt cache those sessions write: "5m" = the 5-minute cache,
+                                 # "default" = whatever the engine and the environment choose
 
 [validate]
 engine = "claude"

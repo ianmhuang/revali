@@ -800,6 +800,8 @@ def _diagnose(
                 cwd=ctx.repo_root,
                 raw_path=os.path.join(ctx.logs, "diagnose-%s.raw.json" % outcome.tag),
                 read_only=True,
+                user_context=ctx.cfg.review.user_context,
+                cache_ttl=ctx.cfg.review.cache_ttl,
             ),
             log,
         )

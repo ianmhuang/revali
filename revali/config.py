@@ -93,9 +93,14 @@ class ReviewCfg:
     doc_map_max: int = 0  # documents the prompt's map of the documentation lists at most
     tests: str = ""  # where the reviewer's tests go: "commit" (into the branch) | "archive"
     # (kept under <state_dir>/<branch>/tests/, never committed)
+    # every session revali starts (Reviewer, diagnosis, doc audit): load the user's own agent
+    # settings and instructions (true), or the project's only (false)
+    user_context: bool = False
+    cache_ttl: str = ""  # the prompt cache those sessions write: "5m" | "default" (the engine's)
 
 
 TESTS_MODES = ("commit", "archive")
+CACHE_TTLS = ("5m", "default")
 
 
 @dataclass
@@ -634,6 +639,11 @@ def parse_project_config(
                 "review.doc_roots must list paths inside the repository, relative to its root "
                 "(got %r)" % root
             )
+    if review.cache_ttl not in CACHE_TTLS:
+        problems.append(
+            "review.cache_ttl must be %s (got %r)"
+            % (" or ".join('"%s"' % t for t in CACHE_TTLS), review.cache_ttl)
+        )
     if review.tests not in TESTS_MODES:
         problems.append(
             "review.tests must be %s (got %r)"

@@ -644,6 +644,8 @@ def spawn_reviewer(
         may_write=[ctx.cfg.project.test_dir],
         shell_allow=list(SHELL_ALLOW),
         cancel=cancel,
+        user_context=cfg.user_context,
+        cache_ttl=cfg.cache_ttl,
     )
     try:
         result = engine.run(request, log)

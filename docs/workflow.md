@@ -15,7 +15,10 @@ the Developer's session, and derives its tests from the criteria; the Validator 
 run, not an opinion; the diagnosis session gets change.md, tests.md, the
 Reviewer's test files, the failing step's command and output, the rerun on the base
 tip and the other platforms' outcomes, and reads the repository read-only, but gets
-neither the Developer's session nor the Reviewer's. The
+neither the Developer's session nor the Reviewer's. None of these sessions loads the
+user's own Claude Code settings or instructions unless `[review] user_context` says so
+([configuration.md](configuration.md)); the user's review rules reach the Reviewer as the
+user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
 Developer); the engine seam is where a second vendor would plug in
 (only `claude` exists today). Fresh context removes the author's bias toward

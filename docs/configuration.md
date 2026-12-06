@@ -276,6 +276,40 @@ of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is
 picked among the other rows.
 
+What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
+session revali starts, the Reviewer, the diagnosis session and
+[tools/doc_audit.py](../tools/doc_audit.py)'s auditor alike. With `user_context = false`, the default, a claude session loads the
+project's settings and instructions (its `CLAUDE.md`, `.claude/settings.json` and
+`.claude/settings.local.json`) and not the user's own (`~/.claude/CLAUDE.md`,
+`~/.claude/settings.json`, or the same files under `CLAUDE_CONFIG_DIR`): `claude` runs with
+`--setting-sources project,local`. Those are instructions for the user's own sessions; the
+user's review rules reach the Reviewer through the user checklist (`checklist` in
+`~/.revali/config.toml`), which revali puts in the prompt. Because of that, `run`,
+`preflight` and `run --dry-run` stop with exit 1 before anything is pushed when `checklist`
+names a path that is not a file; an empty or absent `checklist` is not checked. They also
+stop when the user's Claude Code `settings.json` sets something a session would lose by
+skipping it: a top-level `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`,
+`gcpAuthRefresh`, `forceLoginGatewayUrl` or `modelOverrides`, or an `env` entry named
+`ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_CLIENT_*` or
+`AWS_BEARER_TOKEN_BEDROCK` (how it logs in, or which provider and endpoint it talks to).
+The message names the file and the keys, not their values; set `user_context = true` to
+keep the user's settings. A settings file that cannot be read or parsed, or whose content is
+not a JSON object, is not checked, and the run says so in a `note:` line. A subscription
+login made with `claude /login` is not a setting and keeps working. The tools in `tools/`
+start their sessions with the same defaults but do not run this check; a login they lose
+shows as a failed session. Skipping the user's settings file also drops what else it holds:
+user-level `permissions` rules (a `deny` such as `Read(~/.ssh/**)`), `hooks` and `sandbox`
+settings do not apply to revali's sessions, while the project's `.claude/settings.json` and
+`.claude/settings.local.json` still do. Put a rule a session must keep there, or set
+`user_context = true`. With `user_context = true` the sessions load what an interactive
+`claude` would, and the settings file is not checked; the user checklist still is.
+`cache_ttl = "5m"`, the default, makes those sessions write the 5-minute prompt cache
+instead of the 1-hour one a subscription uses otherwise (`FORCE_PROMPT_CACHING_5M=1` in the
+session's environment). A cache write at 5 minutes costs less than one at an hour; the
+prompt and the answer are the same, and a session's calls are seconds apart, so they still
+read what they wrote. `cache_ttl = "default"` adds nothing: the engine's own default, or the
+user's environment, decides.
+
 Release labels: `[pr] release_labels`, by default
 `["major", "minor", "patch", "docs", "internal", "skip-changelog"]`, are the PR labels
 revali keeps in step, and `[pr] kind_labels`, by default

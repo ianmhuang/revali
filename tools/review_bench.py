@@ -12,7 +12,8 @@ are not run, and the clone is removed afterwards; the prompt, the raw answer and
 answer stay under the output directory.
 
     python tools/review_bench.py --budget-usd 15 [--cases DIR ...] [--model M]
-                                 [--effort LEVEL] [--session-budget-usd N]
+                                 [--effort LEVEL] [--[no-]user-context]
+                                 [--cache-ttl 5m|default] [--session-budget-usd N]
                                  [--line-margin N] [--out DIR] [case ...]
     python tools/review_bench.py --dry-run [--cases DIR ...] [--effort LEVEL] [case ...]
     python tools/review_bench.py --resume DIR --budget-usd TOTAL [case ...]
@@ -41,6 +42,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
 from revali import PROMPT_VERSION, VERSION, gitops  # noqa: E402
+from revali.config import CACHE_TTLS  # noqa: E402
 from revali.engines.base import ModelUnavailable, loop_advice, loop_stopped  # noqa: E402
 from revali.engines.claude import EFFORTS  # noqa: E402
 from revali.preflight import Stop, locate, review_left_out  # noqa: E402
@@ -343,6 +345,10 @@ def _run_in(
             ctx.cfg.review.model = args.model
         if args.effort:  # replaces the case's own, as --model does
             ctx.cfg.review.effort = args.effort
+        if args.user_context is not None:  # the sessions' scope (M3.49.2), as --effort
+            ctx.cfg.review.user_context = args.user_context
+        if args.cache_ttl:
+            ctx.cfg.review.cache_ttl = args.cache_ttl
         effort = known["effort"] = ctx.cfg.review.effort
         if cap:
             ctx.cfg.review.budget_usd = cap
@@ -554,6 +560,9 @@ def _prior_results(path: str):
         and isinstance(prior.get("effort", ""), str)
         and all(isinstance(c.get("effort", ""), str) for c in entries)
         and isinstance(prior.get("session_budget_usd") or 0.0, (int, float))
+        # absent before M3.49.2: none given
+        and (prior.get("user_context") is None or isinstance(prior.get("user_context"), bool))
+        and prior.get("cache_ttl", "") in ("",) + CACHE_TTLS
         and isinstance(prior.get("line_margin", DEFAULT_MARGIN), int)
         and not any(isinstance(prior.get(k), bool) for k in ("session_budget_usd", "line_margin"))
     )
@@ -594,6 +603,8 @@ def resume_from(args):
         "model": prior.get("model") or "",
         "effort": prior.get("effort") or "",
         "session_budget_usd": prior.get("session_budget_usd") or 0.0,
+        "user_context": prior.get("user_context"),
+        "cache_ttl": prior.get("cache_ttl") or "",
         "line_margin": prior.get("line_margin", DEFAULT_MARGIN),
         "cases_dir": prior["cases_dirs"],
     }
@@ -601,6 +612,8 @@ def resume_from(args):
         "model": "model",
         "effort": "effort",
         "session_budget_usd": "session cap",
+        "user_context": "user context",
+        "cache_ttl": "cache TTL",
         "line_margin": "line margin",
         "cases_dir": "case directories",
     }
@@ -646,6 +659,18 @@ def main(argv=None) -> int:
         help="reviewer effort for every case (default: the case's config)",
     )
     parser.add_argument(
+        "--user-context",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="every session loads the user's own settings and instructions (--user-context) or "
+        "the project's only (--no-user-context); default: the case's [review] user_context",
+    )
+    parser.add_argument(
+        "--cache-ttl",
+        choices=CACHE_TTLS,
+        help="the prompt cache every session writes; default: the case's [review] cache_ttl",
+    )
+    parser.add_argument(
         "--session-budget-usd",
         type=float,
         help="each session's cap (default: the case's [review] budget_usd)",
@@ -682,6 +707,7 @@ def main(argv=None) -> int:
     args.cases_dir = args.cases_dir or [CASES_DIR]
     args.model = args.model or ""
     args.effort = args.effort or ""
+    args.cache_ttl = args.cache_ttl or ""
     args.session_budget_usd = args.session_budget_usd or 0.0
     args.line_margin = DEFAULT_MARGIN if args.line_margin is None else args.line_margin
     missing = [d for d in args.cases_dir if not os.path.isdir(d)]
@@ -859,6 +885,8 @@ def _write_results(out_dir: str, args, results: List[Result]) -> None:
             "prompt_version": PROMPT_VERSION,
             "model": args.model,
             "effort": args.effort,
+            "user_context": args.user_context,
+            "cache_ttl": args.cache_ttl,
             "dry_run": args.dry_run,
             "cases_dirs": args.cases_dir,
             "budget_usd": args.budget_usd,

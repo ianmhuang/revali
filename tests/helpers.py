@@ -115,6 +115,10 @@ class RepoCase(unittest.TestCase):
         os.environ["REVALI_FAKE_SCENARIO"] = self.scenario_path
         os.environ["REVALI_FAKE_LOG"] = self.fake_log
         os.environ.pop("REVALI_DISABLE", None)
+        # the user's Claude Code settings that preflight reads (M3.49.2): a private, empty
+        # directory, so a test never reads the machine's own ~/.claude
+        os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(self.tmp, "claude-config")
+        os.environ.pop("FORCE_PROMPT_CACHING_5M", None)
         self._cwd_backup = os.getcwd()
         os.chdir(self.repo)
 
