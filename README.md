@@ -39,8 +39,9 @@ the existing suite, and the merge waits for the result. Three roles take part.
 inputs, so nobody grades their own work: the Reviewer gets change.md (the request, the
 acceptance criteria and the Developer's What and Why), the diff and the documents the diff
 concerns, not the Developer's session; the Validator is a test run, not an opinion; and the
-diagnosis session gets change.md, tests.md, the Reviewer's test files, the failing step's
-output, the base rerun and the other platforms' outcomes, with read-only access to the
+diagnosis session gets change.md, tests.md, the Reviewer's test files, the
+`[validate] guard_tests` files that ran with them, the failing step's output, the base rerun
+and the other platforms' outcomes, with read-only access to the
 repository, but neither the Developer's session nor the Reviewer's. The models can differ by
 tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine seam, by
 vendor (only `claude` exists today). Fresh context removes the author's bias toward its own

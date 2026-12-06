@@ -17,7 +17,7 @@ $tests_md
 
 ## Test files written by the reviewer
 
-$test_files
+$test_files$guard_tests
 
 ## Output of the failed step (last $log_lines lines)
 
