@@ -23,7 +23,8 @@ the run before anything starts.
 
 `--dry-run` does everything up to the session for each case (clone, isolate, configuration,
 prompt, written to `<case>/prompt.md`), spends nothing and needs no budget; each case is
-`ready`, `error` or `malformed` (a case directory that does not load), and exit 1 means one
+`ready`, `error` or `malformed` (a case directory that does not load), or `not-run` when the
+check of the sessions' scope (below) stops it and the cases after it, and exit 1 means one
 is not ready. Run it after adding a case.
 
 `--cases` may be given more than once; the cases of every directory run under one budget,
@@ -60,6 +61,14 @@ the session never reports what it spent) and the rest `not-run`; a run that ends
 Python noticing (the machine shuts down) leaves the case `started`. No case found (a
 mistyped `--cases`) is exit 1, and so is a case named twice on the command line.
 
+Before a case's session the tool runs the checks `revali run` runs on the sessions' scope
+([configuration.md](../docs/configuration.md)), with the case's configuration after
+`--user-context`: a user checklist that is not a file, or user Claude Code settings a
+session would lose. A problem makes that case and every later one `not-run` with the same
+message, charges nothing and starts no session; `--resume` runs them once it is fixed, and
+`--dry-run` reports it the same way. A settings file that cannot be checked is said once, in
+a `note:` line, and the run goes on.
+
 ## Continuing a stopped run
 
 ```
@@ -69,8 +78,13 @@ python tools/review_bench.py --resume ../bench-out --budget-usd 95
 `--resume DIR` continues the run whose `results.json` is in DIR and writes to the same
 directory. Cases that ended with a result (`caught-strict`, `caught-loose`, `missed`,
 `error`, `malformed`) are kept and reported as kept; cases that are `started`,
-`interrupted` or `not-run`, and cases in the case directories that the file does not list,
-run. A `started` or `interrupted` case keeps the cap already charged for it, and a
+`interrupted` or `not-run`, and cases of the run that the file does not list yet, run. The
+cases of the run are the ones it was started on: `results.json` records their directories
+(`selected`, absolute paths) when the first invocation named cases, and a resume without
+names runs only those, never another case of the case directories; the cases a resume names
+join them. A run started without names records `selected` as `null` and covers every case of
+the case directories, cases added since included, and so does a `results.json` written
+before `selected` existed. A `started` or `interrupted` case keeps the cap already charged for it, and a
 `not-run` case stopped by the usage limit or an overloaded model keeps what its session
 spent in both `cost` and `charged`; either is said in its message, and the case runs again. To run an `error` case again, run it by name into a new output
 directory.
@@ -87,7 +101,9 @@ directories are recorded as absolute paths, so a resume may start from any direc
 names narrow the run as usual; the cases not named stay in `results.json` as they were, and
 the summary always covers every case the file holds. A name that is neither in the earlier
 run nor a directory with a `case.toml` is refused before anything runs, instead of becoming a
-`malformed` entry every later resume would keep. `results.json` is written to a temporary
+`malformed` entry every later resume would keep; a case of `selected` that no longer loads
+(its directory removed before the run reached it) is not refused but recorded `malformed`,
+as the first invocation would have recorded it. `results.json` is written to a temporary
 file and moved into place (retried while Windows refuses the rename because another program
 has the file open), so a run killed while writing it leaves the previous version whole.
 
