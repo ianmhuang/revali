@@ -251,8 +251,9 @@ def run_stream(
     """`run` for a command whose standard output is read line by line while it runs:
     `on_line(line)` gets each line without its ending and returns True to stop the command,
     which then ends with `stopped` set. A timeout raises ProcTimeout and a set `cancel`
-    ProcCancelled, as `run` does; either error carries the output read so far in its
-    `stdout` and `stderr`."""
+    ProcCancelled, as `run` does, also while a command whose standard output has closed runs
+    on; either error carries the output read so far in its `stdout` and `stderr`. Any other
+    exception (the callback's own, an interrupt) ends the command before it propagates."""
     start = time.monotonic()
     if log:
         log("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
@@ -301,45 +302,64 @@ def run_stream(
     deadline = None if timeout is None else start + timeout
     stopped = False
 
+    def drain() -> None:  # what the reader put after the last line taken
+        while True:
+            try:
+                line = lines.get_nowait()
+            except queue.Empty:
+                return
+            if line is not None:
+                out.append(line)
+
     def partial(exc: ProcError) -> ProcError:
         _end(proc, threads)
         _close(proc, threads)
+        drain()
         exc.stdout, exc.stderr = "".join(out), "".join(err)
         return exc
 
-    while True:
-        try:
-            line = lines.get(timeout=CANCEL_POLL_S)
-        except queue.Empty:
-            line = ""
-        else:
-            if line is None:
-                break
-            out.append(line)
-            if not stopped and on_line(line.rstrip("\r\n")):
-                stopped = True
-                _end(proc, threads)
-                break
+    def check() -> None:
         if cancel is not None and cancel.is_set():
             if log:
                 log("  -> cancelled after %.1fs" % (time.monotonic() - start))
             raise partial(ProcCancelled("cancelled: %s" % cmd[0]))
         if deadline is not None and time.monotonic() >= deadline:
             raise partial(ProcTimeout("timed out after %ss: %s" % (timeout, cmd[0])))
+
+    def poll_wait() -> float:
+        if deadline is None:
+            return CANCEL_POLL_S
+        return max(0.0, min(CANCEL_POLL_S, deadline - time.monotonic()))
+
     try:
-        proc.wait(timeout=CANCEL_GRACE_S)
-    except subprocess.TimeoutExpired:  # its stdout closed but it lingers
+        while True:
+            try:
+                line = lines.get(timeout=poll_wait())
+            except queue.Empty:
+                pass
+            else:
+                if line is None:
+                    break
+                out.append(line)
+                if on_line(line.rstrip("\r\n")):
+                    stopped = True
+                    _end(proc, threads)
+                    break
+            check()
+        while proc.poll() is None:  # its stdout closed but it runs on: wait as `run` does
+            try:
+                proc.wait(timeout=poll_wait())
+            except subprocess.TimeoutExpired:
+                pass
+            check()
+    except BaseException:  # a callback that raised, an interrupt: leave no child behind
         _end(proc, threads)
+        _close(proc, threads)
+        raise
     for thread in threads:
         thread.join(timeout=CANCEL_REAP_S)
     _close(proc, threads)
-    while True:  # what the reader put after a stop
-        try:
-            line = lines.get_nowait()
-        except queue.Empty:
-            break
-        if line is not None:
-            out.append(line)
+    drain()
     res = Result(
         cmd=list(cmd),
         returncode=proc.returncode if proc.returncode is not None else -1,

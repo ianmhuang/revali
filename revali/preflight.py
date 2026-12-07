@@ -171,29 +171,40 @@ def session_scope_problems(ctx: Context) -> List[str]:
     return problems
 
 
-def planned_sessions(ctx: Context):
-    """(role, engine, models.Resolved) for the Reviewer and the diagnosis, as the review and
-    validate stages will resolve them; `run --reviewer-model` replaces the Reviewer's."""
+def planned_session(ctx: Context, role: str) -> models.Resolved:
+    """The model a role's session runs on, and why (explicit or auto): the one resolution the
+    review and validate stages and preflight share. `run --reviewer-model`
+    (ctx.reviewer_model) takes the place of `[review] model` for this run, and the reason
+    then says so and where it stands against the author's tier."""
     from revali import engines  # local: engines imports Stop from this module
 
+    engine = engines.for_role(ctx.cfg, role)
+    cfg = getattr(ctx.cfg, role)
     author = ctx.doc.author_model if ctx.doc else ""
-    out = []
-    for role, kind, requested in (
-        ("review", models.REVIEWER, ctx.reviewer_model or ctx.cfg.review.model),
-        ("validate", models.DIAGNOSER, ctx.cfg.validate.model),
-    ):
-        engine = engines.for_role(ctx.cfg, role)
-        cfg = getattr(ctx.cfg, role)
-        chosen = models.resolve(
-            kind,
-            requested,
-            cfg.fallback_model,
-            author,
-            engine.tiers,
-            ctx.cfg.foreign_ladders(engine.name),
+    override = ctx.reviewer_model if role == "review" else ""
+    chosen = models.resolve(
+        models.REVIEWER if role == "review" else models.DIAGNOSER,
+        override or cfg.model,
+        cfg.fallback_model,
+        author,
+        engine.tiers,
+        ctx.cfg.foreign_ladders(engine.name),
+    )
+    if override:
+        chosen.reason = "--reviewer-model, %s" % models.against_author(
+            chosen.model, author, engine.tiers
         )
-        out.append((role, engine, chosen))
-    return out
+    return chosen
+
+
+def planned_sessions(ctx: Context):
+    """(role, engine, models.Resolved) for the Reviewer and the diagnosis."""
+    from revali import engines  # local: engines imports Stop from this module
+
+    return [
+        (role, engines.for_role(ctx.cfg, role), planned_session(ctx, role))
+        for role in ("review", "validate")
+    ]
 
 
 def _tail(text: str, lines: int = 30) -> str:

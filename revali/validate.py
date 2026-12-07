@@ -7,12 +7,12 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import List, Optional, Sequence
 
-from revali import EXIT_ERROR, engines, gitops, models
+from revali import EXIT_ERROR, engines, gitops
 from revali.config import PlatformCfg, listed_platform
 from revali.engines import EngineRequest
 from revali.engines.base import ModelUnavailable, take_api_key_spend
 from revali.issues import IssueRef, maybe_open
-from revali.preflight import Context, Stop
+from revali.preflight import Context, Stop, planned_session
 from revali.review import TRAILER, under_test_dir
 from revali.runners import (
     RunnerError,
@@ -783,14 +783,7 @@ def _diagnose(
     platforms' outcomes of the same validation (empty with one platform listed)."""
     cfg = ctx.cfg.validate
     engine = engines.for_role(ctx.cfg, "validate")
-    chosen = models.resolve(
-        models.DIAGNOSER,
-        cfg.model,
-        cfg.fallback_model,
-        ctx.doc.author_model,
-        engine.tiers,
-        ctx.cfg.foreign_ladders(engine.name),
-    )
+    chosen = planned_session(ctx, "validate")
     model = chosen.model
     effort = engine.effort_for(cfg.effort, model)
     outcome.model_reason = chosen.reason

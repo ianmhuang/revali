@@ -367,11 +367,9 @@ def _run_in(
     spent_tokens=0,
 ) -> Tuple[Result, str]:
     known = {} if known is None else known
+    # the budget is checked once the case's engine is known: a case on an engine without a
+    # price is held to tokens, so a dollar check before the clone would stop it wrongly
     cap = args.session_budget_usd
-    if (  # known before the clone
-        not args.dry_run and cap and args.budget_usd is not None and spent + cap > args.budget_usd
-    ):
-        return _not_run(case, spent, cap, args), ""
     cap_tokens = 0
     session = False
     try:
@@ -460,7 +458,8 @@ def _run_in(
         failed = _error(case, exc.message, exc.cost, cap if session else 0.0, exc.cost_unknown)
         return _with_tokens(failed, exc.tokens, cap_tokens if session else 0), ""
     except (CaseError, gitops.GitError, OSError, ValueError) as exc:
-        return _error(case, str(exc), 0.0, cap if session else 0.0), ""
+        failed = _error(case, str(exc), 0.0, cap if session else 0.0)
+        return _with_tokens(failed, 0, cap_tokens if session else 0), ""
 
 
 def _carried_note(carried: float, carried_cost: float) -> str:

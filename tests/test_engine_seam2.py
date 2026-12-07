@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -17,8 +18,9 @@ from revali import EXIT_ERROR, EXIT_OK, engines, procs
 from revali.config import EngineCfg, load_project_config, load_user_config
 from revali.engines.claude import ClaudeEngine
 from revali.state import State, cost_per_round, cost_text
-from tests.helpers import ROOT, RepoCase, captured, claude_entry, run_cli
+from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
 from tests.test_bench_tool import BenchCase, answer, bench, finding
+from tests.test_doc_audit import AuditCase
 from tests.test_parallel_baseline import DISCARDED_NOTE, ParallelCase
 
 ORIGINAL_RUN = ClaudeEngine.run
@@ -221,6 +223,9 @@ LINES = (
 )
 
 
+LINGER = "import os, time\nprint('up', flush=True)\nos.close(1)\ntime.sleep(30)\n"
+
+
 class RunStream(unittest.TestCase):
     """AC-4"""
 
@@ -270,6 +275,35 @@ class RunStream(unittest.TestCase):
         cancel.set()
         with self.assertRaises(procs.ProcCancelled):
             procs.run_stream(self.script(1, 0), lambda line: False, cancel=cancel)
+
+    def test_a_callback_that_raises_ends_the_command(self):  # PR round 1 F1
+        started = []
+        real = subprocess.Popen
+
+        def popen(*args, **kw):
+            started.append(real(*args, **kw))
+            return started[-1]
+
+        def on_line(line):
+            raise ValueError("cannot parse %s" % line)
+
+        with mock.patch.object(procs.subprocess, "Popen", side_effect=popen):
+            with self.assertRaises(ValueError):
+                procs.run_stream(self.script(50, 0.2), on_line)
+        self.assertIsNotNone(started[0].poll())
+
+    def test_a_command_that_closed_its_output_still_times_out(self):  # PR round 1 F2
+        begun = time.monotonic()
+        with self.assertRaises(procs.ProcTimeout) as cm:
+            procs.run_stream([PY, "-c", LINGER], lambda line: False, timeout=2.0)
+        self.assertLess(time.monotonic() - begun, 20)  # not the script's 30 s
+        self.assertIn("up", cm.exception.stdout)
+
+    def test_a_command_that_closed_its_output_can_be_cancelled(self):  # PR round 1 F2
+        cancel = threading.Event()
+        threading.Timer(1.5, cancel.set).start()
+        with self.assertRaises(procs.ProcCancelled):
+            procs.run_stream([PY, "-c", LINGER], lambda line: False, cancel=cancel)
 
 
 # ---- AC-5: tokens instead of $0.00 -------------------------------------------------------
@@ -422,19 +456,54 @@ class BenchTokens(BenchCase):
         self.assertEqual(code, 1, out.getvalue())
         self.assertIn("prices its sessions: give --budget-usd", out.getvalue())
 
+    def test_dollars_spent_do_not_hold_a_token_case(self):  # PR round 1 F4
+        self.make_case("a-tok")
+        self.claude(claude_entry(answer(finding()), cost=0.0))
+        code, out, cases, _ = self.bench(
+            "--budget-usd", "0.01", "--session-budget-usd", "5", "--budget-tokens", "10000"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertEqual(cases["a-tok"]["outcome"], "caught-strict")
 
-class DocAuditRefuses(Case):
+    def test_a_failure_after_the_session_charges_its_cap(self):  # PR round 1 F3
+        self.make_case("a-tok")
+        self.claude(claude_entry(answer(finding()), cost=0.0))
+        with mock.patch.object(bench, "_keep_raw", side_effect=OSError("disk full")):
+            code, out, cases, _ = self.bench("--budget-tokens", "10000")
+        r = cases["a-tok"]
+        self.assertEqual(r["outcome"], "error", out)
+        self.assertIn("disk full", r["message"])
+        self.assertEqual((r["tokens"], r["charged_tokens"]), (0, 4000))
+
+
+class DocAuditRefuses(AuditCase):
     """AC-6"""
 
-    def test_an_engine_without_a_price(self):
-        self.user_config("[review]\nbudget_tokens = 1000\n")
-        sys.path.insert(0, os.path.join(ROOT, "tools"))
-        import doc_audit
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
+            fh.write("[review]\nbudget_tokens = 1000\n[validate]\nbudget_tokens = 1000\n")
 
-        with captured() as out, unpriced():
-            code = doc_audit.main(["--budget-usd", "5"])
-        self.assertEqual(code, 1)
-        self.assertIn("reports tokens, not money", out.getvalue())
+    def test_an_engine_without_a_price(self):
+        with unpriced():
+            code, out = self.run_audit("--budget-usd", "5")
+        self.assertEqual(code, 1, out)
+        self.assertIn("reports tokens, not money", out)
+        self.assertFalse(os.path.exists(self.out))
+        self.assertEqual(self.fake_calls("claude"), [])
+
+    def test_a_dry_run_spends_nothing_and_passes(self):  # PR round 1, scope
+        with unpriced():
+            code, out = self.run_audit("--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.fake_calls("claude"), [])
+
+    def test_an_auto_effort_with_no_level_stops(self):  # PR round 1 F5
+        with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
+            fh.write('[engines.claude]\neffort = ""\n')
+        code, out = self.run_audit("--budget-usd", "5")
+        self.assertEqual(code, 1, out)
+        self.assertIn('review.effort is "auto", but [engines.claude] names no effort', out)
         self.assertEqual(self.fake_calls("claude"), [])
 
 

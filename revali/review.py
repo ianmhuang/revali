@@ -16,6 +16,7 @@ from revali.preflight import (
     Context,
     Stop,
     check_tree_unmoved,
+    planned_session,
     review_left_out,
     test_pattern_glob,
 )
@@ -584,25 +585,8 @@ def validate_shape(data) -> List[str]:
 
 
 def planned_reviewer(ctx: Context) -> models.Resolved:
-    """Which model the Reviewer would run on, and why (explicit or auto). `run
-    --reviewer-model` (ctx.reviewer_model) takes the place of `[review] model` for this run,
-    and the reason then says so and where it stands against the author's tier."""
-    cfg = ctx.cfg.review
-    engine_cfg = ctx.cfg.engine_for("review")
-    author = ctx.doc.author_model if ctx.doc else ""
-    chosen = models.resolve(
-        models.REVIEWER,
-        ctx.reviewer_model or cfg.model,
-        cfg.fallback_model,
-        author,
-        engine_cfg.tiers,
-        ctx.cfg.foreign_ladders(engine_cfg.name),
-    )
-    if ctx.reviewer_model:
-        chosen.reason = "--reviewer-model, %s" % models.against_author(
-            chosen.model, author, engine_cfg.tiers
-        )
-    return chosen
+    """Which model the Reviewer would run on, and why (preflight.planned_session)."""
+    return planned_session(ctx, "review")
 
 
 def spawn_reviewer(

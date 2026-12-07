@@ -290,7 +290,8 @@ whose engine reports no price, since nothing else would hold its sessions; `run`
 [tools/review_bench.py](../tools/review_bench.py) holds such cases to `--budget-tokens`
 ([bench/README.md](../bench/README.md)); [tools/doc_audit.py](../tools/doc_audit.py) has
 a dollar budget only and stops before its first session when the review engine reports no
-price. In a run's summaries a round or session on such an engine shows its tokens where a
+price (a `--dry-run`, which starts none, still lists the documents); it also stops, as
+`run` does, on a configuration that `preflight` refuses for its engines. In a run's summaries a round or session on such an engine shows its tokens where a
 priced one shows dollars (`cost per round: r1 12,345 tokens`, the PR body's rounds
 table, the note on a reviewer answer the failed baseline discarded). The tokens such
 sessions report are counted per round and validation and for the branch; when the
