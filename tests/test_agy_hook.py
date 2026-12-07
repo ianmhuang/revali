@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from revali.engines import agy_hook
 from tests.helpers import rmtree_force
@@ -90,6 +91,8 @@ class Decide(HookCase):
             "git diff < in",
             "git diff HEAD\nls",
             "git diff HEAD\rls",
+            "git diff\n",  # a line that ends in a newline holds one (round 1 scope note)
+            "git diff HEAD" + agy_hook.NUL,
             "git diff --output=x.patch",
             "git log --output x.patch",
             "git show --output-directory=d HEAD",
@@ -97,6 +100,89 @@ class Decide(HookCase):
             self.assertNotEqual(self.decide("run_command", {"CommandLine": line}), "", line)
         self.assertNotEqual(self.decide("run_command", {}), "")
         self.assertNotEqual(self.decide("run_command", {"CommandLine": ["git", "diff"]}), "")
+
+    def test_a_command_cannot_read_outside_the_repository(self):
+        """Round 1 F1: git diff prints a file outside the work tree, with or without
+        --no-index, so the paths a command names are checked like the file tools' paths."""
+        token = os.path.join(self.home, ".gemini", "antigravity-cli", "antigravity-oauth-token")
+        for line in (
+            "git diff --no-index a.py b.py",
+            "git diff --no-index=x a.py",
+            "git diff /dev/null %s" % token,
+            "git diff a.py %s" % token,
+            "git diff ../home/policy.json a.py",
+            "git log -- ../home",
+            "git show HEAD --relative=../home",
+            "git diff ~/x a.py",
+            "git diff ~",
+            "git diff $HOME/x a.py",
+            "git diff ${HOME}",
+        ):
+            self.assertNotEqual(self.decide("run_command", {"CommandLine": line}), "", line)
+        reason = self.decide("run_command", {"CommandLine": "git diff $HOME/x a.py"})
+        self.assertIn("use variables", reason)
+        no_index = "git diff --no-index /dev/null %s" % token
+        self.assertIn("--no-index", self.decide("run_command", {"CommandLine": no_index}))
+        reason = self.decide("run_command", {"CommandLine": "git diff a.py %s" % token})
+        self.assertIn("inside the repository", reason)
+
+    def test_a_command_cannot_name_a_hidden_directory_in_the_repository(self):
+        hidden = os.path.join(self.ws, "private")
+        reason = self.decide(
+            "run_command", {"CommandLine": "git log -- private/x"}, hidden=[hidden]
+        )
+        self.assertIn("inside the repository", reason)
+
+    def test_paths_and_revisions_inside_the_repository(self):
+        for line in (
+            "git diff -- tests/t.py",
+            "git show HEAD~1:src/a.py",
+            "git log --since=2.weeks -- src",
+            "git diff main...HEAD -- .",
+            "git log -3 --oneline -- tests/test_ü.py",
+        ):
+            self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", line)
+        # the workspace of these tests has a space in its path; one without is named whole
+        ws = os.path.realpath(tempfile.mkdtemp(prefix="revali_hook_"))
+        self.addCleanup(rmtree_force, ws)
+        if " " in ws:
+            self.skipTest("the temporary directory has a space in its path")
+        line = "git diff %s" % os.path.join(ws, "a.py")
+        self.assertEqual(self.decide("run_command", {"CommandLine": line}, workspace=ws), "")
+
+    def test_no_quoting_escaping_or_expansion(self):
+        """Round 1 F1, found while fixing it: a word is checked as the path it names only
+        when the shell cannot turn it into another one."""
+        for line in (
+            'git diff "/etc/passwd"',
+            "git diff '/etc/passwd'",
+            "git diff {/etc/passwd,a.py}",
+            "git diff a*",
+            "git diff a?",
+            "git diff [a]",
+            "git diff (a)",
+            "git diff a\tb",
+            "git diff #a",
+            "git diff !a",
+            "git diff x=~/token",
+            "git log --relative=~/x",
+            "git show HEAD:~/x",
+        ):
+            self.assertNotEqual(self.decide("run_command", {"CommandLine": line}), "", line)
+        for chars, lines in (
+            (agy_hook.POSIX_CHARS, ("git diff \\/etc/passwd", "git diff a\\ b")),
+            (
+                agy_hook.WINDOWS_CHARS,
+                ("git diff %USERPROFILE%", "git diff a.py,C:\\x", "git diff C^:\\x", "git diff @a"),
+            ),
+        ):
+            with mock.patch.object(agy_hook, "SHELL_CHARS", chars):
+                for line in lines:
+                    reason = self.decide("run_command", {"CommandLine": line})
+                    self.assertIn("may not hold", reason, (chars, line))
+        with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.POSIX_CHARS):
+            line = "git log --format=%h,%an@%s -3 HEAD^"
+            self.assertEqual(self.decide("run_command", {"CommandLine": line}), "")
 
     def test_the_reason_names_what_may_run(self):
         reason = self.decide("run_command", {"CommandLine": "ls"})
@@ -133,6 +219,48 @@ class Decide(HookCase):
         reason = self.decide("write_file", {"Path": "tests/secret/x.py"}, hidden=[hidden])
         self.assertNotEqual(reason, "")
 
+    def test_every_path_argument_is_checked(self):
+        """Round 1 F3: a second argument named like a location cannot ride on a harmless
+        `Path`; an argument not named like one (the content) is not a path."""
+        token = os.path.join(self.home, "token")
+        for args in (
+            {"Path": "a.py", "AbsolutePath": token},
+            {"Path": "a.py", "SearchDirectory": self.home},
+            {"Path": "a.py", "Cwd": self.home},
+            {"Path": "a.py", "TargetFile": token},
+        ):
+            self.assertIn("outside", self.decide("read_file", args), args)
+        for args in (
+            {"Path": "tests/t.py", "TargetFile": "setup.py"},
+            {"Path": "tests/t.py", "file_path": "src/a.py"},
+            {"TargetFile": "tests/t.py", "Path": "setup.py"},
+        ):
+            self.assertIn("only under", self.decide("write_file", args), args)
+        content = {"Path": "tests/t.py", "CodeContent": "setup.py", "FileContent": "../home"}
+        self.assertEqual(self.decide("write_file", content), "")
+        self.assertEqual(self.decide("write_file", {"TargetFile": "tests/t.py"}), "")
+
+    def test_a_nul_in_a_path(self):
+        """Round 1 F2: a NUL makes realpath raise; the call is denied with a reason."""
+        for tool in ("read_file", "write_file"):
+            reason = self.decide(tool, {"Path": "tests/t" + agy_hook.NUL + ".py"})
+            self.assertIn("NUL", reason, tool)
+
+    def test_a_writable_directory_on_another_drive(self):
+        """Round 1 F2: on Windows relpath raises ValueError across drives; the reason then
+        shows the directory as written."""
+        with mock.patch.object(agy_hook.os.path, "relpath", side_effect=ValueError("drive")):
+            reason = self.decide("write_file", {"Path": "setup.py"})
+        self.assertIn(os.path.join(self.ws, "tests"), reason)
+
+    def test_case_on_macos(self):
+        """Round 1 F4: macOS ignores case, so the hidden check does too there."""
+        token = os.path.join(self.tmp, "HOME", "token")
+        with mock.patch.object(agy_hook.sys, "platform", "darwin"):
+            self.assertIn("outside", self.decide("read_file", {"Path": token}))
+            reason = self.decide("write_file", {"Path": os.path.join(self.ws, "TESTS", "t.py")})
+            self.assertEqual(reason, "")
+
     def test_read_only_session(self):
         inside = os.path.join(self.ws, "tests", "t.py")
         for tool in agy_hook.WRITE_TOOLS:
@@ -158,13 +286,13 @@ class Script(HookCase):
             json.dump(self.policy if policy is None else policy, fh)
         return path
 
-    def run_hook(self, stdin, policy_path):
+    def run_hook(self, stdin, policy_path, flags=()):
         """`python -I` from outside the repository: the script must answer with nothing but
         the standard library (AC-3)."""
         if not isinstance(stdin, str):
             stdin = json.dumps(stdin)
         res = subprocess.run(
-            [sys.executable, "-I", HOOK, policy_path],
+            [sys.executable, "-I", *flags, HOOK, policy_path],
             input=stdin,
             capture_output=True,
             text=True,
@@ -219,6 +347,62 @@ class Script(HookCase):
         self.assertEqual(self.run_hook(call, broken)["decision"], "deny")
         empty = self.write_policy({})
         self.assertEqual(self.run_hook(call, empty)["decision"], "deny")
+
+    def test_a_policy_that_is_not_an_object(self):
+        """Round 1 F2: valid JSON of another kind is no policy."""
+        call = {"toolCall": {"name": "read_file", "args": {"Path": "a.py"}}}
+        for text in ("[1]", '"x"', "3", "null", "[]"):
+            path = os.path.join(self.tmp, "odd.json")
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            out = self.run_hook(call, path)
+            self.assertEqual(out["decision"], "deny", text)
+            self.assertIn("could not be read", out["reason"], text)
+
+    def test_an_error_while_deciding_is_a_denial(self):
+        """Round 1 F2: whatever decide raises, the script answers, denies and records it."""
+        path = self.write_policy(dict(self.policy, workspace=5))
+        out = self.run_hook({"toolCall": {"name": "write_file", "args": {"Path": "t.py"}}}, path)
+        self.assertEqual(out["decision"], "deny")
+        self.assertIn("could not be checked", out["reason"])
+        self.assertEqual([r["tool"] for r in self.denials()], ["write_file"])
+        path = self.write_policy()
+        nul = {"toolCall": {"name": "read_file", "args": {"Path": "a" + agy_hook.NUL}}}
+        self.assertEqual(self.run_hook(nul, path)["decision"], "deny")
+
+    def test_the_call_is_read_as_utf8(self):
+        """Round 1 F5: the call is UTF-8 whatever the platform's code page; a path with a
+        non-ASCII character is checked as written. `-X utf8=0` turns off the UTF-8 mode
+        that Python 3.15 starts in, so the hook reads as Python 3.11 to 3.14 would on a
+        Windows code page."""
+        tests = os.path.join(self.ws, "tests ü")
+        hidden = os.path.join(self.tmp, "home é")
+        path = self.write_policy(dict(self.policy, may_write=[tests], hidden=[hidden]))
+        write = {"toolCall": {"name": "write_file", "args": {"Path": "tests ü/t.py"}}}
+        read = {"toolCall": {"name": "read_file", "args": {"Path": "../home é/token"}}}
+        # sent as raw UTF-8, not as \u escapes
+        write, read = (json.dumps(c, ensure_ascii=False) for c in (write, read))
+        self.assertIn("ü", write)
+        for flags in ((), ("-X", "utf8=0")):
+            self.assertEqual(self.run_hook(write, path, flags), {"decision": "allow"}, flags)
+            self.assertEqual(self.run_hook(read, path, flags)["decision"], "deny", flags)
+
+    def test_a_denial_that_cannot_be_recorded(self):
+        """Round 1 F6: still a denial, and standard error says it was not recorded."""
+        log = os.path.join(self.tmp, "no such dir", "denials.jsonl")
+        path = self.write_policy(dict(self.policy, denials=log))
+        res = subprocess.run(
+            [sys.executable, "-I", HOOK, path],
+            input=json.dumps({"toolCall": {"name": "search_web", "args": {}}}),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=self.tmp,
+        )
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(json.loads(res.stdout)["decision"], "deny")
+        self.assertIn("not recorded", res.stderr)
+        self.assertFalse(os.path.exists(log))
 
     def test_no_policy_argument_denies(self):
         res = subprocess.run(
