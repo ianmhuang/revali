@@ -643,8 +643,7 @@ class AgyEngine(Engine):
                 "%s session ran %d tool call(s) without revali's hook, so its limits on "
                 "reading, writing and commands did not apply; the answer is not used (has agy "
                 "moved hooks.json, or could the hook not read its policy or leave its "
-                "mark?); raw output saved to %s"
-                % (role, turn.calls(), request.raw_path),
+                "mark?); raw output saved to %s" % (role, turn.calls(), request.raw_path),
                 tokens=spent,
             )
         return turn
