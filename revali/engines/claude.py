@@ -343,6 +343,8 @@ class ClaudeEngine(Engine):
                 EXIT_ERROR,
                 "%s session timed out after %d minutes" % (role, request.timeout_s // 60),
             ) from exc
+        except ExeNotFound as exc:  # resolved, but it would not start
+            raise Stop(EXIT_ERROR, "%s session could not start claude: %s" % (role, exc)) from exc
         write_text(
             request.raw_path,
             res.stdout + ("\n--- stderr ---\n" + res.stderr if res.stderr.strip() else ""),

@@ -2,8 +2,11 @@
 
 import json
 import unittest
+from unittest import mock
 
 from revali import EXIT_ERROR
+from revali.engines import claude as claude_engine
+from revali.procs import ExeNotFound
 from tests.helpers import TEST_REVIEW_MUL, RepoCase, git, run_cli
 
 
@@ -47,6 +50,17 @@ class ReviewerDiedTests(RepoCase):
         # a rerun is not blocked by a dirty tree
         code, out = run_cli(["run", "--foreground"])
         self.assertNotIn("working tree is not clean", out)
+
+    def test_a_claude_that_will_not_start_stops_the_session(self):
+        """feature/agy-preflight AC-7: resolved, but the command cannot be started"""
+        failed = ExeNotFound("cannot execute claude: [Errno 8] Exec format error")
+        with mock.patch.object(claude_engine, "run", side_effect=failed):
+            code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn(
+            "reviewer session could not start claude: cannot execute claude: [Errno 8]", out
+        )
+        self.assertNotIn("Traceback", out)
 
     def test_unusable_output_also_cleans_up(self):
         self.claude(

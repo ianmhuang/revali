@@ -345,15 +345,26 @@ when its running count passes the budget. On agy:
   arguments and paths inside the repository, a write only inside the writable directory;
   anything else (web search and subagents included) is refused and the session goes on. The
   prompt opens with these rules, including which characters a command may hold on the
-  platform revali runs on. The refusals are counted as the session's denials. A home that
+  platform revali runs on. The refusals are counted as the session's denials. The hook
+  leaves a mark in the home the first time it runs; a turn whose stream shows a tool call
+  while the mark is missing (an agy that looks for `hooks.json` elsewhere) stops the session
+  with exit 1, and its answer is not used. A home that
   cannot be removed (a file still held open) is named in the run log, so it can be deleted by
   hand; the token copy is removed first. Where agy echoes the token, the raw answer and the
   error message show `<agy login token>` instead.
 - `user_context = false` keeps the user's own `~/.gemini/GEMINI.md` out (the home directory
   does not hold it); `true` copies it in. agy still reads the project's `AGENTS.md` and
   `GEMINI.md`.
-- `cache_ttl` has no effect; agy has no fallback model, so a diagnosis whose
-  `fallback_model` resolves to tiers below runs once on its own model.
+- `cache_ttl` has no effect (preflight notes `"5m"`); agy has no fallback model, so a
+  diagnosis whose `fallback_model` resolves to tiers below runs once on its own model (noted
+  too).
+- `preflight`, `run --dry-run` and `run` stop with exit 1 before anything is pushed when
+  `agy` cannot be found, when its login token file is missing, or when `agy models` (asked
+  once per preflight) fails or does not list the session's model at its effort
+  (`gemini-4-carbon` at `medium` is `gemini-4-carbon-medium`); the message names the
+  efforts agy lists for that model. A model written with its effort in the id
+  (`gemini-4-neon-xhigh`) is refused: write `gemini-4-neon` and set the role's `effort`,
+  which revali always passes as `--effort`. The run log notes agy's version.
 - A turn that agy itself ends on a permission refusal, with no answer, is resumed once in
   the same conversation; a second such end stops the session. The timeout is the session's:
   the resumed turn gets what is left of it.

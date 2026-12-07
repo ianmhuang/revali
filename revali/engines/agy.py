@@ -23,7 +23,15 @@ from revali import EXIT_ERROR
 from revali.engines import agy_hook
 from revali.engines.base import Engine, EngineRequest, EngineResult, SessionCancelled
 from revali.preflight import Stop
-from revali.procs import ExeNotFound, ProcCancelled, ProcTimeout, resolve, run_stream
+from revali.procs import (
+    ExeNotFound,
+    ProcCancelled,
+    ProcError,
+    ProcTimeout,
+    resolve,
+    run,
+    run_stream,
+)
 from revali.state import RunLog, write_text
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # what `agy --effort` takes
@@ -36,16 +44,19 @@ SETTINGS_FILE = "session.settings.json"
 POLICY_FILE = "policy.json"
 SCHEMA_FILE = "schema.json"
 DENIALS_FILE = "denials.jsonl"
+SEEN_FILE = "hook-seen"  # the hook's mark that it ran in this session
 NO_UPDATE_ENV = "AGY_CLI_DISABLE_AUTO_UPDATE"
 ERROR_MARK = "AGY_ERROR:"  # agy's error line on standard error
 TIMEOUT_REASON = "print_timeout"
 # denied whatever the role: the web and MCP servers (web search itself is the hook's)
 DENY_ALWAYS = ("read_url(*)", "execute_url(*)", "mcp(*)")
 DENY_READ_ONLY = ("write_file(*)", "command(*)")
-# fixed margins, not tunables: the hook's own time limit and revali's kill after agy's
-# --print-timeout
+TOOL_STEPS = ("tool", "subagent")  # the step types of a tool call in agy's stream
+# fixed margins, not tunables: the hook's own time limit, revali's kill after agy's
+# --print-timeout, and preflight's `agy models` and `agy --version`
 HOOK_TIMEOUT_S = 10
 KILL_MARGIN_S = 60
+QUERY_TIMEOUT_S = 60
 RESUMED = "\n--- resumed turn ---\n"
 REDACTED = "<agy login token>"
 SECRET_MIN_LEN = 16  # a run of token characters this long in the token file is a secret
@@ -161,6 +172,7 @@ def fill_home(home: str, request: EngineRequest) -> None:
             "read_only": request.read_only,
             "hidden": [home],
             "denials": os.path.join(home, DENIALS_FILE),
+            "seen": os.path.join(home, SEEN_FILE),
         },
     )
     _write_json(os.path.join(home, SETTINGS_FILE), session_settings(request, writable))
@@ -236,6 +248,7 @@ class _Turn:
         self.model = ""
         self.conversation = ""
         self.result: Optional[dict] = None
+        self.tools: set = set()  # the step indexes of the tool calls the stream showed
 
     def line(self, text: str) -> bool:
         """One line of standard output; True when the token budget is passed."""
@@ -255,7 +268,11 @@ class _Turn:
             self.conversation = str(self.result.get("conversation_id") or self.conversation)
         elif kind == "step_update":
             step = event.get("step_update") or {}
-            usage = step.get("usage") if isinstance(step, dict) else None
+            if not isinstance(step, dict):
+                return False
+            if step.get("step_type") in TOOL_STEPS:  # each call shows ACTIVE, then DONE
+                self.tools.add(str(step.get("step_index", "#%d" % len(self.tools))))
+            usage = step.get("usage")
             if isinstance(usage, dict) and step.get("state") == "DONE":
                 self.tokens += _int(usage.get("total_tokens"))
                 if self.budget and self.before + self.tokens > self.budget:
@@ -298,6 +315,37 @@ def error_line(stderr: str) -> Tuple[str, dict]:
     return "", {}
 
 
+_models_cache: dict = {}  # executable -> the ids `agy models` listed, emptied by preflight
+
+
+def listed_models(name: str) -> Tuple[List[str], str]:
+    """The model ids `agy models` lists, asked once per preflight; ([], why) when it fails.
+    An id is the first word of a line that starts with no space and holds a `-`, which skips
+    the `Fetching available models...` line agy 1.5.25 prints first."""
+    try:
+        exe = resolve(name)
+    except ExeNotFound as exc:
+        return [], str(exc)
+    key = tuple(exe)
+    if key not in _models_cache:
+        try:
+            res = run(exe + ["models"], timeout=QUERY_TIMEOUT_S)
+        except (ProcError, OSError) as exc:
+            return [], str(exc)
+        if not res.ok:
+            text = (res.stderr.strip() or res.stdout.strip()).splitlines()
+            return [], "exit %d: %s" % (res.returncode, text[0][:200] if text else "no output")
+        ids = []
+        for line in res.stdout.splitlines():
+            words = line.split()
+            if words and not line[:1].isspace() and "-" in words[0]:
+                ids.append(words[0])
+        if not ids:
+            return [], "it listed no model"
+        _models_cache[key] = ids
+    return list(_models_cache[key]), ""
+
+
 class AgyEngine(Engine):
     name = "agy"
     supports_schema = True
@@ -305,6 +353,75 @@ class AgyEngine(Engine):
     priced = False
     efforts = EFFORTS
     co_author = ""  # Google publishes no address for it; the Revali-Engine trailer says agy
+
+    def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
+        _models_cache.clear()  # asked again by every preflight, once for all its roles
+        try:
+            exe = resolve(self.name)
+        except ExeNotFound as exc:
+            return ["the agy engine needs the Antigravity CLI: %s" % exc], []
+        problems: List[str] = []
+        token = os.path.join(user_home(), *TOKEN_PATH)
+        if not os.path.isfile(token):
+            problems.append(
+                "agy is not logged in (%s not found); run `agy` once and log in" % token
+            )
+        try:
+            res = run(exe + ["--version"], timeout=QUERY_TIMEOUT_S)
+            lines = (res.stdout.strip() or res.stderr.strip()).splitlines()
+            if not res.ok:
+                notes = ["agy version unknown: `agy --version` exited %d" % res.returncode]
+            else:
+                notes = ["agy %s" % lines[0] if lines else "agy version unknown: no output"]
+        except (ProcError, OSError) as exc:
+            notes = ["agy version unknown: %s" % exc]
+        return problems, notes
+
+    def session_problems(
+        self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
+    ) -> Tuple[List[str], List[str]]:
+        problems: List[str] = []
+        notes: List[str] = []
+        level = next((e for e in EFFORTS if model.endswith("-" + e)), "")
+        if level:
+            problems.append(
+                "the %s's model %s carries its effort in the id; write %s and set that role's "
+                'effort = "%s" (revali always passes --effort)'
+                % (role, model, model[: -len(level) - 1], level)
+            )
+        else:
+            listed, why = listed_models(self.name)
+            wanted = "%s-%s" % (model, effort) if effort else model
+            if why:
+                problems.append("cannot list agy's models (%s); is agy logged in?" % why)
+            elif wanted not in listed:
+                takes = sorted(
+                    m[len(model) + 1 :]
+                    for m in listed
+                    if m.startswith(model + "-") and m[len(model) + 1 :] in EFFORTS
+                )
+                problems.append(
+                    "the %s would run on %s at effort %s, which agy does not offer (%s); set "
+                    "effort or model for that role"
+                    % (
+                        role,
+                        model,
+                        effort or "(none)",
+                        (
+                            "it takes %s" % ", ".join(takes)
+                            if takes
+                            else "`agy models` does not list %s" % model
+                        ),
+                    )
+                )
+        if cache_ttl == "5m":
+            notes.append('[review] cache_ttl = "5m" has no effect on agy sessions')
+        if fallback:
+            notes.append(
+                "agy has no fallback model: the %s runs once on %s, not on %s"
+                % (role, model, fallback)
+            )
+        return problems, notes
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
         try:
@@ -447,6 +564,10 @@ class AgyEngine(Engine):
         except ProcTimeout as exc:
             self._save(request, raws, exc.stdout, exc.stderr, secrets)
             raise Stop(EXIT_ERROR, timed_out, tokens=spent_before + turn.spent()) from exc
+        except ExeNotFound as exc:  # resolved, but it would not start
+            raise Stop(
+                EXIT_ERROR, "%s session could not start agy: %s" % (role, exc), tokens=spent_before
+            ) from exc
         stderr = _redact(res.stderr or "", secrets)
         self._save(request, raws, res.stdout, stderr, secrets)
         spent = spent_before + turn.spent()
@@ -480,6 +601,16 @@ class AgyEngine(Engine):
                 EXIT_ERROR,
                 "%s session failed (exit %d): %s; raw output saved to %s"
                 % (role, res.returncode, " ".join(detail.split())[:300], request.raw_path),
+                tokens=spent,
+            )
+        if turn.tools and not os.path.exists(os.path.join(home, SEEN_FILE)):
+            # agy looked for its hooks somewhere else: nothing limited what the tools did
+            raise Stop(
+                EXIT_ERROR,
+                "%s session ran %d tool call(s) without revali's hook, so its limits on "
+                "reading, writing and commands did not apply; the answer is not used (has agy "
+                "moved hooks.json?); raw output saved to %s"
+                % (role, len(turn.tools), request.raw_path),
                 tokens=spent,
             )
         return turn
