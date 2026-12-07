@@ -89,6 +89,10 @@ class State:
     # summary, recommendation, withhold (STATE_VERSION 5); found: true when the issue was open
     # already, opened outside this branch, and was reused (STATE_VERSION 8; absent = opened)
     cost_usd: float = 0.0
+    # the sessions that ran on the API key `[engines.claude] api_key_env` names after the
+    # subscription hit its usage limit, and what they cost (in cost_usd too; STATE_VERSION 12)
+    api_key_sessions: int = 0
+    api_key_cost_usd: float = 0.0
     models_used: List[str] = field(default_factory=list)
     fallback: bool = False
     no_tests: bool = False
@@ -224,6 +228,29 @@ def cost_per_round(state: State) -> str:
     if other >= 0.005:
         line += "; other $%.2f" % other
     return line
+
+
+def api_key_line(state: State) -> str:
+    """`API key: 2 sessions, $1.20` when any session of the branch ran on the API key, else
+    ""."""
+    if not state.api_key_sessions:
+        return ""
+    return "API key: %d session%s, $%.2f" % (
+        state.api_key_sessions,
+        "" if state.api_key_sessions == 1 else "s",
+        state.api_key_cost_usd,
+    )
+
+
+def add_api_key_spend(state: State, spend) -> bool:
+    """Add (sessions, cost) taken from the engines to the branch's record; True when it
+    changed anything."""
+    sessions, cost = spend
+    if not sessions:
+        return False
+    state.api_key_sessions += sessions
+    state.api_key_cost_usd += cost
+    return True
 
 
 class StateError(ValueError):

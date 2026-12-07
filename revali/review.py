@@ -11,7 +11,7 @@ from typing import Collection, Dict, List, Optional, Sequence, Tuple
 
 from revali import EXIT_ERROR, engines, gitops, models
 from revali.engines import EngineRequest
-from revali.engines.base import ModelUnavailable, run_advice
+from revali.engines.base import ModelUnavailable, run_advice, take_api_key_spend
 from revali.preflight import (
     Context,
     Stop,
@@ -31,6 +31,7 @@ from revali.runners import (
 from revali.state import (
     RunLog,
     State,
+    add_api_key_spend,
     now_iso,
     read_text,
     safe_branch,
@@ -1541,7 +1542,8 @@ def run_round(
 
 
 def _spent(state: State, rdir: str, cost: float) -> None:
-    if cost:
+    keyed = add_api_key_spend(state, take_api_key_spend())
+    if cost or keyed:
         state.cost_usd += cost
         state.save(rdir)
 

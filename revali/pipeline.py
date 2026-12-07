@@ -32,6 +32,7 @@ from revali.state import (
     TreeLockHeld,
     acquire_lock,
     acquire_tree_lock,
+    api_key_line,
     append_history,
     clear_wsl_retries,
     cost_per_round,
@@ -378,6 +379,8 @@ def _record_history(
     if log is not None:
         log.timing.close()
         log.stage("run", "timing " + log.timing.summary())
+        if api_key_line(state):  # the branch's sessions on the API key so far (M3.53)
+            log.stage("run", api_key_line(state))
         timing = log.timing.as_dict()
     try:
         path = history_path(load_user_config())
@@ -843,7 +846,7 @@ def _validate_and_finish(
         tail += "\n  " + stophint.hint_line(lows, round_no, rdir, ready=True)
     print(
         "READY TO MERGE: %s (PR %s)\n  review rounds: %d, fix cycles: %d, validation: %s%s\n"
-        "  %s: %s\n  cost: $%.2f, models: %s\n  %s\n  merge with: revali merge; "
+        "  %s: %s\n  cost: $%.2f, models: %s\n  %s%s\n  merge with: revali merge; "
         "the PR is no longer a draft%s%s"
         % (
             ctx.doc.title,
@@ -857,6 +860,7 @@ def _validate_and_finish(
             state.cost_usd,
             ", ".join(state.models_used) or "-",
             cost_per_round(state),
+            "\n  " + api_key_line(state) if api_key_line(state) else "",
             "\n  note: " + "; ".join(flags) if flags else "",
             tail,
         )
@@ -993,6 +997,8 @@ def cmd_status(args) -> int:
             print(cost_per_round(state))
             # the mode the first round fixed; a state from before the key: commit
             print("tests: %s" % (state.tests_mode or "commit"))
+        if api_key_line(state):
+            print(api_key_line(state))
         if state.pr_url:
             print("pr: %s" % state.pr_url)
         print("updated: %s" % state.updated_at)

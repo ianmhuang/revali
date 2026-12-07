@@ -278,6 +278,20 @@ of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is
 picked among the other rows.
 
+`[engines.claude] api_key_env` (default empty: off) is the name of an environment variable,
+not the key: the variable holds an Anthropic API key. Sessions start on the user's own
+login; a session whose result is the subscription's usage limit runs again, once, with the
+key as `ANTHROPIC_API_KEY` in that session's environment only (`claude -p` uses that
+variable over a login whenever it is set), and every later session of the same process, the
+rest of the `revali run` or of a tool's items, starts on the key. The next run starts on the
+login again. The key bills the Console organization it belongs to; the monthly API credits
+a Max or Ultra plan gives its linked Console organization cover such sessions, by the plan's
+support pages. A session on the key that fails is not retried. When the variable is unset or
+empty, preflight logs a note and a usage limit stops the run as without the setting. Set it
+in `~/.revali/config.toml`, for every project; revali writes the variable's name in its logs
+and never its value. The runs' summaries (`READY TO MERGE`, `revali status`, the `run:` line
+that ends `run.log`) count the branch's sessions on the key and what they cost.
+
 What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
 session revali starts, the Reviewer, the diagnosis session and
 [tools/doc_audit.py](../tools/doc_audit.py)'s auditor alike. With `user_context = false`, the default, a claude session loads the

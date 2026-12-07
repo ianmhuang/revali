@@ -287,6 +287,16 @@ diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.
 
+With `[engines.claude] api_key_env` naming a variable that holds an API key, a session that
+hits the subscription's usage limit does not stop the run: it runs again on the API key,
+`run.log` says so (`reviewer: model <m> hit the subscription's usage limit; running the
+session again on the API key from <NAME>`), and the rest of the run starts on the key. What
+both attempts spent is counted; the login attempt's raw output is kept as
+`<name>-subscription.raw.json` beside the other. A session on the key that fails stops as
+described above, and its line adds `(the session ran on the API key from <NAME>)`. An
+overloaded model, or any other failure, never switches to the key
+([docs/configuration.md](configuration.md)).
+
 A run that stops without a result (the process was killed, the machine went
 down, an unexpected error) is reported as such: an unexpected error is
 recorded as stage `error` with exit 1 and the traceback in `logs/run.log`;

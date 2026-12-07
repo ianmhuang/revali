@@ -73,6 +73,26 @@ class ModelBusy(ModelUnavailable):
     past = "was overloaded"
 
 
+_api_key_lock = threading.Lock()
+_api_key_spend = [0, 0.0]  # sessions run on an API key in this process, and their cost
+
+
+def note_api_key_session(cost: float) -> None:
+    """An engine ran a session on an API key instead of the user's login (M3.53)."""
+    with _api_key_lock:
+        _api_key_spend[0] += 1
+        _api_key_spend[1] += cost
+
+
+def take_api_key_spend() -> Tuple[int, float]:
+    """The sessions run on an API key, and their cost, since the last call; a caller that
+    adds them to the branch's record takes each once."""
+    with _api_key_lock:
+        taken = (_api_key_spend[0], round(_api_key_spend[1], 6))
+        _api_key_spend[0], _api_key_spend[1] = 0, 0.0
+    return taken
+
+
 def run_advice(stop: ModelUnavailable) -> str:
     """What a `revali run` whose Reviewer model could not serve can do next."""
     return (

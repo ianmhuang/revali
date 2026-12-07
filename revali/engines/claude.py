@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR
@@ -10,8 +11,10 @@ from revali.engines.base import (
     EngineRequest,
     EngineResult,
     ModelBusy,
+    ModelUnavailable,
     SessionCancelled,
     UsageLimit,
+    note_api_key_session,
 )
 from revali.preflight import Stop
 from revali.procs import ExeNotFound, ProcCancelled, ProcTimeout, resolve, run
@@ -39,6 +42,29 @@ LOGIN_KEYS = (
 )
 LOGIN_ENV_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_CLIENT_")
 LOGIN_ENV_NAMES = ("CLAUDE_CODE_OAUTH_TOKEN", "AWS_BEARER_TOKEN_BEDROCK")
+# `claude -p` uses this key over the user's login whenever it is set (Claude Code
+# authentication page, "Authentication precedence", read 2026-12-07)
+API_KEY_VAR = "ANTHROPIC_API_KEY"
+# set once a session of this process has hit the subscription's usage limit and run again on
+# the API key: the later sessions of the process (the rest of a run, of a tool's items) start
+# on the key. A new process starts on the login again.
+_on_key = threading.Event()
+
+
+def forget_api_key() -> None:
+    """Back to the login for the next session, as a new process would start."""
+    _on_key.clear()
+
+
+def _keep_aside(raw_path: str) -> None:
+    """Move the login attempt's raw output beside the path the next attempt writes:
+    `review-r1-1.raw.json` -> `review-r1-1-subscription.raw.json`."""
+    folder, base = os.path.split(raw_path)
+    stem, dot, rest = base.partition(".")
+    try:
+        os.replace(raw_path, os.path.join(folder, stem + "-subscription" + dot + rest))
+    except OSError:
+        pass  # nothing written, or it cannot move: the next attempt overwrites it
 
 
 def failure_message(
@@ -130,6 +156,16 @@ class ClaudeEngine(Engine):
     supports_schema = True
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
+        problems, notes = self._settings_problems(user_context)
+        name = self.cfg.api_key_env
+        if name and not os.environ.get(name):
+            notes.append(
+                "[engines.%s] api_key_env names %s, which is not set: a session that hits the "
+                "subscription's usage limit stops the run" % (self.name, name)
+            )
+        return problems, notes
+
+    def _settings_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         if user_context:
             return [], []
         path = settings_path()
@@ -152,7 +188,81 @@ class ClaudeEngine(Engine):
         ], []
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
+        """One session on the user's login; when that hits the subscription's usage limit and
+        `api_key_env` names a variable that holds a key, the same session again on the key,
+        and every later session of this process on the key from the start (M3.53)."""
+        name = self.cfg.api_key_env
+        key = os.environ.get(name, "") if name else ""
+        if key and _on_key.is_set():
+            if log:
+                log.stage(
+                    request.role,
+                    "on the API key from %s (the subscription hit its usage limit earlier in "
+                    "this process)" % name,
+                )
+            return self._run_on_key(request, log, name, key, 0.0)
+        try:
+            return self._run_once(request, log)
+        except UsageLimit as stop:
+            if not name:
+                raise
+            if not key:
+                raise UsageLimit(
+                    stop.role,
+                    stop.model,
+                    "%s ([engines.%s] api_key_env names %s, which is not set, so the session "
+                    "did not run again on an API key)" % (stop.text, self.name, name),
+                    stop.raw_path,
+                    stop.cost,
+                ) from stop
+            _on_key.set()
+            if log:
+                log.stage(
+                    request.role,
+                    "model %s hit the subscription's usage limit; running the session again on "
+                    "the API key from %s" % (request.model, name),
+                )
+            _keep_aside(request.raw_path)
+            return self._run_on_key(request, log, name, key, stop.cost)
+
+    def _run_on_key(
+        self, request: EngineRequest, log: Optional[RunLog], name: str, key: str, spent: float
+    ) -> EngineResult:
+        """The session with the key in its environment, and only in its; `spent` is what an
+        attempt on the login cost before it, counted in this session's cost. A failure here
+        is not retried."""
+        where = "the session ran on the API key from %s" % name
+        try:
+            result = self._run_once(request, log, {API_KEY_VAR: key})
+        except ModelUnavailable as stop:
+            note_api_key_session(stop.cost)
+            raise type(stop)(
+                stop.role,
+                stop.model,
+                "%s (%s)" % (stop.text, where),
+                stop.raw_path,
+                stop.cost + spent,
+            ) from stop
+        except SessionCancelled as stop:
+            note_api_key_session(0.0)  # it reported nothing, so its own cost is not known
+            stop.cost = spent
+            raise
+        except Stop as stop:
+            note_api_key_session(stop.cost)
+            raise Stop(
+                stop.exit_code, "%s (%s)" % (stop.message, where), cost=stop.cost + spent
+            ) from stop
+        note_api_key_session(result.cost)
+        result.cost += spent
+        return result
+
+    def _run_once(
+        self, request: EngineRequest, log: Optional[RunLog] = None, extra_env=None
+    ) -> EngineResult:
         role = request.role
+        env = scope_env(request)
+        if extra_env:
+            env = dict(env or {}, **extra_env)
         try:
             exe = resolve("claude")
         except ExeNotFound as exc:
@@ -182,7 +292,7 @@ class ClaudeEngine(Engine):
                 cmd,
                 cwd=request.cwd,
                 timeout=request.timeout_s,
-                env=scope_env(request),
+                env=env,
                 input_text=request.prompt,
                 log=log.detail if log else None,
                 cancel=request.cancel,

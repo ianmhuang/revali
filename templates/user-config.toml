@@ -24,3 +24,5 @@ history_path = ""
 # distro = "Ubuntu-24.04"   # the WSL distro on this machine
 # [engines.claude]
 # tiers = ["haiku", "sonnet", "opus", "fable"]   # the model ladder, weakest first
+# api_key_env = "REVALI_ANTHROPIC_API_KEY"       # the variable holding an API key a session
+#                                                # runs again on after the usage limit

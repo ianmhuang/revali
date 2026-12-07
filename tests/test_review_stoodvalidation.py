@@ -334,10 +334,10 @@ class WhatEndsIt(ReadyCase):
 class OlderStates(ReadyCase):
     """AC-5"""
 
-    def test_state_version_is_11(self):
-        self.assertEqual(STATE_VERSION, 11)
+    def test_state_version_is_at_least_11(self):
+        self.assertGreaterEqual(STATE_VERSION, 11)  # 12 (M3.53) left validated_sha as it was
         with open(State.path(self.rdir()), encoding="utf-8") as fh:
-            self.assertEqual(json.load(fh)["version"], 11)
+            self.assertEqual(json.load(fh)["version"], STATE_VERSION)
 
     def test_an_older_ready_state_still_merges(self):
         self.make_older()

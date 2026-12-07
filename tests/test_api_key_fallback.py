@@ -1,0 +1,418 @@
+"""feature/api-key-fallback (M3.53): a claude session that hits the subscription's usage
+limit runs again on the API key `[engines.claude] api_key_env` names, and the rest of the
+process's sessions start on it. Black box through `revali run --foreground` with the fake gh,
+claude and runner, plus the engine itself for what the tools share with a run."""
+
+import hashlib
+import json
+import os
+import unittest
+
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, STATE_VERSION, engines
+from revali.config import EngineCfg, load_project_config, load_user_config
+from revali.engines import claude as claude_engine
+from revali.engines.base import EngineRequest, UsageLimit
+from revali.preflight import Stop
+from revali.state import State
+from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
+from tests.test_usage_limit import limit_payload
+from tests.test_validate import diagnosis
+
+NAME = "REVALI_TEST_API_KEY"
+KEY = "revali-test-key-SENTINEL-7f3a91c2"  # not shaped like a real key: the secret scan blocks one
+DIGEST = hashlib.sha256(KEY.encode("utf-8")).hexdigest()
+
+
+def busy():
+    return {
+        "exit": 1,
+        "write_tests": False,
+        "raw_stdout": json.dumps(
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": True,
+                "num_turns": 1,
+                "total_cost_usd": 0.0,
+                "terminal_reason": "api_error",
+                "api_error_status": 529,
+                "result": "API Error: Overloaded",
+                "modelUsage": {},
+            }
+        ),
+    }
+
+
+def limit(cost=1.14):
+    return {"exit": 1, "raw_stdout": limit_payload(cost=cost), "write_tests": False}
+
+
+def reset_process():
+    """What a new process starts with: on the subscription, nothing spent on a key."""
+    claude_engine.forget_api_key()
+    engines.base.take_api_key_spend()
+
+
+class Case(RepoCase):
+    def setUp(self):
+        super().setUp()
+        os.environ.pop("ANTHROPIC_API_KEY", None)  # the machine's own must not decide
+        os.environ.pop(NAME, None)
+        reset_process()
+        self.addCleanup(reset_process)
+
+    def name_the_key(self, name=NAME):
+        with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
+            fh.write('[engines.claude]\napi_key_env = "%s"\n' % name)
+
+    def keys(self):
+        """Per claude call, the digest of the key it ran on ("" for the subscription)."""
+        return [c.get("api_key_sha256", "") for c in self.fake_calls("claude")]
+
+
+class NoKeyNamed(Case):
+    """AC-1"""
+
+    def test_the_default_is_empty(self):
+        cfg = load_project_config(self.repo, load_user_config())
+        self.assertEqual(engines.for_role(cfg, "review").cfg.api_key_env, "")
+
+    def test_the_limit_stops_the_run_as_before(self):
+        os.environ[NAME] = KEY  # set, but not named: nothing reads it
+        self.claude(limit(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("reviewer model fable hit its usage limit", out)
+        self.assertNotIn("API key", out)
+        self.assertEqual(self.keys(), [""])
+
+
+class RerunOnTheKey(Case):
+    """AC-2, AC-8"""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_key()
+        os.environ[NAME] = KEY
+
+    def run_it(self):
+        self.claude(limit(), claude_entry(cost=0.5))
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        return out
+
+    def test_the_session_runs_again_on_the_key(self):
+        out = self.run_it()
+        self.assertEqual(self.keys(), ["", DIGEST])
+        first, second = self.fake_calls("claude")
+        self.assertEqual(first["argv"], second["argv"])
+        self.assertEqual(first["prompt"], second["prompt"])
+        self.assertIn(
+            "reviewer: model fable hit the subscription's usage limit; running the session "
+            "again on the API key from %s" % NAME,
+            out,
+        )
+        self.assertIn("READY TO MERGE", out)
+
+    def test_the_first_answer_is_kept_beside_the_second(self):
+        self.run_it()
+        logs = os.path.join(self.rdir(), "logs")
+        with open(os.path.join(logs, "review-r1-1-subscription.raw.json"), encoding="utf-8") as fh:
+            self.assertIn("usage_limit_reached", fh.read())
+        with open(os.path.join(logs, "review-r1-1.raw.json"), encoding="utf-8") as fh:
+            self.assertNotIn("usage_limit_reached", fh.read())
+
+    def test_both_attempts_are_counted_and_the_key_is_summed_up(self):  # AC-8
+        out = self.run_it()
+        state = State.load(self.rdir())
+        self.assertAlmostEqual(state.cost_usd, 1.64)
+        self.assertEqual(state.api_key_sessions, 1)
+        self.assertAlmostEqual(state.api_key_cost_usd, 0.5)
+        self.assertIn("API key: 1 session, $0.50", out)  # READY TO MERGE
+        self.assertIn("run: API key: 1 session, $0.50", out)  # the run's own end line
+        code, status = run_cli(["status"])
+        self.assertIn("API key: 1 session, $0.50", status)
+
+    def test_without_a_key_session_nothing_is_said(self):  # AC-8
+        self.claude(claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertNotIn("API key", out)
+        code, status = run_cli(["status"])
+        self.assertNotIn("API key", status)
+
+
+class TheRestStartsOnTheKey(Case):
+    """AC-3"""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_key()
+        os.environ[NAME] = KEY
+
+    def test_the_diagnosis_after_a_rerun_goes_straight_to_the_key(self):
+        self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
+        answer = claude_entry(diagnosis(), write_tests=False, cost=0.25)
+        self.claude(limit(), claude_entry(cost=0.5), answer)
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ACTION, out)
+        self.assertEqual(self.keys(), ["", DIGEST, DIGEST])
+        self.assertIn("diagnoser: on the API key from %s" % NAME, out)
+        state = State.load(self.rdir())
+        self.assertEqual(state.api_key_sessions, 2)
+        self.assertAlmostEqual(state.api_key_cost_usd, 0.75)
+
+    def test_a_new_process_starts_on_the_subscription(self):
+        self.claude(limit(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        reset_process()  # what the next detached run starts from
+        engine = claude_engine.ClaudeEngine(_engine_cfg(NAME))
+        self.claude(claude_entry(write_tests=False))
+        engine.run(_request(self.tmp))
+        self.assertEqual(self.keys()[-1], "")
+
+
+class EngineAcrossSessions(Case):
+    """AC-3 for the tools (doc_audit, review_bench): they call the same engine, one session
+    after another, in one process."""
+
+    def test_the_second_session_starts_on_the_key(self):
+        os.environ[NAME] = KEY
+        engine = claude_engine.ClaudeEngine(_engine_cfg(NAME))
+        self.claude(limit(cost=0.3), claude_entry(cost=0.5), claude_entry(cost=0.7))
+        first = engine.run(_request(self.tmp, "one"))
+        self.assertAlmostEqual(first.cost, 0.8)  # both attempts
+        second = claude_engine.ClaudeEngine(_engine_cfg(NAME)).run(_request(self.tmp, "two"))
+        self.assertAlmostEqual(second.cost, 0.7)
+        self.assertEqual(self.keys(), ["", DIGEST, DIGEST])
+        self.assertEqual(engines.base.take_api_key_spend(), (2, 1.2))
+        self.assertEqual(engines.base.take_api_key_spend(), (0, 0.0))
+
+
+class FailureOnTheKey(Case):
+    """AC-4"""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_key()
+        os.environ[NAME] = KEY
+
+    def test_any_failure_stops_without_another_try(self):
+        self.claude(limit(), claude_entry(is_error=True, exit=1, write_tests=False, cost=0.2))
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("reviewer session failed (exit 1)", out)
+        self.assertIn("the session ran on the API key from %s" % NAME, out)
+        self.assertEqual(self.keys(), ["", DIGEST])
+        state = State.load(self.rdir())
+        self.assertAlmostEqual(state.cost_usd, 1.34)
+        self.assertEqual(state.api_key_sessions, 1)
+        self.assertIn("run: API key: 1 session, $0.20", out)
+
+    def test_a_limit_on_the_key_is_a_usage_limit_that_says_so(self):
+        self.claude(limit(), limit(cost=0.0))
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        line = next(ln for ln in out.splitlines() if "hit its usage limit:" in ln)
+        self.assertIn("the session ran on the API key from %s" % NAME, line)
+        self.assertIn("nothing is lost", line)
+        self.assertEqual(self.keys(), ["", DIGEST])
+
+    def test_a_low_credit_balance_is_reported_as_the_engine_said(self):
+        low = {
+            "exit": 1,
+            "write_tests": False,
+            "raw_stdout": json.dumps(
+                {
+                    "type": "result",
+                    "subtype": "success",
+                    "is_error": True,
+                    "total_cost_usd": 0.0,
+                    "result": "Credit balance is too low",
+                }
+            ),
+        }
+        self.claude(limit(), low)
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("Credit balance is too low", out)
+        self.assertIn("the session ran on the API key from %s" % NAME, out)
+        self.assertEqual(self.keys(), ["", DIGEST])
+
+
+class NamedButNotSet(Case):
+    """AC-5"""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_key()
+
+    def test_the_run_stops_and_says_the_variable_is_not_set(self):
+        self.claude(limit(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        line = next(ln for ln in out.splitlines() if "hit its usage limit:" in ln)
+        self.assertIn("api_key_env names %s, which is not set" % NAME, line)
+        self.assertEqual(self.keys(), [""])
+
+    def test_an_empty_value_is_not_set(self):
+        os.environ[NAME] = ""
+        self.claude(limit(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("api_key_env names %s, which is not set" % NAME, out)
+        self.assertEqual(self.keys(), [""])
+
+    def test_preflight_notes_it_and_goes_on(self):
+        self.claude(claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("note: [engines.claude] api_key_env names %s, which is not set" % NAME, out)
+
+    def test_no_note_when_it_is_set(self):
+        os.environ[NAME] = KEY
+        self.claude(claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertNotIn("api_key_env", out)
+
+
+class OtherFailuresStayOnTheSubscription(Case):
+    """AC-6"""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_key()
+        os.environ[NAME] = KEY
+
+    def test_an_overloaded_model(self):
+        self.claude(busy(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("is overloaded", out)
+        self.assertEqual(self.keys(), [""])
+
+    def test_a_plain_failure(self):
+        self.claude(claude_entry(is_error=True, exit=1, write_tests=False), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertNotIn("API key", out)
+        self.assertEqual(self.keys(), [""])
+
+
+class TheKeyIsWrittenNowhere(Case):
+    """AC-7"""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_key()
+        os.environ[NAME] = KEY
+
+    def files_holding_the_key(self):
+        found = []
+        roots = [os.path.join(self.repo, ".revali"), self.home, self.fake_log]
+        for root in roots:
+            paths = [root] if os.path.isfile(root) else []
+            for dirpath, _, names in os.walk(root):
+                paths += [os.path.join(dirpath, n) for n in names]
+            for path in paths:
+                with open(path, "rb") as fh:
+                    if KEY.encode("utf-8") in fh.read():
+                        found.append(path)
+        return found
+
+    def test_after_a_rerun_and_a_failure_on_the_key(self):
+        # a public repository gets the reviewer's PR comments, which the fake gh logs
+        self.scenario({"visibility": "PUBLIC"})
+        self.claude(limit(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertNotIn(KEY, out)
+        self.claude(claude_entry(is_error=True, exit=1, write_tests=False))
+        self.write("src/calc.py", self.read("src/calc.py") + "\n")
+        self.commit_all("another round")
+        code, out = run_cli(["run", "--foreground"])
+        self.assertNotIn(KEY, out)
+        self.assertEqual(self.keys()[-1], DIGEST)
+        self.assertEqual(self.files_holding_the_key(), [])
+
+
+class StateFromBefore(Case):
+    """AC-8: STATE_VERSION 12 adds the two fields; a state written before them reads as no
+    session on the key."""
+
+    def test_version_12_and_an_older_state_reads_as_none(self):
+        self.assertEqual(STATE_VERSION, 12)
+        self.claude(claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        path = State.path(self.rdir())
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["version"], 12)
+        self.assertEqual((data["api_key_sessions"], data["api_key_cost_usd"]), (0, 0.0))
+        for name in ("api_key_sessions", "api_key_cost_usd"):
+            data.pop(name)
+        data["version"] = 11
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(data, fh)
+        state = State.load(self.rdir())
+        self.assertEqual((state.api_key_sessions, state.api_key_cost_usd), (0, 0.0))
+        code, status = run_cli(["status"])
+        self.assertNotIn("API key", status)
+
+
+class Docs(unittest.TestCase):
+    """AC-9"""
+
+    @staticmethod
+    def flat(*parts):
+        with open(os.path.join(ROOT, *parts), encoding="utf-8", newline="") as fh:
+            return " ".join(fh.read().split())
+
+    def test_configuration(self):
+        conf = self.flat("docs", "configuration.md")
+        self.assertIn("`[engines.claude] api_key_env`", conf)
+        self.assertIn("the name of an environment variable, not the key", conf)
+        self.assertIn("Console organization", conf)
+
+    def test_workflow(self):
+        flow = self.flat("docs", "workflow.md")
+        self.assertIn("runs again on the API key", flow)
+
+    def test_defaults_and_template(self):
+        self.assertIn('api_key_env = ""', self.flat("defaults.toml"))
+        self.assertIn("api_key_env", self.flat("templates", "user-config.toml"))
+
+
+def _engine_cfg(name=""):
+    return EngineCfg(
+        name="claude",
+        tiers=["haiku", "sonnet", "opus", "fable"],
+        helper_prefix="claude-haiku",
+        api_key_env=name,
+    )
+
+
+def _request(tmp, tag="one"):
+    return EngineRequest(
+        role="auditor",
+        prompt="prompt " + tag,
+        schema_text="{}",
+        model="fable",
+        fallback_model="",
+        effort="high",
+        budget_usd=1.0,
+        timeout_s=60,
+        cwd=tmp,
+        raw_path=os.path.join(tmp, "audit-%s.raw.json" % tag),
+        read_only=True,
+    )
+
+
+# what the engine raises is still the stop the callers know
+assert issubclass(UsageLimit, Stop)
+
+if __name__ == "__main__":
+    unittest.main()

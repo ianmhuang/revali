@@ -54,6 +54,9 @@ class EngineCfg:
     name: str = ""
     tiers: List[str] = field(default_factory=list)
     helper_prefix: str = ""
+    # the claude engine: the environment variable holding an API key a session that hits
+    # the subscription's usage limit runs again on; "" = none
+    api_key_env: str = ""
 
 
 @dataclass
