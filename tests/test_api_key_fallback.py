@@ -354,14 +354,14 @@ class StateFromBefore(Case):
     session on the key."""
 
     def test_version_12_and_an_older_state_reads_as_none(self):
-        self.assertEqual(STATE_VERSION, 12)
+        self.assertGreaterEqual(STATE_VERSION, 12)
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         path = State.path(self.rdir())
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-        self.assertEqual(data["version"], 12)
+        self.assertEqual(data["version"], STATE_VERSION)
         self.assertEqual((data["api_key_sessions"], data["api_key_cost_usd"]), (0, 0.0))
         for name in ("api_key_sessions", "api_key_cost_usd"):
             data.pop(name)

@@ -84,8 +84,11 @@ stated.
   the files `git ls-files` lists sees them too; `git reset -q -- <files>`
   unmarks them afterwards, whatever lint returned.
   An empty `lint` line skips this and preflight prints a note saying so
-- commits the reviewer's test files into `test_dir`, with
-  `Co-Authored-By: Claude` and `Revali-Round: <n>` trailers; only new files
+- commits the reviewer's test files into `test_dir`, with the trailers
+  `Co-Authored-By: Claude <noreply@anthropic.com>`
+  (the claude engine's; an engine that names no co-author writes none),
+  `Revali-Round: <n>`, `Revali-Engine: <engine>` and `Revali-Model: <model>` (the
+  model the engine reported, else the one requested); only new files
   and the files the reviewer wrote in an earlier round. The
   `Revali-Round` trailer is what marks a file as the reviewer's own: on every
   run the commits between the base and HEAD that carry it, and the files

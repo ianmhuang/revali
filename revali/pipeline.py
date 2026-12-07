@@ -45,6 +45,7 @@ from revali.state import (
     review_dir,
     run_died,
     safe_branch,
+    tokens_line,
     tree_lock_owner,
     tree_lock_path,
     wsl_retries_path,
@@ -247,7 +248,15 @@ def _noted(message: str, note: str) -> str:
 
 
 def _stop_noted(stop: Stop, note: str) -> Stop:
-    return Stop(stop.exit_code, _noted(stop.message, note), cost=stop.cost) if note else stop
+    if not note:
+        return stop
+    return Stop(
+        stop.exit_code,
+        _noted(stop.message, note),
+        cost=stop.cost,
+        cost_unknown=stop.cost_unknown,
+        tokens=stop.tokens,
+    )
 
 
 def _record_refusal(state: State, rdir: str, problem: str) -> None:
@@ -382,6 +391,8 @@ def _record_history(
         if api_key_line(state):  # the branch's sessions on the API key so far (M3.53); before
             # the timing line, which ends the log
             log.stage("run", api_key_line(state))
+        if tokens_line(state):  # sessions on an engine that reports no price (M3.28)
+            log.stage("run", tokens_line(state))
         log.stage("run", "timing " + log.timing.summary())
         timing = log.timing.as_dict()
     try:
@@ -401,6 +412,7 @@ def _record_history(
                 "fixes": state.fixes,
                 "last_verdict": state.last_verdict,
                 "cost_usd": round(state.cost_usd, 4),
+                **({"tokens": state.tokens} if state.tokens else {}),
                 "models": state.models_used,
                 "fallback": state.fallback,
                 "pr": state.pr_number,
@@ -687,6 +699,7 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
             [a[0] for a in ctx.doc.acs],
             ctx.cfg.paths.state_dir,
             model_note=outcome.model_reason if ctx.reviewer_model else "",
+            tokens=outcome.tokens,
         )
     prstage.post_comment(ctx, state, rdir, "review-%d" % outcome.round_no, comment, log)
 
@@ -862,7 +875,8 @@ def _validate_and_finish(
             state.cost_usd,
             ", ".join(state.models_used) or "-",
             cost_per_round(state),
-            "\n  " + api_key_line(state) if api_key_line(state) else "",
+            ("\n  " + api_key_line(state) if api_key_line(state) else "")
+            + ("\n  " + tokens_line(state) if tokens_line(state) else ""),
             "\n  note: " + "; ".join(flags) if flags else "",
             tail,
         )
@@ -1001,6 +1015,8 @@ def cmd_status(args) -> int:
             print("tests: %s" % (state.tests_mode or "commit"))
         if api_key_line(state):
             print(api_key_line(state))
+        if tokens_line(state):
+            print(tokens_line(state))
         if state.pr_url:
             print("pr: %s" % state.pr_url)
         print("updated: %s" % state.updated_at)

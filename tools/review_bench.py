@@ -45,15 +45,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-from revali import PROMPT_VERSION, VERSION, gitops  # noqa: E402
+from revali import PROMPT_VERSION, VERSION, engines, gitops  # noqa: E402
 from revali.config import CACHE_TTLS  # noqa: E402
+from revali.engines import ENGINES  # noqa: E402
 from revali.engines.base import (  # noqa: E402
     ModelUnavailable,
     loop_advice,
     loop_stopped,
     take_api_key_spend,
 )
-from revali.engines.claude import EFFORTS  # noqa: E402
 from revali.preflight import (  # noqa: E402
     Stop,
     locate,
@@ -62,6 +62,9 @@ from revali.preflight import (  # noqa: E402
 )
 from revali.review import CHANGES_REQUESTED, build_prompt, spawn_reviewer  # noqa: E402
 from revali.state import State, api_key_text, safe_branch, write_json_atomic  # noqa: E402
+
+# every level some engine takes; a case's own engine is checked when it runs (M3.28)
+EFFORTS = tuple(dict.fromkeys(e for cls in ENGINES.values() for e in cls.efforts))
 
 CASES_DIR = os.path.join(ROOT, "bench", "cases")
 CASE_FILE = "case.toml"
@@ -359,6 +362,15 @@ def _run_in(
             ctx.cfg.review.model = args.model
         if args.effort:  # replaces the case's own, as --model does
             ctx.cfg.review.effort = args.effort
+            takes = engines.for_role(ctx.cfg, "review").efforts
+            if args.effort not in takes:  # the levels of every engine are offered
+                stop = "--effort %s: the %s engine of case %s takes %s" % (
+                    args.effort,
+                    ctx.cfg.review.engine,
+                    case.name,
+                    ", ".join(takes) or "none",
+                )
+                return Result(case.name, "not-run", message=stop), stop
         if args.user_context is not None:  # the sessions' scope (M3.49.2), as --effort
             ctx.cfg.review.user_context = args.user_context
         if args.cache_ttl:
@@ -625,7 +637,7 @@ def _prior_results(path: str):
         return None, "%s is from a dry run; nothing to resume" % path
     effort = prior.get("effort", "")
     if effort and effort not in EFFORTS:  # a resume passes it to every session (round 1 F3)
-        return None, "%s records effort %r, which the claude engine does not take (%s)" % (
+        return None, "%s records effort %r, which no review engine takes (%s)" % (
             path,
             effort,
             ", ".join(EFFORTS),

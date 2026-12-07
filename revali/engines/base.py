@@ -40,6 +40,7 @@ class ModelUnavailable(Stop):
         """The same stop, its message carrying the caller's advice; still of its class, so a
         caller further up can tell it from other failures."""
         out = type(self)(self.role, self.model, self.text, self.raw_path, self.cost)
+        out.cost_unknown, out.tokens = self.cost_unknown, self.tokens
         out.message = out.line(way_on)
         out.args = (out.message,)
         return out
@@ -143,6 +144,7 @@ class EngineRequest:
     # project's only; the default is the behaviour of a caller that does not say
     cache_ttl: str = "default"  # "5m" = ask for the 5-minute prompt cache; "default" = add
     # nothing, the engine and the environment choose
+    budget_tokens: int = 0  # 0 = none; an engine with `token_budget` stops the session past it
 
 
 @dataclass
@@ -156,11 +158,17 @@ class EngineResult:
     cost: float  # 0.0 when the engine cannot tell
     denials: list  # tool calls the engine refused, engine-specific rows
     duration_ms: int
+    tokens: int = 0  # the session's tokens when the engine cannot price it; 0 when `cost` is
+    # the price
 
 
 class Engine:
     name = ""
     supports_schema = True  # False: the prompt asks the model to write JSON to raw_path itself
+    token_budget = False  # True: honours EngineRequest.budget_tokens
+    efforts: Tuple[str, ...] = ()  # the effort levels its CLI takes
+    co_author = ""  # `Name <address>` for the Co-Authored-By trailer of the reviewer's test
+    # commit; "" = none
 
     def __init__(self, cfg: EngineCfg):
         self.cfg = cfg

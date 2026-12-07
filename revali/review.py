@@ -35,6 +35,7 @@ from revali.state import (
     now_iso,
     read_text,
     safe_branch,
+    tokens_text,
     write_json_atomic,
     write_text,
 )
@@ -90,6 +91,8 @@ class ReviewerRun:
     denials: list
     duration_ms: int
     model_reason: str = ""
+    tokens: int = 0  # when the engine cannot price the session
+    engine: str = ""
 
 
 @dataclass
@@ -105,6 +108,7 @@ class RoundOutcome:
     model_actual: str = ""
     model_reason: str = ""  # why this reviewer model (auto, explicit, --reviewer-model)
     cost: float = 0.0
+    tokens: int = 0  # the round's sessions on an engine that reports no price
     fallback: bool = False
     bounces: int = 0
     gaps: List[str] = field(default_factory=list)
@@ -620,14 +624,18 @@ def spawn_reviewer(
     if log:
         log.stage(
             "review",
-            "round %d attempt %d: reviewer %s%s via %s (budget $%.2f, timeout %d min)"
+            "round %d attempt %d: reviewer %s%s via %s (budget %s, timeout %d min)"
             % (
                 round_no,
                 attempt,
                 chosen.model,
                 " (%s)" % chosen.reason if chosen.reason else "",
                 engine.name,
-                cfg.budget_usd,
+                (
+                    "{:,} tokens".format(cfg.budget_tokens)
+                    if engine.token_budget and cfg.budget_tokens
+                    else "$%.2f" % cfg.budget_usd
+                ),
                 cfg.timeout_min,
             ),
         )
@@ -647,6 +655,7 @@ def spawn_reviewer(
         cancel=cancel,
         user_context=cfg.user_context,
         cache_ttl=cfg.cache_ttl,
+        budget_tokens=cfg.budget_tokens,
     )
     try:
         result = engine.run(request, log)
@@ -659,6 +668,7 @@ def spawn_reviewer(
             "reviewer output does not match the schema: %s; raw saved to %s"
             % ("; ".join(problems[:5]), raw_path),
             cost=result.cost,
+            tokens=result.tokens,
         )
     return ReviewerRun(
         data=result.data,
@@ -670,6 +680,8 @@ def spawn_reviewer(
         denials=result.denials,
         duration_ms=result.duration_ms,
         model_reason=chosen.reason,
+        tokens=result.tokens,
+        engine=engine.name,
     )
 
 
@@ -1242,14 +1254,37 @@ def smoke_run(
     )
 
 
-def commit_tests(ctx: Context, files: List[str], round_no: int, log: Optional[RunLog]) -> str:
-    root = ctx.repo_root
-    gitops.git_ok(["add", "--"] + files, root)
-    message = (
+def test_commit_message(round_no: int, engine: str, model: str, co_author: str) -> str:
+    """The reviewer's test commit: its round, the engine's co-author when it names one, and
+    which engine and model wrote the tests (M3.28)."""
+    return (
         "test: review tests (round %d)\n\n"
         "Written by the revali reviewer from the acceptance criteria.\n\n"
-        "Co-Authored-By: Claude <noreply@anthropic.com>\n%s: %d\n" % (round_no, TRAILER, round_no)
+        "%s%s: %d\nRevali-Engine: %s\nRevali-Model: %s\n"
+        % (
+            round_no,
+            "Co-Authored-By: %s\n" % co_author if co_author else "",
+            TRAILER,
+            round_no,
+            engine,
+            model,
+        )
     )
+
+
+def commit_tests(
+    ctx: Context,
+    files: List[str],
+    round_no: int,
+    log: Optional[RunLog],
+    model: str = "",
+) -> str:
+    """Commit the reviewer's test files; `model` is the one that wrote them (the engine's
+    report, else the one requested)."""
+    root = ctx.repo_root
+    gitops.git_ok(["add", "--"] + files, root)
+    engine = engines.for_role(ctx.cfg, "review")
+    message = test_commit_message(round_no, engine.name, model or "unknown", engine.co_author)
     res = run(
         resolve("git") + ["commit", "--quiet", "-F", "-"],
         cwd=root,
@@ -1272,12 +1307,14 @@ def _header(meta: dict) -> str:
     for key in (
         "tool",
         "round",
+        "engine",
         "model_requested",
         "model_reason",
         "model_actual",
         "fallback",
         "prompt_version",
         "cost_usd",
+        "tokens",
         "duration_s",
         "at",
     ):
@@ -1402,6 +1439,7 @@ def render_review_summary(
     ac_ids: List[str],
     state_dir: str,
     model_note: str = "",
+    tokens: int = 0,
 ) -> str:
     """The PR comment for a non-private repository: verdict, finding locations, coverage.
     No finding text, suggestions, questions, or scope notes; those stay in review-<n>.md.
@@ -1411,8 +1449,13 @@ def render_review_summary(
         "",
         "# Review round %d: %s" % (round_no, verdict),
         "",
-        "model: %s%s, cost: $%.2f"
-        % (model or "?", " (%s)" % model_note if model_note else "", cost),
+        "model: %s%s, cost: $%.2f%s"
+        % (
+            model or "?",
+            " (%s)" % model_note if model_note else "",
+            cost,
+            ", %s" % tokens_text(tokens) if tokens else "",
+        ),
         "",
     ]
     if data.get("questions"):
@@ -1541,10 +1584,11 @@ def run_round(
         raise
 
 
-def _spent(state: State, rdir: str, cost: float) -> None:
+def _spent(state: State, rdir: str, cost: float, tokens: int = 0) -> None:
     keyed = add_api_key_spend(state, take_api_key_spend())
-    if cost or keyed:
+    if cost or keyed or tokens:
         state.cost_usd += cost
+        state.tokens += tokens
         state.save(rdir)
 
 
@@ -1559,6 +1603,7 @@ def _run_round(
     bounces = 0
     attempt = 0
     total_cost = 0.0
+    total_tokens = 0
     archive = testarchive.archive_mode(ctx, state)
     if archive:
         # the copies placed below are leftovers from here on, should the round not take them back
@@ -1587,11 +1632,12 @@ def _run_round(
                 cancel=baseline.failed if baseline is not None else None,
             )
         except Stop as stop:
-            _spent(state, rdir, stop.cost)
+            _spent(state, rdir, stop.cost, stop.tokens)
             raise
         # counted now: whatever stops this round from here on, the session was paid for
-        _spent(state, rdir, rr.cost)
+        _spent(state, rdir, rr.cost, rr.tokens)
         total_cost += rr.cost
+        total_tokens += rr.tokens
         if baseline is not None:
             baseline.settle(
                 state,
@@ -1679,7 +1725,9 @@ def _run_round(
         check_tree_unmoved(ctx)
         state.pending_effect = "commit-tests"
         state.save(rdir)
-        commit_sha = commit_tests(ctx, files, round_no, log)
+        commit_sha = commit_tests(
+            ctx, files, round_no, log, model=rr.model_actual or rr.model_requested
+        )
         ctx.head_sha = commit_sha  # the run's own commit: what the later checks expect
         state.pending_effect = ""
         state.test_commits.append(commit_sha)
@@ -1694,12 +1742,14 @@ def _run_round(
     meta = {
         "tool": "revali",
         "round": round_no,
+        "engine": rr.engine,
         "model_requested": rr.model_requested,
         "model_reason": rr.model_reason or "explicit",
         "model_actual": rr.model_actual,
         "fallback": rr.fallback,
         "prompt_version": state.prompt_version,
         "cost_usd": "%.4f" % total_cost,
+        **({"tokens": total_tokens} if total_tokens else {}),
         "duration_s": rr.duration_ms // 1000,
         "at": now_iso(),
     }
@@ -1728,6 +1778,7 @@ def _run_round(
         "model": rr.model_actual,
         "fallback": rr.fallback,
         "cost_usd": total_cost,
+        "tokens": total_tokens,
         "test_commit": commit_sha,
         "data": rr.data,
         "at": now_iso(),
@@ -1752,7 +1803,7 @@ def _run_round(
     if log:
         log.stage(
             "review",
-            "round %d verdict %s (reviewer said %s; model %s%s; $%.2f)"
+            "round %d verdict %s (reviewer said %s; model %s%s; $%.2f%s)"
             % (
                 round_no,
                 verdict,
@@ -1760,6 +1811,7 @@ def _run_round(
                 rr.model_actual,
                 ", FALLBACK" if rr.fallback else "",
                 total_cost,
+                ", %s" % tokens_text(total_tokens) if total_tokens else "",
             ),
         )
     return RoundOutcome(
@@ -1774,6 +1826,7 @@ def _run_round(
         model_actual=rr.model_actual,
         model_reason=rr.model_reason,
         cost=total_cost,
+        tokens=total_tokens,
         fallback=rr.fallback,
         bounces=bounces,
         gaps=gaps,

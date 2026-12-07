@@ -91,6 +91,7 @@ class ValidationOutcome:
     model_reason: str = ""
     fallback: bool = False
     cost: float = 0.0
+    tokens: int = 0  # the diagnosis on an engine that reports no price
     section_md: str = ""
     skipped_reason: str = ""
     suite_note: str = ""  # why the existing suite was not rerun, when it was not
@@ -334,7 +335,13 @@ def with_note(stop: Stop, note: str) -> Stop:
         return stop
     first, _, rest = stop.message.partition("\n")
     message = first + "\n" + note + ("\n" + rest if rest else "")
-    return Stop(stop.exit_code, message, cost=stop.cost)
+    return Stop(
+        stop.exit_code,
+        message,
+        cost=stop.cost,
+        cost_unknown=stop.cost_unknown,
+        tokens=stop.tokens,
+    )
 
 
 def guard_files(ctx: Context, test_files: List[str]) -> List[str]:
@@ -426,6 +433,7 @@ def run_validation(
             "model": outcome.model_actual,
             "fallback": outcome.fallback,
             "cost_usd": outcome.cost,
+            "tokens": outcome.tokens,
             "platforms": [
                 {
                     "name": name,
@@ -433,6 +441,7 @@ def run_validation(
                     "model": p.model_actual,
                     "fallback": p.fallback,
                     "cost_usd": p.cost,
+                    "tokens": p.tokens,
                 }
                 for name, p in zip(names, parts, strict=True)
             ],
@@ -440,6 +449,7 @@ def run_validation(
         }
     )
     state.cost_usd += outcome.cost
+    state.tokens += outcome.tokens
     add_api_key_spend(state, take_api_key_spend())
     for part in parts:
         if part.model_actual and part.model_actual not in state.models_used:
@@ -488,6 +498,7 @@ def _whole(parts: List[ValidationOutcome]) -> ValidationOutcome:
         model_actual=lead.model_actual or (models[0] if models else ""),
         fallback=any(p.fallback for p in parts),
         cost=sum(p.cost for p in parts),
+        tokens=sum(p.tokens for p in parts),
         took=sum(tooks) if tooks else None,
         skipped_reason=parts[0].skipped_reason if all(p.skipped_reason for p in parts) else "",
         platforms=list(parts),
@@ -809,13 +820,17 @@ def _diagnose(
     if log:
         log.stage(
             "validate",
-            "diagnoser%s %s%s via %s (budget $%.2f)"
+            "diagnoser%s %s%s via %s (budget %s)"
             % (
                 " for %s" % outcome.platform if outcome.platform else "",
                 model,
                 " (%s)" % chosen.reason if chosen.reason else "",
                 engine.name,
-                cfg.budget_usd,
+                (
+                    "{:,} tokens".format(cfg.budget_tokens)
+                    if engine.token_budget and cfg.budget_tokens
+                    else "$%.2f" % cfg.budget_usd
+                ),
             ),
         )
     try:
@@ -834,6 +849,7 @@ def _diagnose(
                 read_only=True,
                 user_context=ctx.cfg.review.user_context,
                 cache_ttl=ctx.cfg.review.cache_ttl,
+                budget_tokens=cfg.budget_tokens,
             ),
             log,
         )
@@ -848,6 +864,7 @@ def _diagnose(
             else stop.message
         )
         outcome.cost = stop.cost  # what the session spent before it failed; 0.0 when unknown
+        outcome.tokens = stop.tokens
         if log:
             log.stage(
                 "validate",
@@ -866,6 +883,7 @@ def _diagnose(
     outcome.model_actual = result.model_actual
     outcome.fallback = result.fallback
     outcome.cost = result.cost
+    outcome.tokens = result.tokens
     write_text(
         os.path.join(rdir, "diagnose-%s.json" % outcome.tag),
         __import__("json").dumps(
@@ -876,6 +894,7 @@ def _diagnose(
                     "model_reason": chosen.reason or "explicit",
                     "fallback": result.fallback,
                     "cost_usd": result.cost,
+                    **({"tokens": result.tokens} if result.tokens else {}),
                     "at": now_iso(),
                 },
                 "data": data,

@@ -88,6 +88,7 @@ class ReviewCfg:
     max_diff_lines: int = 0
     small_max_lines: int = 0
     budget_usd: float = 0.0
+    budget_tokens: int = 0  # 0 = none; for an engine that reports tokens but no price
     checklist: str = ""
     checklist_builtin: str = ""
     prompt: str = ""
@@ -138,6 +139,7 @@ class ValidateCfg:
     fallback_model: str = ""
     effort: str = ""
     budget_usd: float = 0.0
+    budget_tokens: int = 0  # 0 = none; for an engine that reports tokens but no price
     prompt: str = ""
     schema: str = ""
     reuse_baseline: bool = False  # skip `test` when only reviewer test commits followed it
@@ -645,6 +647,9 @@ def parse_project_config(
         )
     if review.max_fixes < 0:
         problems.append("review.max_fixes must be >= 0")
+    for role, cfg in (("review", review), ("validate", validate)):
+        if cfg.budget_tokens < 0:
+            problems.append("%s.budget_tokens must be >= 0 (0 = no token budget)" % role)
     if review.doc_map_max < 0:
         problems.append("review.doc_map_max must be >= 0 (0 = no map)")
     for root in review.doc_roots:

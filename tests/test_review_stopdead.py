@@ -185,7 +185,6 @@ class OnlyTheOutcomeFieldsChange(StopDeadCase):
             head_sha="b" * 40,
             base_sha="c" * 40,
             fixes=2,
-            round=1,
             pr_number=7,
             pr_url="https://example.invalid/pr/7",
             test_commits=["b" * 40],

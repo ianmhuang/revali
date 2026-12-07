@@ -47,6 +47,8 @@ max_fixes = 2
 max_diff_lines = 800
 small_max_lines = 50
 budget_usd = 2.0
+budget_tokens = 0                # for an engine that reports tokens but no price: the session
+                                 # stops past this many; 0 = none (the claude engine takes none)
 checklist = "CONVENTIONS.md"     # project layer of the checklist
 checklist_builtin = ""           # empty = checklists/default.md shipped with revali
 prompt = ""                      # empty = prompts/review.md shipped with revali
@@ -73,6 +75,7 @@ model = "auto"
 fallback_model = "auto"
 effort = "high"
 budget_usd = 1.0
+budget_tokens = 0                # as [review] budget_tokens, for the diagnosis session
 prompt = ""                      # empty = prompts/diagnose.md
 schema = ""                      # empty = schemas/diagnose.schema.json
 reuse_baseline = true            # validation skips `test` when every commit since the baseline is

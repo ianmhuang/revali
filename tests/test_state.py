@@ -29,14 +29,12 @@ class StateTests(unittest.TestCase):
         self.assertEqual(safe_branch("main"), "main")
 
     def test_roundtrip(self):
-        st = State(
-            branch="feature/mul", base="main", stage="review", round=2, fixes=1, cost_usd=0.42
-        )
+        st = State(branch="feature/mul", base="main", stage="review", fixes=1, cost_usd=0.42)
         st.rounds.append({"head_sha": "abc", "verdict": "APPROVE"})
         st.save(self.tmp)
         loaded = State.load(self.tmp)
         self.assertEqual(loaded.branch, "feature/mul")
-        self.assertEqual(loaded.round, 2)
+        self.assertEqual(loaded.fixes, 1)
         self.assertEqual(loaded.rounds[0]["verdict"], "APPROVE")
         self.assertTrue(loaded.started_at)
         self.assertTrue(loaded.updated_at)

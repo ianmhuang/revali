@@ -85,9 +85,9 @@ class NullIsTheDefault(StateFileCase):
                 self.assertEqual(getattr(State(), name), [])
 
     def test_null_counters_count_from_zero(self):
-        st = self.load({"fixes": None, "round": None, "cost_usd": None, "fix_due": None})
+        st = self.load({"fixes": None, "tokens": None, "cost_usd": None, "fix_due": None})
         self.assertEqual(st.fixes + 1, 1)
-        self.assertEqual(st.round, 0)
+        self.assertEqual(st.tokens, 0)
         self.assertEqual(st.cost_usd + 0.5, 0.5)
         self.assertIs(type(st.cost_usd), float)
         self.assertIs(st.fix_due, False)
@@ -102,7 +102,7 @@ class WrongTypeIsRefused(StateFileCase):
 
     def test_a_scalar_of_the_wrong_type(self):
         cases = [
-            ("round", "2", "int", "str"),
+            ("tokens", "2", "int", "str"),
             ("message", 5, "str", "int"),
             ("no_tests", "yes", "bool", "str"),
             ("needs_info_used", 0, "bool", "int"),
@@ -123,7 +123,7 @@ class WrongTypeIsRefused(StateFileCase):
     def test_a_boolean_where_a_number_belongs(self):
         cases = [
             ("fixes", True),
-            ("round", False),
+            ("tokens", False),
             ("pr_number", True),
             ("last_exit", False),
             ("cost_usd", True),
@@ -206,7 +206,7 @@ class WrongTypeIsRefused(StateFileCase):
     def test_values_of_the_right_type_are_kept(self):
         data = {
             "stage": "validate",
-            "round": 2,
+            "tokens": 2,
             "fixes": 1,
             "pr_number": 12,
             "cost_usd": 2.75,

@@ -185,6 +185,8 @@ def settings_problems(data) -> Tuple[List[str], str]:
 class ClaudeEngine(Engine):
     name = "claude"
     supports_schema = True
+    efforts = EFFORTS
+    co_author = "Claude <noreply@anthropic.com>"
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         problems, notes = self._settings_problems(user_context)
