@@ -213,6 +213,47 @@ class PathArguments(DecideCase):
         self.assertDenied(self.run_line("git log -- ../HOME"))
 
 
+class RoundTwo(DecideCase):
+    """Round 2 (F7 and the follow-ups): a command runs where its words are checked, and a
+    location the hook cannot check as one path is a denial, not an allow."""
+
+    def test_a_command_in_another_working_directory(self):
+        # both words are inside the workspace when read from it, and files of the session
+        # home when the command runs there
+        line = "git diff token policy.json"
+        self.assertAllowed(self.run_line(line))
+        for key in ("Cwd", "WorkingDirectory"):
+            for cwd in (self.home, "../home", "..", "tests", self.tmp):
+                reason = self.decide("run_command", {"CommandLine": line, key: cwd})
+                self.assertDenied(reason, (key, cwd))
+
+    def test_a_command_in_the_workspace_itself(self):
+        for cwd in (self.ws, ".", "tests/.."):
+            args = {"CommandLine": "git log -3", "Cwd": cwd}
+            self.assertAllowed(self.decide("run_command", args), cwd)
+
+    def test_a_list_of_paths_cannot_carry_a_hidden_one(self):
+        token = os.path.join(self.home, "login", "token")
+        for tool, args in (
+            ("read_file", {"Paths": [token]}),
+            ("grep_search", {"Path": ".", "SearchPaths": ["src", token]}),
+            ("list_dir", {"Path": {"name": self.home}}),
+            ("write_file", {"Path": "tests/t.py", "TargetFile": ["setup.py"]}),
+            ("run_command", {"CommandLine": "git diff", "Cwd": [self.home]}),
+        ):
+            self.assertDenied(self.decide(tool, args), (tool, args))
+
+    def test_a_flag_named_like_a_location_is_not_one(self):
+        for args in ({"Path": "src", "IsDirectory": True}, {"Path": "src", "MaxDirDepth": 2}):
+            self.assertAllowed(self.decide("list_dir", args), args)
+
+    def test_a_path_from_the_home_directory(self):
+        # the tool may expand ~ to the session home, which is hidden
+        for tool in ("read_file", "list_dir") + WRITERS:
+            self.assertDenied(self.decide(tool, {"Path": "~/login/token"}), tool)
+        self.assertAllowed(self.decide("read_file", {"Path": "src/a~b.py"}))
+
+
 class Writes(DecideCase):
     def test_inside_a_writable_directory(self):
         for tool in WRITERS:

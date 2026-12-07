@@ -218,6 +218,25 @@ class StillADecision(ScriptCase):
         self.assertFalse(os.path.exists(log))
 
 
+class RoundTwo(ScriptCase):
+    """AC-2 after round 2 (F8, F7): a call the script cannot read is still answered."""
+
+    def test_a_call_nested_too_deep_to_parse(self):
+        nested = "[" * 100000 + "]" * 100000
+        stdin = '{"toolCall": {"name": "read_file", "args": {"Path": %s}}}' % nested
+        self.assertDeny(self.hook(stdin))
+        self.assertEqual(len(self.recorded()), 1)
+
+    def test_a_command_in_the_session_home(self):
+        line = "git diff token policy.json"
+        self.assertEqual(
+            self.hook(call("run_command", {"CommandLine": line})), {"decision": "allow"}
+        )
+        out = self.hook(call("run_command", {"CommandLine": line, "Cwd": self.home}))
+        self.assertDeny(out)
+        self.assertEqual([row["tool"] for row in self.recorded()], ["run_command"])
+
+
 class PlainScript(ScriptCase):
     """AC-3: standard library only, nothing from revali."""
 
