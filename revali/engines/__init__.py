@@ -4,11 +4,13 @@ defaults.toml."""
 from typing import Dict, List, Type
 
 from revali.config import Config, ConfigError, EngineCfg
+from revali.engines.agy import AgyEngine
 from revali.engines.base import Engine, EngineRequest, EngineResult  # noqa: F401  (re-exported)
 from revali.engines.claude import ClaudeEngine
 
 ENGINES: Dict[str, Type[Engine]] = {
     ClaudeEngine.name: ClaudeEngine,
+    AgyEngine.name: AgyEngine,
 }
 
 

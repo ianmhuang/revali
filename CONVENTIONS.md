@@ -10,8 +10,10 @@ Things a linter cannot check; formatting is not listed.
   orchestrated by `pipeline.py`; runners sit behind the `Runner` interface in
   `runners.py`; every Reviewer / diagnosis session goes through an `Engine`
   in `revali/engines/` ([revali/engines/claude.py](revali/engines/claude.py) is the only place that
-  knows a `claude` flag); every
-  external executable revali starts on the host (git, gh, claude, wsl, ssh, scp) is
+  knows a `claude` flag, [revali/engines/agy.py](revali/engines/agy.py) the only one that knows
+  an `agy` flag; no code outside `agy.py`, `agy_hook.py`, the `[engines.agy]` table and their
+  tests names agy, so removing them leaves the rest running); every
+  external executable revali starts on the host (git, gh, claude, agy, wsl, ssh, scp) is
   resolved by `procs.resolve` so tests can replace it with
   `REVALI_<NAME>_CMD`. The exceptions are `taskkill` on Windows, the platform
   shell that runs the configured command lines, and the Python interpreter

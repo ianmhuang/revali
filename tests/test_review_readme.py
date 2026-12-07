@@ -54,7 +54,8 @@ class WhySeparateSessions(unittest.TestCase):
         self.assertIn("vendor", p)
         for name in available():
             self.assertIn("`%s`" % name, p, "the paragraph names the engines that exist today")
-        self.assertRegex(p, r"only `claude` exists today|would plug in")
+        # feature/agy-engine: with a second engine registered the paragraph names both
+        self.assertRegex(p, r"only `claude` exists today|exist today|would plug in")
         self.assertNotIn("and, through the engine seam, by vendor", p)
 
 

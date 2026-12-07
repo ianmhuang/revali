@@ -133,6 +133,36 @@ class Decide(HookCase):
         reason = self.decide("list_dir", {}, hidden=[os.path.join(self.ws, "private")])
         self.assertIn("holds a directory this session may not read; name a directory", reason)
 
+    def test_a_file_tool_without_a_path_outside_may_read(self):
+        """feature/agy-engine-3 AC-15: its reason does not call the repository outside itself"""
+        elsewhere = [os.path.join(self.tmp, "elsewhere")]
+        for tool in agy_hook.FILE_TOOLS:
+            reason = self.decide(tool, {}, may_read=elsewhere)
+            self.assertIn("which this session may not read; name a path inside", reason, tool)
+            self.assertNotIn("outside the repository", reason)
+        reason = self.decide("read_file", {"Path": "a.py"}, may_read=elsewhere)
+        self.assertIn("a.py is outside the repository; read files there only", reason)
+
+    def test_a_policy_list_that_is_not_a_list_of_strings(self):
+        """feature/agy-engine-3 AC-14: every call is denied, naming the key; a string would
+        be taken one character at a time, `.` among them the hook's own directory"""
+        calls = [
+            ("read_file", {"Path": "a.py"}),
+            ("list_dir", {}),
+            ("finish", {}),
+            ("write_file", {"Path": "tests/x.py"}),
+            ("run_command", {"CommandLine": "git log"}),
+        ]
+        for key in ("may_read", "hidden", "may_write", "shell_allow"):
+            for bad in (".", self.ws, [self.ws, 3], {"a": "b"}, 0, ""):
+                for name, args in calls:
+                    reason = self.decide(name, args, **{key: bad})
+                    self.assertIn("the policy's %s is not a list of" % key, reason, (key, bad))
+        # missing or null keeps its meaning: may_read the workspace, the others none
+        for key in ("may_read", "hidden", "may_write", "shell_allow"):
+            self.assertEqual(self.decide("read_file", {"Path": "a.py"}, **{key: None}), "", key)
+        self.assertEqual(self.decide("run_command", {"CommandLine": "git log"}, hidden=None), "")
+
     def test_a_root_that_cannot_be_compared_fails_closed(self):
         """feature/agy-read-limits AC-3: when it cannot be told whether a root holds the
         session home, it is denied."""

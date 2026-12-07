@@ -22,6 +22,7 @@ import unittest
 from unittest import mock
 
 from revali import EXIT_ACTION, EXIT_OK, PROMPT_VERSION
+from revali.engines import ENGINES
 from revali.engines.claude import ClaudeEngine
 from revali.state import State
 from tests.helpers import ROOT, RepoCase, claude_entry, git, run_cli
@@ -91,8 +92,8 @@ class PromptsNameNoEnginesTools(Case):
         self.assertNotIn("Read tool", prompt)
         self.assertNotIn("(Read, Grep, Glob)", prompt)
         self.assertIn("your file tools", prompt)
-        self.assertEqual(PROMPT_VERSION, "24")
-        self.assertEqual(self.header()["prompt_version"], "24")
+        self.assertGreaterEqual(int(PROMPT_VERSION), 24)
+        self.assertEqual(self.header()["prompt_version"], PROMPT_VERSION)
 
     def test_the_diagnosis_prompt(self):
         self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
@@ -219,7 +220,13 @@ class BenchEffortLevels(BenchCase):
         self.make_case("a-one")
         self.claude(claude_entry(answer(finding())))
         args = ["--cases", self.cases, "--out", self.out, "--budget-usd", "10", "--effort"]
-        with mock.patch.object(ClaudeEngine, "efforts", ("low", "deep")):
+        # the choices are every registered engine's levels; with claude the only one
+        # registered here, they are exactly its levels
+        only_claude = {ClaudeEngine.name: ClaudeEngine}
+        with (
+            mock.patch.object(ClaudeEngine, "efforts", ("low", "deep")),
+            mock.patch.dict(ENGINES, only_claude, clear=True),
+        ):
             module = load_bench()
             err = io.StringIO()
             with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):

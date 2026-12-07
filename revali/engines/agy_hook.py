@@ -38,6 +38,8 @@ SHELL_BANNED_WORDS = ("--output", "--output-directory", "--no-index")
 # what in an argument's name says it names a location. agy sends `Path` (M3.28.1); every
 # argument named like a location is checked, so a renamed or a second one is not missed
 PATH_KEY_PARTS = ("path", "dir", "cwd")
+# the policy's lists: each must be a list of strings, or missing
+LIST_KEYS = ("may_read", "hidden", "may_write", "shell_allow")
 
 
 def _path_args(args: dict) -> tuple:
@@ -160,6 +162,13 @@ def _same_dir(path: str, workspace: str) -> bool:
 def decide(name: str, args: dict, policy: dict) -> str:
     """ "" to allow the call, else the reason it is denied."""
     args = args if isinstance(args, dict) else {}
+    # a string here would be taken one character at a time, `.` among them this directory
+    for key in LIST_KEYS:
+        value = policy.get(key)
+        if value is not None and not (
+            isinstance(value, list) and all(isinstance(v, str) for v in value)
+        ):
+            return "revali policy: the policy's %s is not a list of strings" % key
     workspace = policy.get("workspace") or os.getcwd()
     hidden = policy.get("hidden") or []
     paths, unchecked = _path_args(args)
@@ -183,20 +192,20 @@ def decide(name: str, args: dict, policy: dict) -> str:
         # runs in the workspace, so that is what it reads or searches
         readable = policy.get("may_read")
         readable = [workspace] if readable is None else readable
-        if paths:
-            roots = [(p, p) for p in paths]
-        elif name in FILE_TOOLS:
-            roots = [(workspace, "a %s without a path covers the whole repository, which" % name)]
-        else:
-            roots = []
-        for path, shown in roots:
-            target = _resolve(path, workspace)
+        whole = "a %s without a path covers the whole repository, which" % name
+        roots = paths or ([None] if name in FILE_TOOLS else [])
+        for path in roots:
+            target = _resolve(path or workspace, workspace)
+            shown = path or whole
             if _in_any(target, hidden, True):
                 return "revali policy: %s is outside what this session may read" % shown
             if not _in_any(target, readable, False):
-                return "revali policy: %s is outside the repository; read files there only" % (
-                    shown
-                )
+                if path is None:
+                    return (
+                        "revali policy: %s this session may not read; name a path inside what "
+                        "it may read" % whole
+                    )
+                return "revali policy: %s is outside the repository; read files there only" % path
             # a search rooted above a hidden directory would walk into it
             if _holds_any(target, hidden):
                 return (

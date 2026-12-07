@@ -44,7 +44,7 @@ tests.md, the Reviewer's test files, the `[validate] guard_tests` files that ran
 the failing step's output, the base rerun and the other platforms' outcomes, with read-only
 access to the repository, but neither the Developer's session nor the Reviewer's. The models
 can differ by tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine
-seam, by vendor (only `claude` exists today). Fresh context removes the author's bias toward
+seam, by vendor (`claude` and `agy` exist today). Fresh context removes the author's bias toward
 its own change, not the blind spots the models share, which is why `revali stats` tracks the
 first-try pass rate. The full argument is in [docs/workflow.md](docs/workflow.md).
 

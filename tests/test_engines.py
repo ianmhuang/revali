@@ -31,11 +31,11 @@ def request(**kw):
 
 class RegistryTests(unittest.TestCase):
     def test_available_and_lookup(self):
-        self.assertEqual(available(), ["claude"])
+        self.assertIn("claude", available())
         self.assertIsInstance(get_engine("claude", CFG), ClaudeEngine)
         with self.assertRaises(ConfigError) as cm:
             get_engine("codex", CFG)
-        self.assertIn("available: claude", cm.exception.problems[0])
+        self.assertRegex(cm.exception.problems[0], r"available: [^)]*\bclaude\b")
 
 
 class PermissionMappingTests(unittest.TestCase):
