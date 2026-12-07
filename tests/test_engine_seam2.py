@@ -305,6 +305,36 @@ class RunStream(unittest.TestCase):
         with self.assertRaises(procs.ProcCancelled):
             procs.run_stream([PY, "-c", LINGER], lambda line: False, cancel=cancel)
 
+    def ends(self, **kw):
+        """How many times run_stream ended its command, and what it raised."""
+        with mock.patch.object(procs, "_end", wraps=procs._end) as end:
+            with self.assertRaises(BaseException) as cm:
+                procs.run_stream(self.script(50, 0.2), **kw)
+        return end.call_count, cm.exception
+
+    # feature/agy-read-limits AC-1 (#140 r2 F8): a timeout or a cancel ends the command once
+    def test_a_timeout_ends_the_command_once(self):
+        count, exc = self.ends(on_line=lambda line: False, timeout=1.0)
+        self.assertIsInstance(exc, procs.ProcTimeout)
+        self.assertEqual(count, 1)
+
+    def test_a_cancel_ends_the_command_once(self):
+        cancel = threading.Event()
+        threading.Timer(1.0, cancel.set).start()
+        count, exc = self.ends(on_line=lambda line: False, cancel=cancel)
+        self.assertIsInstance(exc, procs.ProcCancelled)
+        self.assertEqual(count, 1)
+
+    def test_a_proc_error_from_the_callback_still_ends_the_command(self):
+        """Only run_stream's own timeout and cancel have ended the command already."""
+
+        def on_line(line):
+            raise procs.ProcError("raised by the callback")
+
+        count, exc = self.ends(on_line=on_line)
+        self.assertEqual(str(exc), "raised by the callback")
+        self.assertEqual(count, 1)
+
 
 # ---- AC-5: tokens instead of $0.00 -------------------------------------------------------
 

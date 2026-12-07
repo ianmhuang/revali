@@ -88,6 +88,14 @@ def _in_any(path: str, folders: list, unknown: bool) -> bool:
         return unknown
 
 
+def _holds_any(folder: str, inner: list) -> bool:
+    """Whether one of `inner` lies in `folder`; True when that cannot be told (fail closed)."""
+    try:
+        return any(_inside(path, folder) for path in inner)
+    except ValueError:
+        return True
+
+
 def _resolve(path: str, workspace: str) -> str:
     return path if os.path.isabs(path) else os.path.join(workspace, path)
 
@@ -169,9 +177,19 @@ def decide(name: str, args: dict, policy: dict) -> str:
         if tilde is not None:
             return "revali policy: a path may not start with ~ (%s)" % tilde
     if name in READ_TOOLS:
-        for path in paths:
-            if _in_any(_resolve(path, workspace), hidden, True):
+        # a policy without the key reads the workspace alone; a tool without a path runs in
+        # the workspace, so that is what it reads or searches
+        readable = policy.get("may_read")
+        readable = [workspace] if readable is None else readable
+        for path in paths or [workspace]:
+            target = _resolve(path, workspace)
+            if _in_any(target, hidden, True):
                 return "revali policy: %s is outside what this session may read" % path
+            if not _in_any(target, readable, False):
+                return "revali policy: %s is outside the repository; read files there only" % (path)
+            # a search rooted above a hidden directory would walk into it
+            if _holds_any(target, hidden):
+                return "revali policy: %s holds a directory this session may not read" % path
         return ""
     if name in WRITE_TOOLS:
         if policy.get("read_only"):
