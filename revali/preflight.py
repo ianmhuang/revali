@@ -33,10 +33,14 @@ DISABLE_ENV = "REVALI_DISABLE"
 class Stop(Exception):
     """Abort the pipeline with an exit code and a message for the author."""
 
-    def __init__(self, exit_code: int, message: str, cost: float = 0.0):
+    def __init__(self, exit_code: int, message: str, cost: float = 0.0, cost_unknown: bool = False):
         self.exit_code = exit_code
         self.message = message
         self.cost = cost  # what a model session spent before it failed; 0.0 when none ran
+        # a session in it reported no cost, so `cost` is only the known part (an attempt on
+        # the login before a key session that timed out; PR #137 round 2 F7); 0.0 with
+        # nothing known reads as unknown too, as before
+        self.cost_unknown = cost_unknown
         super().__init__(message)
 
 

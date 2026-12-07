@@ -402,7 +402,7 @@ def _run_in(
         limited = Result(case.name, "not-run", cost=exc.cost, charged=exc.cost, message=exc.message)
         return limited, loop_stopped("case", exc)
     except Stop as exc:
-        return _error(case, exc.message, exc.cost, cap if session else 0.0), ""
+        return _error(case, exc.message, exc.cost, cap if session else 0.0, exc.cost_unknown), ""
     except (CaseError, gitops.GitError, OSError, ValueError) as exc:
         return _error(case, str(exc), 0.0, cap if session else 0.0), ""
 
@@ -427,12 +427,13 @@ def _not_run(case: Case, spent: float, cap: float, args) -> Result:
     )
 
 
-def _error(case: Case, message: str, cost: float, cap: float) -> Result:
+def _error(case: Case, message: str, cost: float, cap: float, cost_unknown: bool = False) -> Result:
     """A failed case. A session that failed without reporting its cost (a timeout, output
-    that is not JSON) may have spent up to its cap, so the cap counts against the budget."""
+    that is not JSON) may have spent up to its cap, so the cap counts against the budget, on
+    top of what is known (`cost_unknown`: a login attempt before a key session, M3.53)."""
     result = Result(case.name, "error", cost=cost, charged=cost, message=message)
-    if cap and not cost:
-        result.charged = cap
+    if cap and (not cost or cost_unknown):
+        result.charged = cost + cap
         result.message += " (cost unknown; the session cap $%.2f counts against the budget)" % cap
     return result
 

@@ -289,8 +289,13 @@ a Max or Ultra plan gives its linked Console organization cover such sessions, b
 support pages. A session on the key that fails is not retried. When the variable is unset or
 empty, preflight logs a note and a usage limit stops the run as without the setting. Set it
 in `~/.revali/config.toml`, for every project; revali writes the variable's name in its logs
-and never its value. The runs' summaries (`READY TO MERGE`, `revali status`, the `run:` line
-that ends `run.log`) count the branch's sessions on the key and what they cost.
+and never its value. A value that is not a variable's name (a letter or underscore, then
+letters, digits or underscores, at most 64), such as the key itself pasted in, is a
+configuration error whose message does not repeat it. The runs' summaries (`READY TO
+MERGE`, `revali status`, and a `run: API key` line just before the `run: timing` line that
+ends `run.log`) count the branch's sessions on the key and what they cost. When the session
+on the key reports no cost (a timeout), the login attempt's cost is still counted, and the
+tools charge the key session its cap on top of it.
 
 What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
 session revali starts, the Reviewer, the diagnosis session and

@@ -224,8 +224,9 @@ def audit_one(
         stop_reason = loop_stopped("document", limit)  # the documents after it would too
     except Stop as stop:
         result = Result(doc, ERROR, cost=stop.cost, charged=stop.cost, message=stop.message)
-        if not stop.cost:  # a timeout or unreadable output: it may have spent up to its cap
-            result.charged = s.cap
+        if not stop.cost or stop.cost_unknown:  # a timeout or unreadable output: it may have
+            # spent up to its cap, on top of what is known (a login attempt before a key one)
+            result.charged = stop.cost + s.cap
             result.message += " (cost unknown; the cap $%.2f counts against the budget)" % s.cap
     else:
         result = Result(doc, DONE, model=rr.model_actual or rr.model_requested, cost=rr.cost)

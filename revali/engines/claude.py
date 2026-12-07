@@ -279,14 +279,15 @@ class ClaudeEngine(Engine):
             raise
         except Stop as stop:
             note_api_key_session(stop.cost)
-            # 0.0 is "not known" (a timeout, unreadable output): adding the login attempt's
-            # cost would make it look known, and a caller that charges an unknown session its
-            # cap (tools/doc_audit.py) would stop charging the part the key billed
-            # (PR #137 round 1 F4)
+            # 0.0 is "not known" (a timeout, unreadable output): the login attempt's cost is
+            # still counted, and the stop says part of it is unknown, so a caller that charges
+            # an unknown session its cap (the tools) charges the key session too (PR #137
+            # round 1 F4, round 2 F7)
             raise Stop(
                 stop.exit_code,
                 "%s (%s)" % (stop.message, where),
-                cost=stop.cost + spent if stop.cost else 0.0,
+                cost=stop.cost + spent,
+                cost_unknown=not stop.cost,
             ) from stop
         note_api_key_session(result.cost)
         result.cost += spent

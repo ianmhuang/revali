@@ -50,6 +50,11 @@ def limit(cost=1.14):
     return {"exit": 1, "raw_stdout": limit_payload(cost=cost), "write_tests": False}
 
 
+def unreadable():
+    """A session whose output is not JSON: it reports no cost."""
+    return {"exit": 1, "raw_stdout": "not json", "write_tests": False}
+
+
 def reset_process():
     """What a new process starts with: on the subscription, nothing spent on a key."""
     claude_engine.forget_api_key()
@@ -434,13 +439,33 @@ class ToolsSayItAndCountIt(Case):
         self.assertIn("auditor: the login attempt's raw output is kept as", out)
         self.assertNotIn(KEY, out)
 
-    def test_an_unknown_cost_on_the_key_stays_unknown(self):
+    def test_an_unknown_cost_on_the_key_keeps_the_known_part(self):  # round 2 F7
         os.environ[NAME] = KEY
-        self.claude(limit(cost=0.3), {"exit": 1, "raw_stdout": "not json", "write_tests": False})
+        self.claude(limit(cost=0.3), unreadable())
         with self.assertRaises(Stop) as caught:
             claude_engine.ClaudeEngine(_engine_cfg(NAME)).run(_request(self.tmp))
-        self.assertEqual(caught.exception.cost, 0.0)
+        self.assertAlmostEqual(caught.exception.cost, 0.3)
+        self.assertTrue(caught.exception.cost_unknown)
         self.assertIn("the session ran on the API key from %s" % NAME, caught.exception.message)
+
+    def test_a_run_counts_the_login_attempt_when_the_key_reports_nothing(self):  # round 2 F7
+        self.name_the_key()
+        os.environ[NAME] = KEY
+        self.claude(limit(cost=1.14), unreadable())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        state = State.load(self.rdir())
+        self.assertAlmostEqual(state.cost_usd, 1.14)
+        self.assertEqual(state.api_key_sessions, 1)
+
+    def test_the_bench_charges_the_cap_on_top_of_the_known_part(self):  # round 2 F7
+        from tests.test_bench_tool import bench as review_bench
+
+        case = review_bench.Case.__new__(review_bench.Case)
+        case.name = "c"
+        self.assertAlmostEqual(review_bench._error(case, "m", 0.3, 2.0, True).charged, 2.3)
+        self.assertAlmostEqual(review_bench._error(case, "m", 0.3, 2.0).charged, 0.3)
+        self.assertAlmostEqual(review_bench._error(case, "m", 0.0, 2.0).charged, 2.0)
 
     def test_a_known_cost_on_the_key_adds_the_login_attempt(self):
         os.environ[NAME] = KEY
@@ -475,6 +500,16 @@ class DocAuditOnTheKey(test_doc_audit.AuditCase):
         self.assertIn("API key: 2 sessions, $0.75", out)
         self.assertTrue(os.path.isfile(os.path.join(self.out, "README.md-subscription.raw.json")))
         self.assertNotIn(KEY, out)
+
+    def test_an_unknown_cost_on_the_key_charges_the_cap_on_top(self):  # round 2 F7
+        self.claude(limit(cost=0.4), unreadable())
+        code, out = self.run_audit("--budget-usd", "10", "--only", "README.md")
+        _, by_doc = self.results()
+        first = by_doc["README.md"]
+        self.assertEqual(first["status"], "error", out)
+        self.assertAlmostEqual(first["cost"], 0.4)
+        self.assertGreater(first["charged"], 0.4 + 0.01)
+        self.assertIn("cost unknown", first["message"])
 
 
 class TimingStaysLast(Case):
