@@ -232,6 +232,23 @@ class BenchEffortLevels(BenchCase):
         self.assertEqual(self.efforts_passed(), ["deep"], out)
         self.assert_nothing_pushed()
 
+    def test_a_level_the_case_s_engine_does_not_take_stops_the_run_there(self):
+        self.make_case("a-one")
+        self.make_case("b-two")
+        self.claude(claude_entry(answer(finding())))
+        # the tool was loaded with the claude levels, so `high` is among its choices; the
+        # engine of the cases then takes fewer, as the case of another engine would
+        with mock.patch.object(ClaudeEngine, "efforts", ("low",)):
+            code, out, cases, results = self.run_bench("--effort", "high")
+        self.assertNotEqual(code, 0, out)
+        self.assertEqual(self.fake_calls("claude"), [])  # nothing was spent on either case
+        self.assertEqual([cases[n]["outcome"] for n in ("a-one", "b-two")], ["not-run"] * 2)
+        self.assertEqual(cases["a-one"]["effort"], "high")  # the level it was given
+        refusal = [ln for ln in out.splitlines() if ln.startswith("a-one") and "--effort" in ln]
+        self.assertTrue(refusal, out)
+        for part in ("--effort high", "claude", "low"):
+            self.assertIn(part, refusal[0])
+
     def test_the_resume_check_follows_the_engine(self):
         self.make_case("a-one")
         self.make_case("b-two")

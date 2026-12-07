@@ -189,7 +189,9 @@ class ShownWhereTheCostIs(Case):
         ready = out[out.index("READY TO MERGE") :]
         self.assertRegex(ready, labelled(23456))
         self.assertEqual(self.history()[-1]["tokens"], 23456)
-        self.assertRegex(self.comments(), r"tokens\D{0,24}23,?456")  # the PR's round comment
+        # the PR's round comment, review-1.md itself on a private repository: under the label
+        self.assertRegex(self.comments(), labelled(23456))
+        self.assertRegex(self.review_md(), labelled(23456))
         code, stats = run_cli(["stats"])
         self.assertEqual(code, EXIT_OK, stats)
         table = [ln for ln in stats.splitlines() if ln.startswith("|")]
