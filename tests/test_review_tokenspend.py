@@ -1,6 +1,7 @@
-"""Reviewer acceptance tests for feature/engine-seam-2, round 1: tokens shown where a round or
-a session has no price (AC-5), and the two tools that spend money on an engine that reports
-tokens (AC-6). The claude engine stands in for such an engine by patching what it reports."""
+"""Reviewer acceptance tests for feature/engine-seam-2: tokens shown where a round or a
+session has no price (AC-5), and the two tools that spend money on an engine that reports
+tokens (AC-6). The claude engine stands in for such an engine by patching what it reports.
+Round 2 adds the cases round 1 found in the tools."""
 
 import contextlib
 import io
@@ -15,7 +16,7 @@ from revali.preflight import locate
 from revali.state import State, cost_per_round
 from tests.helpers import RepoCase, claude_entry, run_cli
 from tests.test_bench_tool import BenchCase, answer, bench, finding
-from tests.test_doc_audit import audit
+from tests.test_doc_audit import AuditCase
 from tests.test_parallel_baseline import DISCARDED_NOTE, ParallelCase
 
 ORIGINAL_RUN = ClaudeEngine.run
@@ -234,6 +235,29 @@ class BenchTokens(BenchCase):
         self.assertEqual(cases["b-two"]["outcome"], "not-run", out)
         self.assertEqual(len(self.fake_calls("claude")), 1)
 
+    def test_a_failure_after_the_session_started_is_charged_its_cap(self):  # round 1 F3
+        self.two_cases()
+        # the session's raw answer cannot be kept: a directory stands where its copy goes
+        os.makedirs(os.path.join(self.out, "a-one", "review.raw.json"))
+        code, out, cases = self.bench("--budget-tokens", "7000")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(cases["a-one"]["outcome"], "error", out)
+        self.assertEqual(cases["a-one"]["charged_tokens"], CAP)
+        # what it may have spent counts: 4,000 + the next session's cap 4,000 > 7,000
+        self.assertEqual(cases["b-two"]["outcome"], "not-run", out)
+        self.assertEqual(len(self.fake_calls("claude")), 1)
+
+    def test_dollars_nearly_spent_do_not_hold_a_token_case(self):  # round 1 F4
+        self.two_cases()
+        code, out, cases = self.bench(
+            "--budget-usd", "0.01", "--session-budget-usd", "5", "--budget-tokens", "8000"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertEqual(
+            [cases[n]["outcome"] for n in ("a-one", "b-two")], ["caught-strict"] * 2, out
+        )
+        self.assertEqual(len(self.fake_calls("claude")), 2)
+
     def test_a_resume_counts_the_tokens_of_the_earlier_invocation(self):
         self.two_cases()
         code, out, cases = self.bench("--budget-tokens", "6000")
@@ -288,18 +312,40 @@ class BenchTokens(BenchCase):
         self.assertNotIn("tokens", summary[0])
 
 
-class DocAudit(RepoCase):
+class DocAudit(AuditCase):
     """AC-6: doc_audit has a dollar budget only"""
 
-    def test_an_engine_without_a_price_stops_before_the_first_session(self):
+    def user_config(self, text):
         with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
-            fh.write("[review]\nbudget_tokens = 1000\n[validate]\nbudget_tokens = 1000\n")
-        out_dir = os.path.join(self.tmp, "audit out")
-        said = io.StringIO()
-        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said), unpriced():
-            code = audit.main(["--budget-usd", "5", "--out", out_dir])
-        self.assertEqual(code, 1, said.getvalue())
-        self.assertIn("tokens", said.getvalue())
-        self.assertIn("claude", said.getvalue())  # the engine it cannot audit with
+            fh.write(text)
+
+    def token_budgets(self):
+        self.user_config("[review]\nbudget_tokens = 1000\n[validate]\nbudget_tokens = 1000\n")
+
+    def test_an_engine_without_a_price_stops_before_the_first_session(self):
+        self.token_budgets()
+        with unpriced():
+            code, out = self.run_audit("--budget-usd", "5")
+        self.assertEqual(code, 1, out)
+        self.assertIn("tokens", out)
+        self.assertIn("claude", out)  # the engine it cannot audit with
         self.assertEqual(self.fake_calls("claude"), [])
-        self.assertFalse(os.path.isfile(os.path.join(out_dir, "results.json")))
+        self.assertFalse(os.path.isfile(os.path.join(self.out, "results.json")))
+
+    def test_a_dry_run_starts_no_session_and_still_lists_the_documents(self):
+        # round 1: the refusal is for the sessions the dollar budget cannot hold
+        self.token_budgets()
+        with unpriced():
+            code, out = self.run_audit("--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("docs/guide.md", out)
+        self.assertEqual(self.fake_calls("claude"), [])
+
+    def test_an_effort_auto_without_a_level_stops_before_the_first_session(self):
+        # round 1 F5 (AC-1): the session is never started with an empty level
+        self.user_config('[engines.claude]\neffort = ""\n')
+        code, out = self.run_audit("--budget-usd", "5")
+        self.assertEqual(code, 1, out)
+        self.assertIn("review.effort", out)
+        self.assertEqual(self.fake_calls("claude"), [])
+        self.assertFalse(os.path.isfile(os.path.join(self.out, "results.json")))

@@ -8,7 +8,7 @@ import contextlib
 import os
 from unittest import mock
 
-from revali import EXIT_ERROR, EXIT_OK
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK
 from revali.engines.claude import ClaudeEngine
 from tests.helpers import RepoCase, claude_entry, run_cli
 
@@ -106,6 +106,40 @@ class EffortAuto(Case):
         self.user_config('[engines.claude]\neffort = "medium"\n')
         self.run_ready()
         self.assertEqual(self.effort_passed(), "xhigh")
+
+
+class DiagnosisEffort(Case):
+    """AC-1: `[validate] effort` at "auto" follows the model the diagnosis runs on"""
+
+    def levels(self):
+        """model -> effort of the Reviewer's session and of the diagnosis after it."""
+        self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
+        self.claude(
+            claude_entry(), claude_entry(is_error=True, exit=1, cost=0.25, write_tests=False)
+        )
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ACTION, out)
+        calls = self.fake_calls("claude")
+        self.assertGreaterEqual(len(calls), 2, out)
+        found = {}
+        for call in calls[:2]:
+            argv = call["argv"]
+            found[argv[argv.index("--model") + 1]] = argv[argv.index("--effort") + 1]
+        return found, self.logged(out)
+
+    def test_each_session_runs_at_the_level_of_its_own_tier(self):
+        # the fixture's Reviewer runs on fable, the diagnosis one tier below, on opus
+        self.user_config(TIERED % 'opus = "low"')
+        found, text = self.levels()
+        self.assertEqual(found, {"fable": "medium", "opus": "low"})
+        self.assertIn("effort low", text)
+        self.assertNotIn("effort auto", text)
+
+    def test_a_level_written_for_the_diagnosis_is_used_as_written(self):
+        self.user_config('[validate]\neffort = "max"\n' + TIERED % 'opus = "low"')
+        found, text = self.levels()
+        self.assertEqual(found, {"fable": "medium", "opus": "max"})
+        self.assertIn("effort max", text)
 
 
 class EffortRefused(Case):

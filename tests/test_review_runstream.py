@@ -1,7 +1,9 @@
-"""Reviewer acceptance tests for feature/engine-seam-2, round 1: AC-4, `procs.run_stream`.
+"""Reviewer acceptance tests for feature/engine-seam-2: AC-4, `procs.run_stream`.
 A command's standard output reaches a callback line by line, the callback may stop the
 command, standard input comes from a string, and a timeout or a cancel raises as `procs.run`
-does with the output read so far on the error. Real child processes (this interpreter)."""
+does with the output read so far on the error. Round 2 adds what round 1 found: a callback
+that raises leaves no command behind, and a command that closed its standard output is
+waited for as `procs.run` waits. Real child processes (this interpreter)."""
 
 import os
 import sys
@@ -211,6 +213,96 @@ class Raised(unittest.TestCase):
             [PY, "-c", "print('done')"], lines, timeout=LIMIT_S, cancel=threading.Event()
         )
         self.assertEqual((res.returncode, res.stopped, lines.seen), (0, False, ["done"]))
+
+
+class Raising(Lines):
+    """An `on_line` that raises `error` at the line `at`."""
+
+    def __init__(self, error, at):
+        super().__init__()
+        self.error, self.at = error, at
+
+    def __call__(self, line):
+        super().__call__(line)
+        if line == self.at:
+            raise self.error("cannot take %s" % line)
+        return False
+
+
+class CallbackRaises(unittest.TestCase):
+    """AC-4 (round 1 F1): a callback that raises leaves no command behind, as `procs.run`
+    leaves none on an exception"""
+
+    def test_the_command_is_ended_before_the_exception_leaves(self):
+        for error in (ValueError, KeyboardInterrupt):
+            with self.subTest(error=error.__name__):
+                lines = Raising(error, "tick 2")
+                started = time.monotonic()
+                with self.assertRaises(error):
+                    procs.run_stream([PY, "-c", TICKER], lines, timeout=LIMIT_S)
+                self.assertLess(time.monotonic() - started, PROMPT_S)
+                self.assertEqual(lines.seen[-1], "tick 2")  # nothing is handed over after it
+                self.assertTrue(gone(lines.pid()), "the command still runs after the exception")
+
+
+# says its pid and a line, closes its standard output, then runs on for argv[1] seconds and
+# ends with the exit code argv[2] (os._exit: nothing is flushed to the closed output)
+LINGERS = (
+    "import os, sys, time\n"
+    "print('pid', os.getpid(), flush=True)\n"
+    "print('up', flush=True)\n"
+    "os.close(1)\n"
+    "time.sleep(float(sys.argv[1]))\n"
+    "os._exit(int(sys.argv[2]))\n"
+)
+
+
+class CancelAfter(Lines):
+    """An `on_line` that sets `cancel` a moment after the line `at`."""
+
+    def __init__(self, cancel, at, delay_s):
+        super().__init__()
+        self.at = at
+        self.timer = threading.Timer(delay_s, cancel.set)
+
+    def __call__(self, line):
+        super().__call__(line)
+        if line == self.at:
+            self.timer.start()
+        return False
+
+
+class OutputClosed(unittest.TestCase):
+    """AC-4 (round 1 F2): a command whose standard output closed while it runs on is waited
+    for as `procs.run` waits: to its own end, to the timeout, or to a cancel"""
+
+    def test_it_runs_to_its_own_end(self):
+        lines = Lines()
+        res = procs.run_stream([PY, "-c", LINGERS, "7", "4"], lines, timeout=LIMIT_S)
+        self.assertEqual(lines.seen[1:], ["up"])
+        self.assertEqual(res.returncode, 4)  # its own exit code, not a kill's
+        self.assertFalse(res.stopped)
+        self.assertGreaterEqual(res.duration, 6.0)
+
+    def test_the_timeout_still_raises(self):
+        lines = Lines()
+        started = time.monotonic()
+        with self.assertRaises(procs.ProcTimeout) as cm:
+            procs.run_stream([PY, "-c", LINGERS, "90", "0"], lines, timeout=8.0)
+        self.assertLess(time.monotonic() - started, PROMPT_S)
+        self.assertIn("up", cm.exception.stdout)
+        self.assertTrue(gone(lines.pid()), "the command still runs after its timeout")
+
+    def test_a_cancel_still_raises(self):
+        cancel = threading.Event()
+        lines = CancelAfter(cancel, "up", 2.0)
+        self.addCleanup(lines.timer.cancel)
+        started = time.monotonic()
+        with self.assertRaises(procs.ProcCancelled) as cm:
+            procs.run_stream([PY, "-c", LINGERS, "90", "0"], lines, timeout=LIMIT_S, cancel=cancel)
+        self.assertLess(time.monotonic() - started, PROMPT_S)
+        self.assertIn("up", cm.exception.stdout)
+        self.assertTrue(gone(lines.pid()), "the command still runs after the cancel")
 
 
 if __name__ == "__main__":
