@@ -237,6 +237,21 @@ class RoundTwo(ScriptCase):
         self.assertEqual([row["tool"] for row in self.recorded()], ["run_command"])
 
 
+class RoundThree(ScriptCase):
+    """AC-2 after round 3 (F9): a device spelling of a hidden path is answered with a
+    denial and recorded, whether the hook can tell where it leads or not."""
+
+    @unittest.skipUnless(os.name == "nt", "a device path is a Windows spelling")
+    def test_a_device_path_to_the_session_home(self):
+        # the policy file exists in the session home; the token does not
+        token = os.path.join(self.home, "login", "token")
+        paths = ["\\\\?\\" + self.policy_path, "\\\\?\\" + token, "\\\\.\\" + self.policy_path]
+        for path in paths:
+            self.assertDeny(self.hook(call("read_file", {"Path": path})), path)
+        self.assertEqual([row["tool"] for row in self.recorded()], ["read_file"] * len(paths))
+        self.assertEqual(self.hook(call("read_file", {"Path": "a.py"})), {"decision": "allow"})
+
+
 class PlainScript(ScriptCase):
     """AC-3: standard library only, nothing from revali."""
 

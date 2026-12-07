@@ -254,6 +254,70 @@ class RoundTwo(DecideCase):
         self.assertAllowed(self.decide("read_file", {"Path": "src/a~b.py"}))
 
 
+class RoundThree(DecideCase):
+    """Round 3 (F9): a hidden path stays hidden however it is spelled."""
+
+    def make_token(self):
+        login = os.path.join(self.home, "login")
+        os.makedirs(login)
+        token = os.path.join(login, "token")
+        with open(token, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("placeholder\n")
+        return token
+
+    def test_other_spellings_of_a_hidden_path(self):
+        token = self.make_token()
+        paths = [
+            self.home + os.sep,
+            os.path.join(self.home, ".", "login", "token"),
+            os.path.join(self.home, "login", "..", "login", "token"),
+            os.path.join(self.ws, "tests", "..", "..", "home", "login", "token"),
+            "./../home/login/token",
+            "tests/../../home",
+        ]
+        if os.name == "nt":
+            # Windows ignores case in file names
+            paths.append(token.upper())
+        for path in paths:
+            for tool in ("read_file", "list_dir", "grep_search"):
+                self.assertDenied(self.decide(tool, {"Path": path}), (tool, path))
+
+    def test_a_link_into_a_hidden_directory(self):
+        self.make_token()
+        link = os.path.join(self.ws, "tests", "out")
+        try:
+            os.symlink(self.home, link, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest("no symbolic link here: %s" % exc)
+        for path in ("tests/out", "tests/out/login/token", os.path.join(link, "login", "token")):
+            for tool in ("read_file", "list_dir"):
+                self.assertDenied(self.decide(tool, {"Path": path}), (tool, path))
+        # the link is under the writable directory, the file it names is not
+        for tool in WRITERS:
+            self.assertDenied(self.decide(tool, {"Path": "tests/out/t.py"}), tool)
+
+    @unittest.skipUnless(os.sep == "/", "a POSIX spelling")
+    def test_more_than_one_leading_slash(self):
+        token = self.make_token()
+        for path in ("/" + token, "//" + token, "/" + self.home):
+            for tool in ("read_file", "list_dir"):
+                self.assertDenied(self.decide(tool, {"Path": path}), (tool, path))
+
+    @unittest.skipUnless(os.name == "nt", "a device path is a Windows spelling")
+    def test_a_device_path_to_a_hidden_directory(self):
+        # \\?\C:\... names the same file as C:\..., under what reads as another drive
+        token = self.make_token()
+        missing = os.path.join(self.home, "none", "token")
+        for prefix in ("\\\\?\\", "//?/"):
+            for path in (token, missing, self.home, token.upper()):
+                for tool in ("read_file", "list_dir", "grep_search"):
+                    reason = self.decide(tool, {"Path": prefix + path})
+                    self.assertDenied(reason, (tool, prefix + path))
+        # the workspace spelled as usual still reads
+        self.assertAllowed(self.decide("read_file", {"Path": "src/calc.py"}))
+        self.assertAllowed(self.decide("read_file", {"Path": os.path.join(self.ws, "a.py")}))
+
+
 class Writes(DecideCase):
     def test_inside_a_writable_directory(self):
         for tool in WRITERS:
