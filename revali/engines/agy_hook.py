@@ -1,0 +1,248 @@
+"""revali's PreToolUse hook for agy sessions: decides every tool call.
+
+agy starts it as `<python> agy_hook.py <policy.json>` for each tool call, with the call on
+standard input (`{"toolCall": {"name": ..., "args": {...}}}`), and reads one JSON object
+from standard output: `{"decision": "allow"}` or `{"decision": "deny", "reason": ...}`. A
+denial lets the session go on with the reason, unlike agy's own permission refusals, which
+end the turn (analysis M3.28.1). Every denial is appended to the policy's `denials` file,
+which the engine reads after the session. Whatever goes wrong, the script still prints a
+decision, and that decision is a denial.
+
+Standard library only, and no revali import: agy starts it as a plain script.
+"""
+
+import json
+import os
+import sys
+
+READ_TOOLS = ("read_file", "view_file", "list_dir", "grep_search", "find_by_name", "finish")
+WRITE_TOOLS = ("write_file", "edit_file")
+SHELL_TOOL = "run_command"
+NUL = chr(0)
+# what may not appear in an allowed command line: chaining, pipes, substitution and
+# variables, redirects, a second line
+SHELL_BANNED = (";", "|", "&", "$", "`", "<", ">", "\n", "\r", NUL)
+# the only characters a command line may hold besides letters and digits. No quoting,
+# escaping, globbing, grouping or expansion, so each word is the path or revision that is
+# checked. On Windows, where the shell agy uses is not settled (M3.28.4), the set is
+# narrower: the backslash is a separator there, and % ^ @ , each mean something to cmd.exe
+# or PowerShell
+POSIX_CHARS = " -_./:=~+^@,%"
+WINDOWS_CHARS = " -_./:=~+\\"
+SHELL_CHARS = WINDOWS_CHARS if os.sep == "\\" else POSIX_CHARS
+# options that make a read-only git command write a file (--output) or read files outside
+# the repository (--no-index)
+SHELL_BANNED_WORDS = ("--output", "--output-directory", "--no-index")
+# what in an argument's name says it names a location. agy sends `Path` (M3.28.1); every
+# argument named like a location is checked, so a renamed or a second one is not missed
+PATH_KEY_PARTS = ("path", "dir", "cwd")
+
+
+def _path_args(args: dict) -> tuple:
+    """The arguments whose name says they are a location: the non-empty strings, and the
+    names of those holding a list or a table, which cannot be checked as one path."""
+    found, unchecked = [], []
+    for key, value in args.items():
+        lower = str(key).lower()
+        if not (any(part in lower for part in PATH_KEY_PARTS) or lower.endswith("file")):
+            continue
+        if isinstance(value, str) and value.strip():
+            found.append(value)
+        elif isinstance(value, (list, tuple, dict)):
+            unchecked.append(str(key))
+    return found, unchecked
+
+
+def _norm(path: str) -> str:
+    path = os.path.normcase(os.path.realpath(path))
+    if sys.platform == "darwin":
+        # macOS file systems ignore case by default, and normcase leaves the case there
+        path = path.casefold()
+    return path
+
+
+def _inside(path: str, folder: str) -> bool:
+    """Whether `path` lies in `folder`. Raises ValueError when that cannot be told: a path
+    that cannot be resolved (a character the file system cannot take), or two drives one of
+    which is a UNC or device path (`\\\\server\\share`, `\\\\?\\C:`), which can name the same
+    file as a drive letter does. Two drive letters that differ are simply not inside."""
+    path, folder = _norm(path), _norm(folder)
+    try:
+        return os.path.commonpath([path, folder]) == folder
+    except ValueError:  # different drives on Windows
+        if any(_drive(p)[:2] in ("\\\\", "//") for p in (path, folder)):
+            raise
+        return False
+
+
+def _drive(path: str) -> str:
+    return os.path.splitdrive(path)[0]
+
+
+def _in_any(path: str, folders: list, unknown: bool) -> bool:
+    """Whether `path` lies in one of `folders`; `unknown` when that cannot be told, so each
+    caller fails closed: True for the hidden directories, False for the allowed ones."""
+    try:
+        return any(_inside(path, folder) for folder in folders)
+    except ValueError:
+        return unknown
+
+
+def _resolve(path: str, workspace: str) -> str:
+    return path if os.path.isabs(path) else os.path.join(workspace, path)
+
+
+def _shown(folder: str, workspace: str) -> str:
+    try:
+        return os.path.relpath(folder, workspace)
+    except ValueError:  # another drive on Windows
+        return folder
+
+
+def _command(line, policy: dict, workspace: str, hidden: list) -> str:
+    """ "" to allow the command line, else the reason it is denied."""
+    allowed = policy.get("shell_allow") or []
+    if policy.get("read_only") or not allowed:
+        return "revali policy: no command may run in this session; use the file tools"
+    line = line if isinstance(line, str) else ""
+    # checked before the line is stripped: a line that ends in a newline holds one
+    if any(mark in line for mark in SHELL_BANNED):
+        return (
+            "revali policy: a command line may not chain, pipe, substitute, use variables "
+            "or redirect; run one of %s with its arguments only" % ", ".join(allowed)
+        )
+    odd = sorted({c for c in line.strip() if not (c.isalnum() or c in SHELL_CHARS)})
+    if odd:
+        return (
+            "revali policy: a command line may not hold %s; it may hold letters, digits, "
+            "spaces and %s only" % (" ".join(odd), SHELL_CHARS.strip())
+        )
+    line = line.strip()
+    words = line.split()
+    for bad in SHELL_BANNED_WORDS:
+        if any(w == bad or w.startswith(bad + "=") for w in words):
+            return "revali policy: a command may not use %s" % bad
+    prefix = next((p for p in allowed if line == p or line.startswith(p + " ")), None)
+    if prefix is None:
+        return "revali policy: only %s may run; use the file tools instead" % ", ".join(allowed)
+    for word in line[len(prefix) :].split():
+        if word.startswith("-"):
+            if "=" not in word:
+                continue
+            word = word.split("=", 1)[1]
+        # a shell expands ~ at the start of a word, and bash also after = and : in a word
+        # that looks like an assignment; HEAD~1 stays allowed
+        if word.startswith("~") or "=~" in word or ":~" in word:
+            return "revali policy: a command may not name the home directory (%s)" % word
+        target = _resolve(word, workspace)
+        if not _in_any(target, [workspace], False) or _in_any(target, hidden, True):
+            return "revali policy: a command may name only paths inside the repository: %s" % word
+    return ""
+
+
+def _same_dir(path: str, workspace: str) -> bool:
+    try:
+        return _norm(_resolve(path, workspace)) == _norm(workspace)
+    except ValueError:
+        return False
+
+
+def decide(name: str, args: dict, policy: dict) -> str:
+    """ "" to allow the call, else the reason it is denied."""
+    args = args if isinstance(args, dict) else {}
+    workspace = policy.get("workspace") or os.getcwd()
+    hidden = policy.get("hidden") or []
+    paths, unchecked = _path_args(args)
+    if unchecked and (name == SHELL_TOOL or name in READ_TOOLS or name in WRITE_TOOLS):
+        return "revali policy: %s must be a single path" % ", ".join(unchecked)
+    if name == SHELL_TOOL:
+        # the words of a command are checked from the workspace, so it runs there only
+        for path in paths:
+            if not _same_dir(path, workspace):
+                return "revali policy: a command runs in the repository only, not in %s" % path
+        return _command(args.get("CommandLine") or args.get("command"), policy, workspace, hidden)
+    if name in READ_TOOLS or name in WRITE_TOOLS:
+        if any(NUL in p for p in paths):
+            return "revali policy: a path may not hold a NUL character"
+        # a path the tool may expand to the home directory, which the check cannot follow
+        tilde = next((p for p in paths if p.strip().startswith("~")), None)
+        if tilde is not None:
+            return "revali policy: a path may not start with ~ (%s)" % tilde
+    if name in READ_TOOLS:
+        for path in paths:
+            if _in_any(_resolve(path, workspace), hidden, True):
+                return "revali policy: %s is outside what this session may read" % path
+        return ""
+    if name in WRITE_TOOLS:
+        if policy.get("read_only"):
+            return "revali policy: this session may not write files"
+        if not paths:
+            return "revali policy: %s without a path" % name
+        dirs = policy.get("may_write") or []
+        for path in paths:
+            target = _resolve(path, workspace)
+            if not _in_any(target, dirs, False) or _in_any(target, hidden, True):
+                return "revali policy: files may be written only under %s" % ", ".join(
+                    _shown(d, workspace) for d in dirs
+                )
+        return ""
+    return "revali policy: the tool %s is not available in this session" % name
+
+
+def _read_policy(argv) -> dict:
+    if len(argv) < 2:
+        return {}
+    try:
+        with open(argv[1], encoding="utf-8") as fh:
+            policy = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return policy if isinstance(policy, dict) else {}
+
+
+def _read_call() -> tuple:
+    """The tool's name and arguments from standard input, read as UTF-8 whatever the
+    platform's code page."""
+    try:
+        call = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
+    except Exception:  # RecursionError on deep nesting included: no call read is a denial
+        call = {}
+    tool = call.get("toolCall") if isinstance(call, dict) else None
+    tool = tool if isinstance(tool, dict) else {}
+    args = tool.get("args")
+    if args is None:
+        args = tool.get("parameters")
+    return str(tool.get("name") or ""), args
+
+
+def main(argv) -> int:
+    policy = _read_policy(argv)
+    name, args = _read_call()
+    if not policy:  # no policy read: deny everything rather than guess
+        reason = "revali policy: the session's policy could not be read"
+    else:
+        try:
+            reason = decide(name, args, policy)
+        except Exception as exc:  # an answer is owed whatever happens, and it is a denial
+            reason = "revali policy: the call could not be checked (%s: %s)" % (
+                type(exc).__name__,
+                exc,
+            )
+    if reason:
+        log = policy.get("denials")
+        if log:
+            try:
+                with open(log, "a", encoding="utf-8", newline="\n") as fh:
+                    fh.write(json.dumps({"tool": name, "reason": reason}) + "\n")
+            except (OSError, TypeError, ValueError) as exc:
+                # the call is still denied; the engine cannot see this denial, so say so
+                sys.stderr.write("revali hook: the denial was not recorded: %s\n" % exc)
+        out = {"decision": "deny", "reason": reason}
+    else:
+        out = {"decision": "allow"}
+    sys.stdout.write(json.dumps(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
