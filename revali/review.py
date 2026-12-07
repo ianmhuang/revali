@@ -32,6 +32,7 @@ from revali.state import (
     RunLog,
     State,
     add_api_key_spend,
+    cost_text,
     now_iso,
     read_text,
     safe_branch,
@@ -620,17 +621,19 @@ def spawn_reviewer(
     cfg = ctx.cfg.review
     engine = engines.for_role(ctx.cfg, "review")
     chosen = planned_reviewer(ctx)
+    effort = engine.effort_for(cfg.effort, chosen.model)
     raw_path = os.path.join(ctx.logs, "review-r%d-%d.raw.json" % (round_no, attempt))
     if log:
         log.stage(
             "review",
-            "round %d attempt %d: reviewer %s%s via %s (budget %s, timeout %d min)"
+            "round %d attempt %d: reviewer %s%s via %s (effort %s, budget %s, timeout %d min)"
             % (
                 round_no,
                 attempt,
                 chosen.model,
                 " (%s)" % chosen.reason if chosen.reason else "",
                 engine.name,
+                effort,
                 (
                     "{:,} tokens".format(cfg.budget_tokens)
                     if engine.token_budget and cfg.budget_tokens
@@ -645,7 +648,7 @@ def spawn_reviewer(
         schema_text=read_text(ctx.review_schema),
         model=chosen.model,
         fallback_model=chosen.fallback,
-        effort=cfg.effort,
+        effort=effort,
         budget_usd=cfg.budget_usd,
         timeout_s=cfg.timeout_min * 60,
         cwd=ctx.repo_root,
@@ -1644,8 +1647,8 @@ def _run_round(
                 state,
                 rdir,
                 log,
-                note="the reviewer's answer was discarded ($%.2f counted in the run's cost)"
-                % rr.cost,
+                note="the reviewer's answer was discarded (%s counted in the run's %s)"
+                % (cost_text(rr.cost, rr.tokens), "tokens" if rr.tokens else "cost"),
             )
         if rr.denials and log:
             log.stage(

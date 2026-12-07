@@ -180,7 +180,7 @@ def settings(cfg, args, engine: engines.Engine) -> Settings:
         model=chosen.model,
         fallback=chosen.fallback,
         reason=chosen.reason,
-        effort=review.effort,
+        effort=engine.effort_for(review.effort, chosen.model),
         cap=args.doc_usd if args.doc_usd is not None else review.budget_usd,
         timeout_s=review.timeout_min * 60,
         user_context=review.user_context,
@@ -444,6 +444,12 @@ def _main(args) -> int:
     roots = list(cfg.review.doc_roots)
     docs = documents(repo, roots)
     engine = engines.for_role(cfg, "review")
+    if not engine.priced:  # its budget is in dollars; a token budget is not built here
+        print(
+            "doc_audit: the review engine %s reports tokens, not money, so --budget-usd "
+            "cannot hold its sessions; run the audit with a priced engine" % engine.name
+        )
+        return 1
     if not args.dry_run:
         try:  # a missing executable fails every session alike; stop before anything is made
             procs.resolve(engine.name)

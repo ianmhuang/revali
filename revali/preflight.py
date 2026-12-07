@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass, field
 from typing import FrozenSet, List, Optional, Sequence, Tuple
 
-from revali import EXIT_ACTION, EXIT_ERROR, V1_KINDS, changedoc, gitops
+from revali import EXIT_ACTION, EXIT_ERROR, V1_KINDS, changedoc, gitops, models
 from revali.build import build
 from revali.config import (
     Config,
@@ -109,12 +109,25 @@ def check_engines(cfg: Config) -> List[str]:
         except ConfigError as exc:
             problems.extend("%s.engine: %s" % (role, p) for p in exc.problems)
             continue
+        if getattr(cfg, role).effort.strip().lower() == models.AUTO and not (
+            engine.cfg.effort.strip()
+        ):
+            problems.append(
+                '%s.effort is "auto", but [engines.%s] names no effort level for it to stand '
+                "for; set %s.effort or engines.%s.effort" % (role, engine.name, role, engine.name)
+            )
         budget = getattr(cfg, role).budget_tokens
         if budget > 0 and not engine.token_budget:
             problems.append(
                 "%s.budget_tokens is %d, but the %s engine cannot hold a session to a token "
                 "budget (it holds it to %s.budget_usd); set %s.budget_tokens = 0"
                 % (role, budget, engine.name, role, role)
+            )
+        elif budget == 0 and not engine.priced:
+            problems.append(
+                "%s.budget_tokens is 0, but the %s engine reports tokens, not money, so "
+                "%s.budget_usd cannot hold its sessions; set %s.budget_tokens to the tokens "
+                "one session may use" % (role, engine.name, role, role)
             )
     return problems
 
@@ -142,7 +155,45 @@ def session_scope_problems(ctx: Context) -> List[str]:
         found, notes = engine.preflight_problems(ctx.cfg.review.user_context)
         problems.extend(found)
         ctx.notes.extend(notes)
+    if problems:  # the engine itself cannot run; its sessions' models are not asked about
+        return problems
+    for role, engine, chosen in planned_sessions(ctx):
+        cfg = getattr(ctx.cfg, role)
+        found, notes = engine.session_problems(
+            models.REVIEWER if role == "review" else models.DIAGNOSER,
+            chosen.model,
+            engine.effort_for(cfg.effort, chosen.model),
+            chosen.fallback,
+            ctx.cfg.review.cache_ttl,
+        )
+        problems.extend(found)
+        ctx.notes.extend(notes)
     return problems
+
+
+def planned_sessions(ctx: Context):
+    """(role, engine, models.Resolved) for the Reviewer and the diagnosis, as the review and
+    validate stages will resolve them; `run --reviewer-model` replaces the Reviewer's."""
+    from revali import engines  # local: engines imports Stop from this module
+
+    author = ctx.doc.author_model if ctx.doc else ""
+    out = []
+    for role, kind, requested in (
+        ("review", models.REVIEWER, ctx.reviewer_model or ctx.cfg.review.model),
+        ("validate", models.DIAGNOSER, ctx.cfg.validate.model),
+    ):
+        engine = engines.for_role(ctx.cfg, role)
+        cfg = getattr(ctx.cfg, role)
+        chosen = models.resolve(
+            kind,
+            requested,
+            cfg.fallback_model,
+            author,
+            engine.tiers,
+            ctx.cfg.foreign_ladders(engine.name),
+        )
+        out.append((role, engine, chosen))
+    return out
 
 
 def _tail(text: str, lines: int = 30) -> str:
@@ -501,6 +552,7 @@ def preflight(
     baseline=None,
     before_tree=None,
     tolerate: Sequence[str] = (),
+    reviewer_model: str = "",
 ) -> Context:
     """Run every check. Returns a populated Context or raises Stop.
 
@@ -508,9 +560,11 @@ def preflight(
     runs the existing suite in the sandbox); None skips it. `before_tree` is an
     optional callable(ctx) run before the clean-tree check (the run stage uses
     it to discard what an interrupted review round left behind). `tolerate`
-    lists the paths the clean-tree check accepts dirty (see check_tree).
+    lists the paths the clean-tree check accepts dirty (see check_tree). `reviewer_model`
+    is `run --reviewer-model`, so the sessions are checked on the model they will use.
     """
     ctx = locate(cwd, base_override, log)
+    ctx.reviewer_model = reviewer_model
     problems = guard_problems(ctx) + session_scope_problems(ctx)
     if problems:
         raise Stop(EXIT_ERROR, "before revali can run:\n  - " + "\n  - ".join(problems))

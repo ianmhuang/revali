@@ -792,6 +792,7 @@ def _diagnose(
         ctx.cfg.foreign_ladders(engine.name),
     )
     model = chosen.model
+    effort = engine.effort_for(cfg.effort, model)
     outcome.model_reason = chosen.reason
     tests_md_path = os.path.join(rdir, "tests.md")
     where = platform(ctx, outcome.platform)
@@ -820,12 +821,13 @@ def _diagnose(
     if log:
         log.stage(
             "validate",
-            "diagnoser%s %s%s via %s (budget %s)"
+            "diagnoser%s %s%s via %s (effort %s, budget %s)"
             % (
                 " for %s" % outcome.platform if outcome.platform else "",
                 model,
                 " (%s)" % chosen.reason if chosen.reason else "",
                 engine.name,
+                effort,
                 (
                     "{:,} tokens".format(cfg.budget_tokens)
                     if engine.token_budget and cfg.budget_tokens
@@ -841,7 +843,7 @@ def _diagnose(
                 schema_text=read_text(ctx.diagnose_schema),
                 model=model,
                 fallback_model=chosen.fallback,
-                effort=cfg.effort,
+                effort=effort,
                 budget_usd=cfg.budget_usd,
                 timeout_s=ctx.cfg.review.timeout_min * 60,
                 cwd=ctx.repo_root,

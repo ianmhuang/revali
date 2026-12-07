@@ -212,22 +212,46 @@ def _usd(record: dict) -> float:
         return 0.0
 
 
+def _tokens(record: dict) -> int:
+    value = record.get("tokens") or 0
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def cost_text(usd: float, tokens: int = 0) -> str:
+    """What a session or a round spent: `$1.23`; `12,345 tokens` when it ran on an engine
+    without a price; both when it holds both."""
+    if tokens and usd < 0.005:
+        return "{:,} tokens".format(tokens)
+    if tokens:
+        return "$%.2f + {:,} tokens".format(tokens) % usd
+    return "$%.2f" % usd
+
+
+def round_cost(record: dict) -> str:
+    """`cost_text` of a round or validation record."""
+    return cost_text(_usd(record), _tokens(record))
+
+
 def cost_per_round(state: State) -> str:
     """`cost per round: r1 $x, r2 $y` with `; diagnosis $z` when validation diagnoses cost
     something and `; other $w` for what the run's total holds beyond both (reviewer
-    sessions that ended without a round); "" before the first round."""
+    sessions that ended without a round); "" before the first round. A round on an engine
+    without a price shows its tokens instead (`cost_text`)."""
     if not state.rounds:
         return ""
-    rounds = [_usd(r) for r in state.rounds]
-    diagnosis = sum(_usd(v) for v in state.validations)
     line = "cost per round: " + ", ".join(
-        "r%d $%.2f" % (i, c) for i, c in enumerate(rounds, start=1)
+        "r%d %s" % (i, round_cost(r)) for i, r in enumerate(state.rounds, start=1)
     )
-    if diagnosis >= 0.005:
-        line += "; diagnosis $%.2f" % diagnosis
-    other = state.cost_usd - sum(rounds) - diagnosis
-    if other >= 0.005:
-        line += "; other $%.2f" % other
+    usd = sum(_usd(r) for r in state.rounds)
+    tokens = sum(_tokens(r) for r in state.rounds)
+    diagnosis = sum(_usd(v) for v in state.validations)
+    diagnosis_tokens = sum(_tokens(v) for v in state.validations)
+    if diagnosis >= 0.005 or diagnosis_tokens:
+        line += "; diagnosis " + cost_text(diagnosis, diagnosis_tokens)
+    other = state.cost_usd - usd - diagnosis
+    other_tokens = max(0, state.tokens - tokens - diagnosis_tokens)
+    if other >= 0.005 or other_tokens:
+        line += "; other " + cost_text(max(0.0, other), other_tokens)
     return line
 
 

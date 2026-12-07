@@ -23,6 +23,8 @@ helper_prefix = "claude-haiku"   # usage rows starting with this are helpers, no
 api_key_env = ""                 # the name of an environment variable holding an Anthropic API
                                  # key: a session that hits the subscription's usage limit runs
                                  # again on it, and so does the rest of that run; "" = none
+effort = "high"                  # the level a role's effort "auto" runs at
+tier_effort = {}                 # tier = level, for the tiers whose "auto" level differs
 
 [project]
 base_branch = ""                 # empty = the repository's default branch (via gh)
@@ -42,7 +44,7 @@ engine = "claude"
 strategy = "prompt"              # reserved: hybrid (v1.x)
 model = "auto"
 fallback_model = "auto"          # auto = none: the reviewer runs on its model or the run stops
-effort = "high"
+effort = "auto"                  # auto = the engine's level for the model ([engines.*] effort)
 max_fixes = 2
 max_diff_lines = 800
 small_max_lines = 50
@@ -73,7 +75,7 @@ cache_ttl = "5m"                 # the prompt cache those sessions write: "5m" =
 engine = "claude"
 model = "auto"
 fallback_model = "auto"
-effort = "high"
+effort = "auto"
 budget_usd = 1.0
 budget_tokens = 0                # as [review] budget_tokens, for the diagnosis session
 prompt = ""                      # empty = prompts/diagnose.md
