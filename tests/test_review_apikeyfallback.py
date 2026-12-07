@@ -1,4 +1,4 @@
-"""Acceptance tests for feature/api-key-fallback, review rounds 1 and 2: a claude session that
+"""Acceptance tests for feature/api-key-fallback, review rounds 1 to 3: a claude session that
 hits the subscription's usage limit runs again on the API key the variable `[engines.claude]
 api_key_env` names. Black box through `revali run --foreground` and `revali status` with the
 fake gh, claude and runner; the fake claude logs the SHA-256 of the `ANTHROPIC_API_KEY` it was
@@ -69,6 +69,11 @@ def overloaded():
 
 def failed(cost=0.2):
     return claude_entry(is_error=True, exit=1, write_tests=False, cost=cost)
+
+
+def unreadable():
+    """A session whose output is not JSON: it reports no cost."""
+    return {"exit": 1, "raw_stdout": "not json", "write_tests": False}
 
 
 def diagnosis():
@@ -346,6 +351,24 @@ class TheAuditGoesOnOnTheKey(KeyCase):
         self.assertEqual(kept, ["README.md-subscription.raw.json"], sorted(os.listdir(self.out)))
         self.assertEqual(self.files_holding_the_value(), [])
 
+    def test_a_key_session_of_unknown_cost_is_charged_its_cap_on_top_of_the_login_attempt(self):
+        """AC-4 for the tool: the login attempt's $0.40 is the document's cost, and the session
+        on the key, which reported nothing, counts against the budget with its cap ($2)."""
+        self.claude(limit(cost=0.4), unreadable())
+        argv = ["--budget-usd", "10", "--doc-usd", "2", "--only", "README.md", "--out", self.out]
+        with captured() as buf:
+            audit.main(argv)
+        out = buf.getvalue()
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(self.keys(), ["", DIGEST], out)  # not tried a third time
+        with open(os.path.join(self.out, "results.json"), encoding="utf-8") as fh:
+            by_doc = {r["doc"]: r for r in json.load(fh)["results"]}
+        first = by_doc["README.md"]
+        self.assertEqual(first["status"], "error", out)
+        self.assertAlmostEqual(first["cost"], 0.4)
+        self.assertAlmostEqual(first["charged"], 2.4)
+        self.assertNotIn(VALUE, out)
+
 
 class AFailureOnTheKey(KeyCase):
     """AC-4"""
@@ -368,6 +391,18 @@ class AFailureOnTheKey(KeyCase):
         self.assertEqual(self.keys(), ["", DIGEST], out)
         self.assertTrue(self.lines(out, "hit its usage limit", "API key", VAR), out)
         self.assertAlmostEqual(State.load(self.rdir()).cost_usd, 1.25)
+
+    def test_a_key_session_that_reports_no_cost_keeps_what_the_login_attempt_cost(self):
+        """Both attempts are counted: the login attempt reported $1.14, the session on the key
+        reported nothing, so the known part stays in the branch's cost."""
+        self.claude(limit(cost=1.14), unreadable(), claude_entry())
+        out = self.run_it(EXIT_ERROR)
+        self.assertEqual(self.keys(), ["", DIGEST], out)
+        self.assertTrue(self.lines(out, "API key", VAR), out)
+        state = State.load(self.rdir())
+        self.assertAlmostEqual(state.cost_usd, 1.14)
+        self.assertEqual(state.api_key_sessions, 1)
+        self.assertAlmostEqual(state.api_key_cost_usd, 0.0)
 
     def test_a_later_session_that_fails_on_the_key_is_not_tried_again(self):
         self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
