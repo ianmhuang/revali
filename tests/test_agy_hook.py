@@ -311,9 +311,41 @@ class Decide(HookCase):
             self.assertIn("inside the repository", reason)
             reason = self.decide("run_command", {"CommandLine": "git diff", "Cwd": "."})
             self.assertIn("runs in the repository only", reason)
-        # a path on another drive is not inside, and that is no error
-        with mock.patch.object(agy_hook.os.path, "commonpath", side_effect=ValueError("drive")):
-            self.assertEqual(self.decide("read_file", {"Path": "a.py"}), "")
+
+    def test_another_drive(self):
+        """Round 3 F9: two drive letters that differ are simply not inside each other, but a
+        UNC or device drive (\\\\?\\C:, \\\\server\\share) can name the same file as a drive
+        letter, so it cannot be told and fails closed. Driven through mocks so it runs on
+        every platform; the Windows test below spells a real device path."""
+        cases = (
+            (("e:", "c:"), ""),  # workspace on E:, session home on C:
+            (("\\\\?\\c:", "c:"), "outside"),
+            (("\\\\localhost\\c$", "c:"), "outside"),
+            (("c:", "\\\\?\\c:"), "outside"),
+        )
+        ws = agy_hook._norm(self.ws)
+        for drives, expected in cases:
+
+            def drive(path, drives=drives):
+                return drives[0] if path.startswith(ws) else drives[1]
+
+            with (
+                mock.patch.object(agy_hook.os.path, "commonpath", side_effect=ValueError("drive")),
+                mock.patch.object(agy_hook, "_drive", side_effect=drive),
+            ):
+                reason = self.decide("read_file", {"Path": "a.py"})
+            if expected:
+                self.assertIn(expected, reason, drives)
+            else:
+                self.assertEqual(reason, "", drives)
+
+    @unittest.skipUnless(os.name == "nt", "a device path is a Windows spelling")
+    def test_a_device_path_to_the_session_home(self):
+        token = os.path.join(self.home, ".gemini", "antigravity-cli", "antigravity-oauth-token")
+        for path in ("\\\\?\\" + token, "\\\\?\\" + self.home):
+            for tool in ("read_file", "list_dir"):
+                self.assertIn("outside", self.decide(tool, {"Path": path}), (tool, path))
+        self.assertEqual(self.decide("read_file", {"Path": "a.py"}), "")
 
     def test_read_only_session(self):
         inside = os.path.join(self.ws, "tests", "t.py")

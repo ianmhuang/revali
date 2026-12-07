@@ -62,13 +62,21 @@ def _norm(path: str) -> str:
 
 
 def _inside(path: str, folder: str) -> bool:
-    """Whether `path` lies in `folder`. Raises ValueError when either cannot be resolved
-    (a character the file system cannot take); a path on another drive is not inside."""
+    """Whether `path` lies in `folder`. Raises ValueError when that cannot be told: a path
+    that cannot be resolved (a character the file system cannot take), or two drives one of
+    which is a UNC or device path (`\\\\server\\share`, `\\\\?\\C:`), which can name the same
+    file as a drive letter does. Two drive letters that differ are simply not inside."""
     path, folder = _norm(path), _norm(folder)
     try:
         return os.path.commonpath([path, folder]) == folder
-    except ValueError:  # another drive on Windows
+    except ValueError:  # different drives on Windows
+        if any(_drive(p)[:2] in ("\\\\", "//") for p in (path, folder)):
+            raise
         return False
+
+
+def _drive(path: str) -> str:
+    return os.path.splitdrive(path)[0]
 
 
 def _in_any(path: str, folders: list, unknown: bool) -> bool:
