@@ -323,6 +323,42 @@ ends `run.log`) count the branch's sessions on the key and what they cost. When 
 on the key reports no cost (a timeout), the login attempt's cost is still counted, and the
 tools charge the key session its cap on top of it.
 
+The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
+the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
+logged in once. `[engines.agy] tiers` (default `["gemini-4-hydrogen", "gemini-4-neon",
+"gemini-4-carbon"]`, weakest first; the order is a first guess until measured) is its
+ladder, so `auto` gives the Reviewer of a Claude developer `gemini-4-carbon` and the diagnosis
+`gemini-4-neon`. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
+`gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium` and `high`, Neon and Hydrogen also
+`xhigh`. `[engines.agy] helper_prefix` and `[engines.agy] api_key_env` are empty and unused.
+agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
+`preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
+when its running count passes the budget. On agy:
+
+- The prompt goes to agy on standard input, so its length is not bound by the command line.
+- Each session runs with a home directory of its own (`HOME` and `USERPROFILE`), made under
+  the system temporary directory and removed when the session ends however it ends. It holds
+  a copy of agy's login token, readable by the user only, the session's settings, and a
+  `PreToolUse` hook ([revali/engines/agy_hook.py](../revali/engines/agy_hook.py)) that decides every tool call: the file
+  reading tools only inside the repository (and not on a directory that holds the session's
+  home), a shell command only when it is one of the git commands revali allows with plain
+  arguments and paths inside the repository, a write only inside the writable directory;
+  anything else (web search and subagents included) is refused and the session goes on. The
+  prompt opens with these rules, including which characters a command may hold on the
+  platform revali runs on. The refusals are counted as the session's denials. A home that
+  cannot be removed (a file still held open) is named in the run log, so it can be deleted by
+  hand; the token copy is removed first. Where agy echoes the token, the raw answer and the
+  error message show `<agy login token>` instead.
+- `user_context = false` keeps the user's own `~/.gemini/GEMINI.md` out (the home directory
+  does not hold it); `true` copies it in. agy still reads the project's `AGENTS.md` and
+  `GEMINI.md`.
+- `cache_ttl` has no effect; agy has no fallback model, so a diagnosis whose
+  `fallback_model` resolves to tiers below runs once on its own model.
+- A turn that agy itself ends on a permission refusal, with no answer, is resumed once in
+  the same conversation; a second such end stops the session. The timeout is the session's:
+  the resumed turn gets what is left of it.
+- An `AGY_ERROR` line on agy's standard error stops the session, even beside an answer.
+
 What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
 session revali starts, the Reviewer, the diagnosis session and
 [tools/doc_audit.py](../tools/doc_audit.py)'s auditor alike. With `user_context = false`, the default, a claude session loads the

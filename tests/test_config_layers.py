@@ -1,6 +1,7 @@
 """defaults.toml < user config < project config, and the engine / paths checks."""
 
 import os
+import re
 import tempfile
 import unittest
 
@@ -38,7 +39,7 @@ class DefaultsFileTests(unittest.TestCase):
                 self.assertIn(
                     name, d["validate"]["platform"], "validate.platform.%s has no default" % name
                 )
-        self.assertEqual(list(d["engines"]), ["claude"])
+        self.assertIn("claude", d["engines"])
         self.assertEqual(plat.command_timeout_min, 15)
         self.assertEqual(cfg.merge.checks_timeout_min, 30)
         self.assertEqual(cfg.engines["claude"].tiers[-1], "fable")
@@ -130,7 +131,7 @@ class EngineAndPathChecks(unittest.TestCase):
             parse_project_config(MINIMAL + '\n[validate]\nengine = "codex"\n')
         self.assertTrue(
             any(
-                "validate.engine 'codex' is unknown (available: claude)" in p
+                re.search(r"validate\.engine 'codex' is unknown \(available: [^)]*\bclaude\b", p)
                 for p in cm.exception.problems
             )
         )

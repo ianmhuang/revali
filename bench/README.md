@@ -31,7 +31,7 @@ stops it and the cases after it, and exit 1 means one is not ready. Run it after
 and a case name found in two directories stops the run before anything starts.
 
 A real run needs a budget: `--budget-usd` for cases whose review engine prices its
-sessions (claude), `--budget-tokens` for cases on an engine that reports tokens only;
+sessions (claude), `--budget-tokens` for cases on an engine that reports tokens only (agy);
 a case whose engine's budget was not given stops the run there, before its session. A
 token case is held to its repository's `[review] budget_tokens` per session and to
 `--budget-tokens` in total the way a priced case is held to dollars below, and its line,

@@ -74,7 +74,10 @@ class ReviewerDiedTests(RepoCase):
         self.commit_all("codex")
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
-        self.assertIn("validate.engine: engine 'codex' is not implemented (available: claude)", out)
+        self.assertRegex(
+            out,
+            r"validate\.engine: engine 'codex' is not implemented \(available: [^)]*\bclaude\b",
+        )
         self.assertFalse(any(c["argv"][:2] == ["pr", "create"] for c in self.fake_calls("gh")))
         self.assertEqual(self.fake_calls("claude"), [])
 

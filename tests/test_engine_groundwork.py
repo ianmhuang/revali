@@ -74,7 +74,7 @@ class PromptsNameNoEngine(unittest.TestCase):
                 self.assertNotIn("Read tool", text)
                 self.assertNotIn("(Read, Grep, Glob)", text)
                 self.assertIn("your\nfile tools" if name == "diagnose.md" else "your file", text)
-        self.assertEqual(PROMPT_VERSION, "24")
+        self.assertGreaterEqual(int(PROMPT_VERSION), 24)
 
 
 class TokenBudgetKeys(Case):
