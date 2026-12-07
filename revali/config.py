@@ -60,6 +60,10 @@ class EngineCfg:
     # the claude engine: the environment variable holding an API key a session that hits
     # the subscription's usage limit runs again on; "" = none
     api_key_env: str = ""
+    # the level a role's `effort = "auto"` stands for: `tier_effort[<tier>]` for a model on
+    # that tier, else `effort`
+    effort: str = ""
+    tier_effort: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -386,6 +390,11 @@ def merge_layers(*layers: dict) -> dict:
     return merged
 
 
+def _effort_level(value) -> bool:
+    """An effort level an engine table may name: a non-empty string other than "auto"."""
+    return isinstance(value, str) and bool(value.strip()) and value.strip().lower() != "auto"
+
+
 def _repo_relative(value) -> bool:
     """A non-empty relative path with no `..` component, in either separator."""
     if not isinstance(value, str) or not value.strip():
@@ -629,6 +638,19 @@ def parse_project_config(
     for ename, eng in engines.items():
         if not eng.tiers:
             problems.append("engines.%s.tiers must list at least one tier" % ename)
+        if eng.effort and not _effort_level(eng.effort):
+            problems.append('engines.%s.effort must name an effort level, not "auto"' % ename)
+        for tier, level in eng.tier_effort.items():
+            if tier not in eng.tiers:
+                problems.append(
+                    "engines.%s.tier_effort names %s, which is not one of its tiers (%s)"
+                    % (ename, tier, ", ".join(eng.tiers))
+                )
+            if not _effort_level(level):
+                problems.append(
+                    'engines.%s.tier_effort.%s must name an effort level (not empty, not "auto")'
+                    % (ename, tier)
+                )
         if eng.api_key_env and not ENV_NAME_RE.match(eng.api_key_env):
             # the value is not repeated: a key pasted in place of its variable's name must
             # not reach the logs (PR #137 round 1 F1)

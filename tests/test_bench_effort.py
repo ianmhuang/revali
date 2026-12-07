@@ -10,6 +10,7 @@ import os
 import unittest
 from unittest import mock
 
+from revali import engines
 from revali.config import parse_project_config
 from revali.engines.claude import EFFORTS
 from tests.helpers import ROOT, claude_entry
@@ -43,7 +44,11 @@ class Effort(BenchCase):
     def default_effort(self):
         """The fixture's effort without a case's own (round 1 follow-up: read, not written
         out, so a new default in defaults.toml does not break these tests)."""
-        effort = parse_project_config(self.read("revali.toml"), repo_root=self.repo).review.effort
+        cfg = parse_project_config(self.read("revali.toml"), repo_root=self.repo)
+        engine = engines.for_role(cfg, "review")
+        # "auto" stands for the engine's level for the reviewer's model, the top tier with
+        # the fixture's author (feature/engine-seam-2 AC-1); the bench records that level
+        effort = engine.effort_for(cfg.review.effort, engine.tiers[-1])
         self.assertNotEqual(effort, "low")
         return effort
 

@@ -166,6 +166,7 @@ class Engine:
     name = ""
     supports_schema = True  # False: the prompt asks the model to write JSON to raw_path itself
     token_budget = False  # True: honours EngineRequest.budget_tokens
+    priced = True  # False: reports tokens, never money; a role on it needs budget_tokens
     efforts: Tuple[str, ...] = ()  # the effort levels its CLI takes
     co_author = ""  # `Name <address>` for the Co-Authored-By trailer of the reviewer's test
     # commit; "" = none
@@ -182,6 +183,24 @@ class Engine:
         """What stops a run before anything is pushed, and notes for the log, given how the
         sessions will load the user's own settings. The base engine has nothing to check."""
         return [], []
+
+    def session_problems(
+        self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
+    ) -> Tuple[List[str], List[str]]:
+        """What stops a run, and notes, for one role's session as it is planned: its model,
+        its resolved effort, its fallback model and its cache TTL. Nothing for the base
+        engine."""
+        return [], []
+
+    def effort_for(self, effort: str, model: str) -> str:
+        """The level a session on `model` runs at: `effort` as written, or for "auto" the
+        engine's level for the model's tier (`[engines.<name>] tier_effort`, else `effort`)."""
+        if (effort or "").strip().lower() != models.AUTO:
+            return effort
+        idx = models.tier_index(model, self.tiers)
+        if idx is not None and self.tiers[idx] in self.cfg.tier_effort:
+            return self.cfg.tier_effort[self.tiers[idx]]
+        return self.cfg.effort
 
     def model_family(self, model: str) -> str:
         """The tier name inside a model id ("claude-opus-5" -> "opus"), else the id itself."""

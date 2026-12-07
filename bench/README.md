@@ -30,7 +30,14 @@ stops it and the cases after it, and exit 1 means one is not ready. Run it after
 `--cases` may be given more than once; the cases of every directory run under one budget,
 and a case name found in two directories stops the run before anything starts.
 
-`--budget-usd` is required for a real run. Before each case the tool adds that session's own cap (`[review]
+A real run needs a budget: `--budget-usd` for cases whose review engine prices its
+sessions (claude), `--budget-tokens` for cases on an engine that reports tokens only;
+a case whose engine's budget was not given stops the run there, before its session. A
+token case is held to its repository's `[review] budget_tokens` per session and to
+`--budget-tokens` in total the way a priced case is held to dollars below, and its line,
+`results.json` (`tokens`, `charged_tokens`) and the summary count tokens.
+
+`--budget-usd` is required for a real run of priced cases. Before each case the tool adds that session's own cap (`[review]
 budget_usd` of the case's repository, or `--session-budget-usd`) to what it has spent; when
 that would pass the budget the case and every later one are reported as `not-run`. revali's
 own cap is $8, so a $15 budget is only sure to reach a third case with a lower

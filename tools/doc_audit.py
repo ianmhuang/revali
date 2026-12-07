@@ -45,7 +45,7 @@ from revali.engines.base import (  # noqa: E402
     loop_stopped,
     take_api_key_spend,
 )
-from revali.preflight import Stop  # noqa: E402
+from revali.preflight import Stop, check_engines  # noqa: E402
 from revali.state import api_key_text, write_json_atomic  # noqa: E402
 
 PROMPT = os.path.join(HERE, "doc_audit_prompt.txt")
@@ -180,7 +180,7 @@ def settings(cfg, args, engine: engines.Engine) -> Settings:
         model=chosen.model,
         fallback=chosen.fallback,
         reason=chosen.reason,
-        effort=review.effort,
+        effort=engine.effort_for(review.effort, chosen.model),
         cap=args.doc_usd if args.doc_usd is not None else review.budget_usd,
         timeout_s=review.timeout_min * 60,
         user_context=review.user_context,
@@ -444,6 +444,17 @@ def _main(args) -> int:
     roots = list(cfg.review.doc_roots)
     docs = documents(repo, roots)
     engine = engines.for_role(cfg, "review")
+    # its budget is in dollars; a token budget is not built here (a dry run spends nothing)
+    if not engine.priced and not args.dry_run:
+        print(
+            "doc_audit: the review engine %s reports tokens, not money, so --budget-usd "
+            "cannot hold its sessions; run the audit with a priced engine" % engine.name
+        )
+        return 1
+    problems = check_engines(cfg)  # as `revali run`: an effort "auto" with no level, ...
+    if problems:
+        print("doc_audit: %s" % "; ".join(problems))
+        return 1
     if not args.dry_run:
         try:  # a missing executable fails every session alike; stop before anything is made
             procs.resolve(engine.name)

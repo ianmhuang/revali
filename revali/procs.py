@@ -5,6 +5,7 @@ so tests and other CLIs can be substituted without touching PATH.
 """
 
 import os
+import queue
 import shlex
 import shutil
 import subprocess
@@ -16,7 +17,9 @@ from typing import Callable, Optional
 
 
 class ProcError(Exception):
-    pass
+    # what the command wrote before it was stopped; set by `run_stream` only
+    stdout = ""
+    stderr = ""
 
 
 class ProcTimeout(ProcError):
@@ -38,6 +41,7 @@ class Result:
     stdout: str
     stderr: str
     duration: float
+    stopped: bool = False  # `run_stream` only: its `on_line` asked to stop the command
 
     @property
     def ok(self) -> bool:
@@ -232,6 +236,178 @@ def _stop(proc: subprocess.Popen) -> None:
         proc.wait(timeout=CANCEL_REAP_S)
     except subprocess.TimeoutExpired:
         pass
+
+
+def run_stream(
+    cmd: list,
+    on_line: Callable[[str], bool],
+    cwd: Optional[str] = None,
+    timeout: Optional[float] = None,
+    env: Optional[dict] = None,
+    input_text: Optional[str] = None,
+    log: Optional[Callable[[str], None]] = None,
+    cancel: Optional[threading.Event] = None,
+) -> Result:
+    """`run` for a command whose standard output is read line by line while it runs:
+    `on_line(line)` gets each line without its ending and returns True to stop the command,
+    which then ends with `stopped` set. A timeout raises ProcTimeout and a set `cancel`
+    ProcCancelled, as `run` does, also while a command whose standard output has closed runs
+    on; either error carries the output read so far in its `stdout` and `stderr`. Any other
+    exception (the callback's own, an interrupt) ends the command before it propagates."""
+    start = time.monotonic()
+    if log:
+        log("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
+    if cancel is not None and cancel.is_set():
+        raise ProcCancelled("cancelled before it started: %s" % cmd[0])
+    try:
+        proc = subprocess.Popen(
+            [str(c) for c in cmd],
+            cwd=cwd,
+            env=child_env(env),
+            stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            **_no_window(),
+        )
+    except FileNotFoundError as exc:
+        raise ExeNotFound("cannot execute %s: %s" % (cmd[0], exc)) from exc
+    lines: "queue.Queue[Optional[str]]" = queue.Queue()
+    out: list = []
+    err: list = []
+
+    def feed() -> None:
+        try:
+            proc.stdin.write(input_text)
+            proc.stdin.close()
+        except (OSError, ValueError):  # the command stopped before reading it all
+            pass
+
+    def read_out() -> None:
+        for line in proc.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    def read_err() -> None:
+        err.append(proc.stderr.read())
+
+    threads = [threading.Thread(target=read_out, daemon=True)]
+    threads.append(threading.Thread(target=read_err, daemon=True))
+    if input_text is not None:
+        threads.append(threading.Thread(target=feed, daemon=True))
+    for thread in threads:
+        thread.start()
+    deadline = None if timeout is None else start + timeout
+    stopped = False
+
+    def drain() -> None:  # what the reader put after the last line taken
+        while True:
+            try:
+                line = lines.get_nowait()
+            except queue.Empty:
+                return
+            if line is not None:
+                out.append(line)
+
+    def partial(exc: ProcError) -> ProcError:
+        _end(proc, threads)
+        _close(proc, threads)
+        drain()
+        exc.stdout, exc.stderr = "".join(out), "".join(err)
+        return exc
+
+    def check() -> None:
+        if cancel is not None and cancel.is_set():
+            if log:
+                log("  -> cancelled after %.1fs" % (time.monotonic() - start))
+            raise partial(ProcCancelled("cancelled: %s" % cmd[0]))
+        if deadline is not None and time.monotonic() >= deadline:
+            raise partial(ProcTimeout("timed out after %ss: %s" % (timeout, cmd[0])))
+
+    def poll_wait() -> float:
+        if deadline is None:
+            return CANCEL_POLL_S
+        return max(0.0, min(CANCEL_POLL_S, deadline - time.monotonic()))
+
+    try:
+        while True:
+            try:
+                line = lines.get(timeout=poll_wait())
+            except queue.Empty:
+                pass
+            else:
+                if line is None:
+                    break
+                out.append(line)
+                if on_line(line.rstrip("\r\n")):
+                    stopped = True
+                    _end(proc, threads)
+                    break
+            check()
+        while proc.poll() is None:  # its stdout closed but it runs on: wait as `run` does
+            try:
+                proc.wait(timeout=poll_wait())
+            except subprocess.TimeoutExpired:
+                pass
+            check()
+    except BaseException:  # a callback that raised, an interrupt: leave no child behind
+        _end(proc, threads)
+        _close(proc, threads)
+        raise
+    for thread in threads:
+        thread.join(timeout=CANCEL_REAP_S)
+    _close(proc, threads)
+    drain()
+    res = Result(
+        cmd=list(cmd),
+        returncode=proc.returncode if proc.returncode is not None else -1,
+        stdout="".join(out),
+        stderr="".join(err),
+        duration=time.monotonic() - start,
+        stopped=stopped,
+    )
+    if log:
+        log(
+            "  -> %s in %.1fs"
+            % ("stopped" if stopped else "exit %d" % res.returncode, res.duration)
+        )
+    return res
+
+
+def _close(proc: subprocess.Popen, threads: list) -> None:
+    """Close a `run_stream` child's pipes once no reader thread holds them; a reader still
+    blocked (a descendant keeps a pipe open on Windows) keeps its pipe, as `_stop` does."""
+    if any(t.is_alive() for t in threads):
+        return
+    for pipe in (proc.stdin, proc.stdout, proc.stderr):
+        if pipe is not None:
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+
+def _end(proc: subprocess.Popen, threads: list) -> None:
+    """Stop a `run_stream` child: the whole tree on Windows, the child itself on POSIX (as
+    `_stop` does), killed outright after the grace period; then give its reader threads a
+    bounded time to see the pipes close."""
+    if proc.poll() is None:
+        if os.name == "nt":
+            kill_tree(proc.pid)
+        else:
+            proc.terminate()
+        try:
+            proc.wait(timeout=CANCEL_GRACE_S)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            try:
+                proc.wait(timeout=CANCEL_REAP_S)
+            except subprocess.TimeoutExpired:
+                pass
+    for thread in threads:
+        thread.join(timeout=CANCEL_REAP_S)
 
 
 RETRY_WAIT_S = 3.0  # the pause before a retry of a command that failed

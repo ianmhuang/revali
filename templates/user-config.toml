@@ -26,3 +26,5 @@ history_path = ""
 # tiers = ["haiku", "sonnet", "opus", "fable"]   # the model ladder, weakest first
 # api_key_env = "REVALI_ANTHROPIC_API_KEY"       # the variable holding an API key a session
 #                                                # runs again on after the usage limit
+# effort = "high"                                # what a role's effort "auto" stands for
+# tier_effort = { opus = "medium" }              # tiers whose "auto" level differs

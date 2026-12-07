@@ -167,7 +167,7 @@ class AC2Precedence(IsolatedHome):
         self.assertEqual(cfg.merge.method, "rebase")
         self.assertEqual(cfg.paths.logs_dir, "out")
         self.assertEqual(cfg.project.test_dir, "spec")
-        self.assertEqual(cfg.review.effort, "high")  # untouched default survives
+        self.assertEqual(cfg.review.effort, "auto")  # untouched default survives
 
         project = (
             MINIMAL

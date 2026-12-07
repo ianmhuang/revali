@@ -577,8 +577,8 @@ def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
         baseline=baseline_hook if first_pass else None,
         before_tree=cleanup_hook,
         tolerate=state.pending_test_files,
+        reviewer_model=(getattr(args, "reviewer_model", None) or "").strip(),
     )
-    ctx.reviewer_model = (getattr(args, "reviewer_model", None) or "").strip()
     job = jobs[0] if jobs else None
     if job is None:
         return _after_preflight(args, ctx, state, rdir, log, None)

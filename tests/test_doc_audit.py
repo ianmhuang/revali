@@ -11,6 +11,7 @@ import shutil
 import unittest
 from unittest import mock
 
+from revali import engines
 from revali.config import load_project_config, load_user_config
 from tests.helpers import ROOT, RepoCase, claude_entry
 
@@ -130,7 +131,10 @@ class Sessions(AuditCase):
             argv = call["argv"]
             self.assertEqual(os.path.normcase(call["cwd"]), os.path.normcase(self.repo))
             self.assertEqual(argv[argv.index("--model") + 1], tiers[-1])  # auto = top tier
-            self.assertEqual(argv[argv.index("--effort") + 1], self.cfg.review.effort)
+            # "auto" is the engine's level for the top tier (feature/engine-seam-2 AC-1)
+            engine = engines.for_role(self.cfg, "review")
+            effort = engine.effort_for(self.cfg.review.effort, tiers[-1])
+            self.assertEqual(argv[argv.index("--effort") + 1], effort)
             self.assertEqual(
                 float(argv[argv.index("--max-budget-usd") + 1]), self.cfg.review.budget_usd
             )

@@ -11,7 +11,7 @@ from revali.config import release_label, release_problem
 from revali.preflight import Context, Stop, check_tree_unmoved
 from revali.procs import RETRY_WAIT_S, ProcError, one_line, resolve, run, run_retry
 from revali.secretscan import scan_text
-from revali.state import RunLog, State, write_text
+from revali.state import RunLog, State, round_cost, write_text
 
 
 def _log(log: Optional[RunLog]):
@@ -303,13 +303,13 @@ def pr_body(ctx: Context, state: Optional[State]) -> str:
         ]
         for r in state.rounds:
             rows.append(
-                "| %d | %s | %s%s | $%.2f |"
+                "| %d | %s | %s%s | %s |"
                 % (
                     r.get("round", 0),
                     r.get("verdict", "?"),
                     r.get("model", "?"),
                     " (fallback)" if r.get("fallback") else "",
-                    r.get("cost_usd", 0.0),
+                    round_cost(r),
                 )
             )
         rows.append("")

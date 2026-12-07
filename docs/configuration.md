@@ -269,16 +269,31 @@ repository's PR comment carries it too. revali never lowers the Reviewer's tier
 on its own: a session that hits its model's usage limit, or whose model is
 overloaded, stops the run instead
 ([docs/workflow.md](workflow.md)).
-`[review] effort` and `[validate] effort` (default `high` for both) are the
+`[review] effort` and `[validate] effort` (default `auto` for both) are the
 effort level the Reviewer and the diagnosis session run at: `low`, `medium`, `high`,
 `xhigh` or `max` with the claude engine (`claude --effort`; revali passes the value on
-as written and does not check it).
+as written and does not check it). `auto` stands for the engine's own level for the model
+the session runs on: `[engines.<name>] tier_effort` names the level for the tiers that
+differ, and `[engines.<name>] effort` the level for the rest (`[engines.claude] effort =
+"high"` with no exceptions, the level every claude session ran at before `auto`). A role
+left at `auto` on an engine table that names no `effort` is a configuration error, and so
+is `auto` as an engine's level. The run log and the benchmark record the resolved level,
+never `auto`.
 `[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
 session in tokens, for an engine that reports tokens but no price; such an engine
 stops the session past the cap, as `budget_usd` does for a priced one. The claude
 engine prices its sessions and holds them to `budget_usd`, so a value above 0 for a
 role on the claude engine is a configuration error that `preflight` and `run` report
-with the role and the engine. A negative value is an error too. The tokens such
+with the role and the engine. A negative value is an error too, and so is `0` for a role
+whose engine reports no price, since nothing else would hold its sessions; `run`,
+`preflight` and `run --dry-run` stop with exit 1 naming the key.
+[tools/review_bench.py](../tools/review_bench.py) holds such cases to `--budget-tokens`
+([bench/README.md](../bench/README.md)); [tools/doc_audit.py](../tools/doc_audit.py) has
+a dollar budget only and stops before its first session when the review engine reports no
+price (a `--dry-run`, which starts none, still lists the documents); it also stops, as
+`run` does, on a configuration that `preflight` refuses for its engines. In a run's summaries a round or session on such an engine shows its tokens where a
+priced one shows dollars (`cost per round: r1 12,345 tokens`, the PR body's rounds
+table, the note on a reviewer answer the failed baseline discarded). The tokens such
 sessions report are counted per round and validation and for the branch; when the
 count is above 0, `READY TO MERGE`, `revali status`, the merge summary, the PR's round
 comment, a `run: tokens without a price` line before `run.log`'s `run: timing` line, the history

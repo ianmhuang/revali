@@ -17,6 +17,7 @@ answer stay under the output directory.
                                  [--line-margin N] [--out DIR] [case ...]
     python tools/review_bench.py --dry-run [--cases DIR ...] [--effort LEVEL] [case ...]
     python tools/review_bench.py --resume DIR --budget-usd TOTAL [case ...]
+    python tools/review_bench.py --budget-tokens TOTAL [...]   # cases on a token engine
 
 Exit 0 when every case was scored (caught or missed), 1 when a case was malformed, failed,
 was interrupted, or was not run for the budget. With --dry-run no session runs: exit 0 when
@@ -60,7 +61,12 @@ from revali.preflight import (  # noqa: E402
     review_left_out,
     session_scope_problems,
 )
-from revali.review import CHANGES_REQUESTED, build_prompt, spawn_reviewer  # noqa: E402
+from revali.review import (  # noqa: E402
+    CHANGES_REQUESTED,
+    build_prompt,
+    planned_reviewer,
+    spawn_reviewer,
+)
 from revali.state import State, api_key_text, safe_branch, write_json_atomic  # noqa: E402
 
 # every level some engine takes; a case's own engine is checked when it runs (M3.28)
@@ -114,6 +120,8 @@ class Result:
     effort: str = ""  # the reviewer effort the session ran at (M4.4.1); "" before its config
     cost: float = 0.0  # what the session reported; 0 when it failed without saying
     charged: float = 0.0  # what counts against --budget-usd: the cap when the cost is unknown
+    tokens: int = 0  # what a session on an engine without a price reported (M3.28)
+    charged_tokens: int = 0  # what counts against --budget-tokens: the cap when unknown
     duration_s: float = 0.0
     message: str = ""
     other_findings: List[str] = field(default_factory=list)
@@ -321,19 +329,22 @@ def isolate(clone: str, branch: str, base_branch: str, base: str) -> None:
 
 
 def run_case(
-    case: Case, args, spent: float, out_dir: str, on_session=None, known=None
+    case: Case, args, spent: float, out_dir: str, on_session=None, known=None, spent_tokens=0
 ) -> Tuple[Result, str]:
     """One case and why the cases after it are not run ("" when they are). `on_session(cap,
-    effort)` is called just before the session starts; `known["effort"]` is set once the
-    case's configuration is read, so a caller that is interrupted still has it (PR #115
-    round 2 F5)."""
+    effort, cap_tokens)` is called just before the session starts (one of the caps is 0:
+    a session is held to dollars or to tokens, as its engine reports); `known["effort"]` is
+    set once the case's configuration is read, so a caller that is interrupted still has it
+    (PR #115 round 2 F5)."""
     started = time.monotonic()
     tmp = tempfile.mkdtemp(prefix="revali bench ")
     if known is None:
         known = {}
     known.setdefault("effort", "")
     try:
-        result, stop_reason = _run_in(case, args, spent, out_dir, tmp, on_session, known)
+        result, stop_reason = _run_in(
+            case, args, spent, out_dir, tmp, on_session, known, spent_tokens
+        )
     finally:
         _rmtree(tmp)
     # every result after the configuration was read, a failed session's included (PR #115
@@ -346,12 +357,20 @@ def run_case(
 
 
 def _run_in(
-    case: Case, args, spent: float, out_dir: str, tmp: str, on_session=None, known=None
+    case: Case,
+    args,
+    spent: float,
+    out_dir: str,
+    tmp: str,
+    on_session=None,
+    known=None,
+    spent_tokens=0,
 ) -> Tuple[Result, str]:
     known = {} if known is None else known
+    # the budget is checked once the case's engine is known: a case on an engine without a
+    # price is held to tokens, so a dollar check before the clone would stop it wrongly
     cap = args.session_budget_usd
-    if not args.dry_run and cap and spent + cap > args.budget_usd:  # known before the clone
-        return _not_run(case, spent, cap, args), ""
+    cap_tokens = 0
     session = False
     try:
         case_out = os.path.join(out_dir, case.name)
@@ -378,25 +397,42 @@ def _run_in(
             ctx.cfg.review.user_context = args.user_context
         if args.cache_ttl:
             ctx.cfg.review.cache_ttl = args.cache_ttl
-        effort = known["effort"] = ctx.cfg.review.effort
+        engine = engines.for_role(ctx.cfg, "review")
+        effort = known["effort"] = engine.effort_for(
+            ctx.cfg.review.effort, planned_reviewer(ctx).model
+        )
+        unpriced = not engine.priced
+        if not args.dry_run and (args.budget_tokens if unpriced else args.budget_usd) is None:
+            stop = "case %s runs on the %s engine, which %s: give %s" % (
+                case.name,
+                engine.name,
+                "reports tokens, not money" if unpriced else "prices its sessions",
+                "--budget-tokens" if unpriced else "--budget-usd",
+            )
+            return Result(case.name, "not-run", message=stop), stop
         before = len(ctx.notes)
         problems = session_scope_problems(ctx)  # as `revali run` (M3.49.8)
         known["notes"] = ctx.notes[before:]
         if problems:  # the user's machine, not the case: every later case would stop too
             stop = "; ".join(problems)
             return Result(case.name, "not-run", message=stop), stop
-        if cap:
-            ctx.cfg.review.budget_usd = cap
-        cap = ctx.cfg.review.budget_usd
-        if not args.dry_run and spent + cap > args.budget_usd:
-            return _not_run(case, spent, cap, args), ""
+        if unpriced:  # held to the case's token budget, never to dollars
+            cap, cap_tokens = 0.0, ctx.cfg.review.budget_tokens
+            if not args.dry_run and spent_tokens + cap_tokens > args.budget_tokens:
+                return _not_run_tokens(case, spent_tokens, cap_tokens, args), ""
+        else:
+            if cap:
+                ctx.cfg.review.budget_usd = cap
+            cap = ctx.cfg.review.budget_usd
+            if not args.dry_run and spent + cap > args.budget_usd:
+                return _not_run(case, spent, cap, args), ""
         prompt = build_prompt(ctx, State(), ctx.rdir, 1)
         _write(os.path.join(case_out, "prompt.md"), prompt)
         if args.dry_run:  # everything a session needs is in place; nothing is spent
             ready = Result(case.name, READY, message="prompt.md %d lines" % prompt.count("\n"))
             return ready, ""
         if on_session:
-            on_session(cap, effort)
+            on_session(cap, effort, cap_tokens)
         session = True
         try:
             rr = spawn_reviewer(
@@ -409,17 +445,21 @@ def _run_in(
         result = score(case, rr.data, args.line_margin)
         result.model = rr.model_actual or rr.model_requested
         result.cost = result.charged = rr.cost
+        result.tokens = result.charged_tokens = rr.tokens
         return result, ""
     except ModelUnavailable as exc:  # its usage limit, or overloaded (PR #99 round 6)
         # not reviewed, so `not-run` (--resume runs it again); the result object was read,
         # so its cost is what the session spent, 0 included (PR #99 round 3 F2); and every
         # case after it would hit the same limit
         limited = Result(case.name, "not-run", cost=exc.cost, charged=exc.cost, message=exc.message)
+        limited.tokens = limited.charged_tokens = exc.tokens
         return limited, loop_stopped("case", exc)
     except Stop as exc:
-        return _error(case, exc.message, exc.cost, cap if session else 0.0, exc.cost_unknown), ""
+        failed = _error(case, exc.message, exc.cost, cap if session else 0.0, exc.cost_unknown)
+        return _with_tokens(failed, exc.tokens, cap_tokens if session else 0), ""
     except (CaseError, gitops.GitError, OSError, ValueError) as exc:
-        return _error(case, str(exc), 0.0, cap if session else 0.0), ""
+        failed = _error(case, str(exc), 0.0, cap if session else 0.0)
+        return _with_tokens(failed, 0, cap_tokens if session else 0), ""
 
 
 def _carried_note(carried: float, carried_cost: float) -> str:
@@ -440,6 +480,28 @@ def _not_run(case: Case, spent: float, cap: float, args) -> Result:
         message="$%.2f spent + this session's cap $%.2f would pass the budget $%.2f"
         % (spent, cap, args.budget_usd),
     )
+
+
+def _not_run_tokens(case: Case, spent: int, cap: int, args) -> Result:
+    return Result(
+        case.name,
+        "not-run",
+        message="{:,} tokens spent + this session's cap {:,} would pass the budget {:,}".format(
+            spent, cap, args.budget_tokens
+        ),
+    )
+
+
+def _with_tokens(result: Result, tokens: int, cap: int) -> Result:
+    """A failed case on an engine without a price: what it reported, or its token cap when
+    it reported nothing (it may have spent up to it), as `_error` does with dollars."""
+    result.tokens = result.charged_tokens = tokens
+    if cap and not tokens:
+        result.charged_tokens = cap
+        result.message += (
+            " (tokens unknown; the session cap {:,} counts against the budget)".format(cap)
+        )
+    return result
 
 
 def _error(case: Case, message: str, cost: float, cap: float, cost_unknown: bool = False) -> Result:
@@ -545,6 +607,8 @@ def rates(results: List[Result]) -> dict:
         "loose_rate": loose / len(scored) if scored else None,
         "cost": sum(r.cost for r in results),
         "charged": sum(r.charged for r in results),
+        "tokens": sum(r.tokens for r in results),
+        "charged_tokens": sum(r.charged_tokens for r in results),
     }
 
 
@@ -610,6 +674,11 @@ def _prior_results(path: str):
             and all(
                 isinstance(c.get(k, 0), (int, float)) and not isinstance(c.get(k), bool)
                 for k in ("cost", "charged", "duration_s")
+            )
+            # absent before M3.28.3: no tokens
+            and all(
+                isinstance(c.get(k, 0), int) and not isinstance(c.get(k), bool)
+                for k in ("tokens", "charged_tokens")
             )
             for c in entries
         )
@@ -717,6 +786,12 @@ def main(argv=None) -> int:
         help="required unless --dry-run; with --resume, the total of every invocation",
     )
     parser.add_argument(
+        "--budget-tokens",
+        type=int,
+        help="for cases on an engine that reports tokens, not money: required for them "
+        "unless --dry-run; with --resume, the total of every invocation",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="clone, isolate and build each prompt; run no session",
@@ -756,10 +831,12 @@ def main(argv=None) -> int:
         help="continue the run whose results.json is in DIR, with its settings",
     )
     args = parser.parse_args(argv)
-    if args.budget_usd is None and not args.dry_run:
-        parser.error("--budget-usd is required (or --dry-run)")
+    if args.budget_usd is None and args.budget_tokens is None and not args.dry_run:
+        parser.error("--budget-usd or --budget-tokens is required (or --dry-run)")
     if args.budget_usd is not None and args.budget_usd <= 0:
         parser.error("--budget-usd must be more than 0")
+    if args.budget_tokens is not None and args.budget_tokens <= 0:
+        parser.error("--budget-tokens must be more than 0")
     if args.session_budget_usd is not None and args.session_budget_usd < 0:
         parser.error("--session-budget-usd must not be negative")
     if args.line_margin is not None and args.line_margin < 0:
@@ -832,6 +909,7 @@ def main(argv=None) -> int:
         _write_results(out_dir, args, rows + [r for n, r in prior.items() if n not in done])
 
     spent = sum(r.charged for r in prior.values())  # what earlier invocations counted
+    spent_tokens = sum(r.charged_tokens for r in prior.values())
     stopped = ""
     noted: List[str] = []
 
@@ -852,17 +930,29 @@ def main(argv=None) -> int:
             continue
         carried = earlier.charged if earlier is not None else 0.0  # already in `spent`
         carried_cost = earlier.cost if earlier is not None else 0.0  # what it reported
+        carried_tokens = earlier.charged_tokens if earlier is not None else 0
+        carried_known = earlier.tokens if earlier is not None else 0
         stop_reason = ""
-        session = {"cap": 0.0, "effort": ""}
+        session = {"cap": 0.0, "cap_tokens": 0, "effort": ""}
 
         def on_session(
-            cap, effort, name=name, carried=carried, carried_cost=carried_cost, session=session
+            cap,
+            effort,
+            cap_tokens=0,
+            name=name,
+            carried=carried,
+            carried_cost=carried_cost,
+            carried_tokens=carried_tokens,
+            carried_known=carried_known,
+            session=session,
         ):
-            session["cap"] = cap
+            session["cap"], session["cap_tokens"] = cap, cap_tokens
             say_notes(session)
             # the earlier known spend stays in `cost` while this session runs (PR #99 round 4 F1)
             started = Result(name, "started", effort=effort, cost=carried_cost)
             started.charged, started.message = cap + carried, STARTED
+            started.tokens = carried_known
+            started.charged_tokens = cap_tokens + carried_tokens
             save(started)
 
         try:
@@ -875,10 +965,16 @@ def main(argv=None) -> int:
             else:
                 try:
                     result, stop_reason = run_case(
-                        case, args, spent, out_dir, on_session, known=session
+                        case,
+                        args,
+                        spent,
+                        out_dir,
+                        on_session,
+                        known=session,
+                        spent_tokens=spent_tokens,
                     )
                 except KeyboardInterrupt:
-                    result = _interrupted(name, session["cap"])
+                    result = _interrupted(name, session["cap"], session["cap_tokens"])
                     result.effort = session["effort"]
                     stopped = "the run was interrupted"
         say_notes(session)  # a case stopped before its session, or a dry run
@@ -887,7 +983,15 @@ def main(argv=None) -> int:
             result.cost += carried_cost  # PR #99 round 3 F1: a known earlier spend stays known
             note = _carried_note(carried, carried_cost)
             result.message = "; ".join(m for m in (result.message, note) if m)
+        if carried_tokens:
+            result.charged_tokens += carried_tokens
+            result.tokens += carried_known
+            note = "includes {:,} tokens counted for an earlier session of this case".format(
+                carried_tokens
+            )
+            result.message = "; ".join(m for m in (result.message, note) if m)
         spent += result.charged - carried
+        spent_tokens += result.charged_tokens - carried_tokens
         if stop_reason and not stopped:
             stopped = stop_reason
         if result.outcome == "not-run" and not stopped:
@@ -909,7 +1013,7 @@ def main(argv=None) -> int:
         return 0 if ready == len(results) else 1
     summary = rates(results)
     print(
-        "caught: strict %d/%d (%s), loose %d/%d (%s); cost $%.2f%s; output %s"
+        "caught: strict %d/%d (%s), loose %d/%d (%s); cost $%.2f%s%s; output %s"
         % (
             summary["strict"],
             summary["scored"],
@@ -923,6 +1027,7 @@ def main(argv=None) -> int:
                 if summary["charged"] != summary["cost"]
                 else ""
             ),
+            _tokens_summary(summary),
             out_dir,
         )
     )
@@ -933,8 +1038,27 @@ def main(argv=None) -> int:
     return 0 if ok else 1
 
 
-def _interrupted(name: str, cap: float) -> Result:
+def _tokens_summary(summary: dict) -> str:
+    """`; tokens 12,345` (with what counted against the budget when it differs); "" for a
+    run without tokens."""
+    if not summary["tokens"] and not summary["charged_tokens"]:
+        return ""
+    text = "; tokens {:,}".format(summary["tokens"])
+    if summary["charged_tokens"] != summary["tokens"]:
+        text += " (counted against the budget {:,})".format(summary["charged_tokens"])
+    return text
+
+
+def _interrupted(name: str, cap: float, cap_tokens: int = 0) -> Result:
     """Ctrl-C. During the session its cap counts, since what it spent is never reported."""
+    if cap_tokens:
+        return Result(
+            name,
+            "interrupted",
+            charged_tokens=cap_tokens,
+            message="interrupted during its session; tokens unknown, the session cap {:,} "
+            "counts".format(cap_tokens),
+        )
     if not cap:
         return Result(name, "interrupted", message="interrupted before its session")
     return Result(
@@ -947,8 +1071,11 @@ def _interrupted(name: str, cap: float) -> Result:
 
 def _print_case(r: Result, kept: bool = False) -> None:
     message = "; ".join(m for m in (r.message, "kept from the earlier run" if kept else "") if m)
+    spent = "$%6.2f" % r.cost  # the column as it read before tokens
+    if r.tokens and not r.cost:
+        spent = "{:>7}".format("%dk tok" % round(r.tokens / 1000))
     print(
-        "%-32s %-13s %-4s %-6s %-17s %-22s %-6s $%6.2f %6.0fs %s"
+        "%-32s %-13s %-4s %-6s %-17s %-22s %-6s %s %6.0fs %s"
         % (
             r.case,
             r.outcome,
@@ -957,7 +1084,7 @@ def _print_case(r: Result, kept: bool = False) -> None:
             r.verdict or "-",
             r.model or "-",
             r.effort or "-",
-            r.cost,
+            spent,
             r.duration_s,
             message,
         ),
@@ -982,6 +1109,7 @@ def _write_results(out_dir: str, args, results: List[Result]) -> None:
             "cases_dirs": args.cases_dir,
             "selected": args.selected,
             "budget_usd": args.budget_usd,
+            "budget_tokens": args.budget_tokens,
             "session_budget_usd": args.session_budget_usd,
             "line_margin": args.line_margin,
             "summary": rates(results),
