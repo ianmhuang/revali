@@ -29,6 +29,13 @@ def pipelines(rows: List[dict]) -> List[dict]:
     return [latest[k] for k in order]
 
 
+def _tokens(row: dict) -> int:
+    try:
+        return int(row.get("tokens") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def summarise(rows: List[dict]) -> str:
     if not rows:
         return "no runs recorded yet"
@@ -37,11 +44,13 @@ def summarise(rows: List[dict]) -> str:
     for r in runs:
         by_repo[r.get("repo") or "(unknown repo)"].append(r)
     out = ["history rows: %d, pipelines: %d" % (len(rows), len(runs)), ""]
+    # tokens of sessions on an engine that reports no price: a column only when a run has some
+    priced_only = not any(_tokens(r) for r in runs)
     header = (
         "| repo | runs | reached verdict | first-try pass | merged | needs human "
-        "| fallback | mean rounds | cost |"
+        "| fallback | mean rounds | cost |" + ("" if priced_only else " tokens without a price |")
     )
-    out += [header, "|---|---|---|---|---|---|---|---|---|"]
+    out += [header, "|---|---|---|---|---|---|---|---|---|" + ("" if priced_only else "---|")]
     for repo, items in sorted(by_repo.items()):
         terminal = [r for r in items if r.get("stage") in TERMINAL]
         passed = [r for r in terminal if r.get("stage") in ("ready_to_merge", "merged")]
@@ -66,6 +75,7 @@ def summarise(rows: List[dict]) -> str:
                 mean_rounds,
                 cost,
             )
+            + ("" if priced_only else " {:,} |".format(sum(_tokens(r) for r in items)))
         )
     models = defaultdict(int)
     for r in runs:

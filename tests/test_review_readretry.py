@@ -75,14 +75,14 @@ class OutsideARepository(unittest.TestCase):
         self.path = State.path(self.tmp)
         self.clock = fake_clock(self)
         self.default = load_defaults()["paths"]["write_retry_s"]
-        State(branch="feature/mul", stage="validate", round=2, message="m").save(self.tmp)
+        State(branch="feature/mul", stage="validate", fixes=2, message="m").save(self.tmp)
 
     def test_load_returns_the_state_once_the_writer_lets_go(self):
         opener = refuse(self, self.path, refusals=3)
         start = self.clock.now
         state = State.load(self.tmp)  # AC-3: no error
         self.assertIsNotNone(state)
-        self.assertEqual((state.branch, state.stage, state.round), ("feature/mul", "validate", 2))
+        self.assertEqual((state.branch, state.stage, state.fixes), ("feature/mul", "validate", 2))
         self.assertEqual(opener.calls, 4)  # three refusals, then the read
         self.assertLess(self.clock.now - start, self.default)
         self.assertEqual(len(self.clock.slept), 3)

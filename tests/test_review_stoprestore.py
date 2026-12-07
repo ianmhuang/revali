@@ -55,7 +55,7 @@ def full_state():
         branch="feature/mul",
         base="main",
         stage="validate",
-        round=2,
+        tokens=1234,
         fixes=1,
         pr_number=7,
         pr_url="https://example.invalid/pr/7",

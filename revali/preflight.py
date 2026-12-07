@@ -33,7 +33,14 @@ DISABLE_ENV = "REVALI_DISABLE"
 class Stop(Exception):
     """Abort the pipeline with an exit code and a message for the author."""
 
-    def __init__(self, exit_code: int, message: str, cost: float = 0.0, cost_unknown: bool = False):
+    def __init__(
+        self,
+        exit_code: int,
+        message: str,
+        cost: float = 0.0,
+        cost_unknown: bool = False,
+        tokens: int = 0,
+    ):
         self.exit_code = exit_code
         self.message = message
         self.cost = cost  # what a model session spent before it failed; 0.0 when none ran
@@ -41,6 +48,8 @@ class Stop(Exception):
         # the login before a key session that timed out; PR #137 round 2 F7); 0.0 with
         # nothing known reads as unknown too, as before
         self.cost_unknown = cost_unknown
+        # tokens a session in it used that its engine cannot price (0 for a priced one)
+        self.tokens = tokens
         super().__init__(message)
 
 
@@ -89,15 +98,24 @@ class Context:
 
 
 def check_engines(cfg: Config) -> List[str]:
-    """Both roles must name an engine revali implements, before anything is pushed."""
+    """Both roles must name an engine revali implements, and a token budget only for an
+    engine that can hold a session to one, before anything is pushed."""
     from revali import engines  # local: engines imports Stop from this module
 
     problems: List[str] = []
     for role in ("review", "validate"):
         try:
-            engines.for_role(cfg, role)
+            engine = engines.for_role(cfg, role)
         except ConfigError as exc:
             problems.extend("%s.engine: %s" % (role, p) for p in exc.problems)
+            continue
+        budget = getattr(cfg, role).budget_tokens
+        if budget > 0 and not engine.token_budget:
+            problems.append(
+                "%s.budget_tokens is %d, but the %s engine cannot hold a session to a token "
+                "budget (it holds it to %s.budget_usd); set %s.budget_tokens = 0"
+                % (role, budget, engine.name, role, role)
+            )
     return problems
 
 

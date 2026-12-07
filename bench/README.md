@@ -24,8 +24,8 @@ the run before anything starts.
 `--dry-run` does everything up to the session for each case (clone, isolate, configuration,
 prompt, written to `<case>/prompt.md`), spends nothing and needs no budget; each case is
 `ready`, `error` or `malformed` (a case directory that does not load), or `not-run` when the
-check of the sessions' scope (below) stops it and the cases after it, and exit 1 means one
-is not ready. Run it after adding a case.
+check of the sessions' scope or an `--effort` its review engine does not take (below)
+stops it and the cases after it, and exit 1 means one is not ready. Run it after adding a case.
 
 `--cases` may be given more than once; the cases of every directory run under one budget,
 and a case name found in two directories stops the run before anything starts.
@@ -39,9 +39,11 @@ session that fails still costs what it spent, and that counts; one that fails wi
 what it spent (a timeout, output that is not JSON) counts as its whole cap against the
 budget, and its line says the cost is unknown. `--model` sets the reviewer model for every
 case; without it the case repository's own configuration chooses, as `revali run` would.
-`--effort` (`low`, `medium`, `high`, `xhigh` or `max`, the levels the claude engine takes)
-does the same for `[review] effort`, replacing a case's own `revali.toml` too; any other
-value is a usage error. Each case's line and its entry in `results.json` (`effort`) give
+`--effort` (any level a review engine takes: `low`, `medium`, `high`, `xhigh` or `max`
+with the claude engine) does the same for `[review] effort`, replacing a case's own
+`revali.toml` too; any other value is a usage error, and a case whose review engine does
+not take the level is not run, and neither are the cases after it (`--effort <level>:
+the <engine> engine of case <name> takes ...`). Each case's line and its entry in `results.json` (`effort`) give
 the effort its session ran at, `--dry-run` included.
 `--user-context` / `--no-user-context` and `--cache-ttl 5m|default` do the same for
 `[review] user_context` and `[review] cache_ttl` ([configuration.md](../docs/configuration.md)):
@@ -96,7 +98,7 @@ directory.
 against it before the first new session. The model, effort, session scope (`--user-context`,
 `--cache-ttl`), session cap, line margin and case directories come from `results.json` (a
 file written before `--effort` or the session scope existed resumes as one that gave none,
-and a recorded `--effort` the claude engine does not take is refused,
+and a recorded `--effort` no review engine takes is refused,
 since a resume passes it to every session); given on the command line they must match it, and so
 must `PROMPT_VERSION`, or the run is refused before anything starts (a set measured with two
 settings has no single rate). `--out` and `--dry-run` cannot go with `--resume`. The case

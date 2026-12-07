@@ -273,6 +273,17 @@ overloaded, stops the run instead
 effort level the Reviewer and the diagnosis session run at: `low`, `medium`, `high`,
 `xhigh` or `max` with the claude engine (`claude --effort`; revali passes the value on
 as written and does not check it).
+`[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
+session in tokens, for an engine that reports tokens but no price; such an engine
+stops the session past the cap, as `budget_usd` does for a priced one. The claude
+engine prices its sessions and holds them to `budget_usd`, so a value above 0 for a
+role on the claude engine is a configuration error that `preflight` and `run` report
+with the role and the engine. A negative value is an error too. The tokens such
+sessions report are counted per round and validation and for the branch; when the
+count is above 0, `READY TO MERGE`, `revali status`, the merge summary, the PR's round
+comment, a `run: tokens without a price` line before `run.log`'s `run: timing` line, the history
+row and `revali stats` show it as tokens without a price. At 0 none of them mentions
+tokens.
 `[engines.claude] helper_prefix` (default `claude-haiku`) tells which rows
 of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is

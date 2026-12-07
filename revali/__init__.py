@@ -3,12 +3,13 @@
 NAME = "revali"
 VERSION = "0.9.0"
 CONFIG_VERSION = 1
+# 13: `tokens` (the state's and each round's and validation's), `round` removed;
 # 12: `api_key_sessions`, `api_key_cost_usd`; 11: `validated_sha`; 10: stage `closed`,
 # `merged_outside`
-STATE_VERSION = 12
+STATE_VERSION = 13
 # bumped when the reviewer's prompt as revali renders it, its schema or a checklist changes: a
 # file under prompts/, schemas/ or checklists/, or the code that fills the prompt
-PROMPT_VERSION = "23"
+PROMPT_VERSION = "24"
 
 # Exit codes shared by every subcommand.
 EXIT_OK = 0  # done / ready to merge

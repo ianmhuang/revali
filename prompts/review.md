@@ -60,7 +60,7 @@ $bounce_section
 9. You may read any file in the repository and run read-only git commands
    (`git diff`, `git log`, `git show`), one plain git command per call: no
    `cd`, `&&`, or pipes, since anything else is denied by the allowlist.
-   Read files with the Read tool. Do not run the tests. Do not modify
+   Read files with your file tools. Do not run the tests. Do not modify
    anything outside `$test_dir/`.
 
 ## Severity

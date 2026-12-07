@@ -63,7 +63,6 @@ class State:
     branch: str = ""
     base: str = ""
     stage: str = "preflight"
-    round: int = 0
     fixes: int = 0
     pr_number: int = 0
     pr_url: str = ""
@@ -93,6 +92,8 @@ class State:
     # subscription hit its usage limit, and what they cost (in cost_usd too; STATE_VERSION 12)
     api_key_sessions: int = 0
     api_key_cost_usd: float = 0.0
+    # tokens of the sessions whose engine reports no price (not in cost_usd; STATE_VERSION 13)
+    tokens: int = 0
     models_used: List[str] = field(default_factory=list)
     fallback: bool = False
     no_tests: bool = False
@@ -240,6 +241,16 @@ def api_key_text(sessions: int, cost: float) -> str:
 def api_key_line(state: State) -> str:
     """`api_key_text` for the branch's sessions on the API key."""
     return api_key_text(state.api_key_sessions, state.api_key_cost_usd)
+
+
+def tokens_text(tokens: int) -> str:
+    """`tokens without a price: 1,234,567`; "" for none."""
+    return "tokens without a price: {:,}".format(tokens) if tokens else ""
+
+
+def tokens_line(state: State) -> str:
+    """`tokens_text` for the branch's sessions on an engine that reports no price."""
+    return tokens_text(state.tokens)
 
 
 def add_api_key_spend(state: State, spend) -> bool:
