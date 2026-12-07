@@ -21,6 +21,9 @@ DEFAULTS_FILE = os.path.join(TOOL_ROOT, "defaults.toml")
 PROJECT_FILE = "revali.toml"
 USER_DIR_ENV = "REVALI_HOME"
 SECTIONS = ("project", "review", "validate", "merge", "paths", "pr", "engines")
+# what `[engines.<name>] api_key_env` may hold: a variable's name. An API key is longer and
+# has dashes, so a key pasted there is refused without being echoed.
+ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 PLATFORM_DEFAULTS_KEY = "platform"  # [validate.platform] in defaults.toml
 RUNNERS = ("wsl", "local", "ssh")
 USER_TOP_KEYS = ("checklist", "history_path")
@@ -624,6 +627,14 @@ def parse_project_config(
     for ename, eng in engines.items():
         if not eng.tiers:
             problems.append("engines.%s.tiers must list at least one tier" % ename)
+        if eng.api_key_env and not ENV_NAME_RE.match(eng.api_key_env):
+            # the value is not repeated: a key pasted in place of its variable's name must
+            # not reach the logs (PR #137 round 1 F1)
+            problems.append(
+                "engines.%s.api_key_env must be the name of an environment variable (a letter "
+                "or underscore, then letters, digits or underscores, at most 64), not the key "
+                "itself" % ename
+            )
     if review.strategy != "prompt":
         problems.append(
             "review.strategy '%s' is not available in this version (use 'prompt')" % review.strategy

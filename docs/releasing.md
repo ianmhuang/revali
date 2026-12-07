@@ -72,7 +72,9 @@ or answers outside the schema, marks its document `error` and the audit goes on 
 next one; a failed session that reported no cost (a timeout) is charged its cap. A session
 stopped by its model's usage limit or by an overloaded model ends its document as `error`,
 charged what it reported, and leaves the documents after it `not-run`; `--resume` after the
-reset, or later, runs them. The auditor has no auto fallback, like the Reviewer
+reset, or later, runs them. With `[engines.claude] api_key_env` naming a variable that holds
+an API key, a usage limit does not stop the audit: the session runs again on the key, a line
+says so, and the later documents start on the key ([docs/configuration.md](configuration.md)). The auditor has no auto fallback, like the Reviewer
 ([docs/configuration.md](configuration.md)): with the default
 `[review] fallback_model = "auto"` it runs on its model only; a fallback model named
 there is used as written.

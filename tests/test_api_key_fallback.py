@@ -3,7 +3,9 @@ limit runs again on the API key `[engines.claude] api_key_env` names, and the re
 process's sessions start on it. Black box through `revali run --foreground` with the fake gh,
 claude and runner, plus the engine itself for what the tools share with a run."""
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import unittest
@@ -14,6 +16,7 @@ from revali.engines import claude as claude_engine
 from revali.engines.base import EngineRequest, UsageLimit
 from revali.preflight import Stop
 from revali.state import State
+from tests import test_doc_audit
 from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
 from tests.test_usage_limit import limit_payload
 from tests.test_validate import diagnosis
@@ -56,6 +59,9 @@ def reset_process():
 class Case(RepoCase):
     def setUp(self):
         super().setUp()
+        self.setUp_key_state()
+
+    def setUp_key_state(self):
         os.environ.pop("ANTHROPIC_API_KEY", None)  # the machine's own must not decide
         os.environ.pop(NAME, None)
         reset_process()
@@ -361,6 +367,129 @@ class StateFromBefore(Case):
         self.assertEqual((state.api_key_sessions, state.api_key_cost_usd), (0, 0.0))
         code, status = run_cli(["status"])
         self.assertNotIn("API key", status)
+
+
+class AKeyInPlaceOfItsName(Case):
+    """PR #137 round 1 F1: a value that is not a variable's name is refused, and not
+    repeated anywhere."""
+
+    def test_the_run_stops_on_the_configuration_without_echoing_it(self):
+        self.name_the_key(KEY)  # the key itself pasted into the setting
+        os.environ[NAME] = KEY
+        self.claude(claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("engines.claude.api_key_env must be the name of an environment", out)
+        self.assertNotIn(KEY, out)
+        self.assertEqual(self.fake_calls("claude"), [])
+        user_file = os.path.join(self.home, "config.toml")  # where the user pasted it
+        found = TheKeyIsWrittenNowhere.files_holding_the_key(self)
+        self.assertEqual([p for p in found if p != user_file], [])
+
+    def test_names_that_pass_and_names_that_do_not(self):
+        from revali.config import ENV_NAME_RE
+
+        for name in ("REVALI_ANTHROPIC_API_KEY", "_k", "a1", "X" * 64):
+            self.assertTrue(ENV_NAME_RE.match(name), name)
+        for name in ("X" * 65, "1ABC", "MY-KEY", "A B", "A\n", ""):
+            self.assertFalse(ENV_NAME_RE.match(name), name)
+
+
+class WhereTheLoginAttemptIsKept(unittest.TestCase):
+    """PR #137 round 1 F2"""
+
+    def test_names_with_dots(self):
+        cases = {
+            "review-r1-1.raw.json": "review-r1-1-subscription.raw.json",
+            "README.md.raw.json": "README.md-subscription.raw.json",
+            "diagnose-1-ubuntu-24.04.raw.json": "diagnose-1-ubuntu-24.04-subscription.raw.json",
+            "out.json": "out-subscription.json",
+        }
+        for raw, aside in cases.items():
+            folder = os.path.join("logs", "x")
+            self.assertEqual(
+                claude_engine.aside_path(os.path.join(folder, raw)), os.path.join(folder, aside)
+            )
+
+
+class ToolsSayItAndCountIt(Case):
+    """PR #137 round 1 F3, F4: a caller without a log (the tools) is told on standard output;
+    doc_audit counts the key; an unknown cost on the key stays unknown."""
+
+    def test_the_engine_prints_the_switch_without_a_log(self):
+        os.environ[NAME] = KEY
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            claude_engine.ClaudeEngine(_engine_cfg(NAME)).run(_request(self.tmp))
+        self.assertEqual(buf.getvalue(), "")  # no limit, nothing to say
+        self.claude(limit(cost=0.3), claude_entry(cost=0.5))
+        with contextlib.redirect_stdout(buf):
+            claude_engine.ClaudeEngine(_engine_cfg(NAME)).run(_request(self.tmp, "two"))
+        out = buf.getvalue()
+        self.assertIn(
+            "auditor: model fable hit the subscription's usage limit; running the session "
+            "again on the API key from %s" % NAME,
+            out,
+        )
+        self.assertIn("auditor: the login attempt's raw output is kept as", out)
+        self.assertNotIn(KEY, out)
+
+    def test_an_unknown_cost_on_the_key_stays_unknown(self):
+        os.environ[NAME] = KEY
+        self.claude(limit(cost=0.3), {"exit": 1, "raw_stdout": "not json", "write_tests": False})
+        with self.assertRaises(Stop) as caught:
+            claude_engine.ClaudeEngine(_engine_cfg(NAME)).run(_request(self.tmp))
+        self.assertEqual(caught.exception.cost, 0.0)
+        self.assertIn("the session ran on the API key from %s" % NAME, caught.exception.message)
+
+    def test_a_known_cost_on_the_key_adds_the_login_attempt(self):
+        os.environ[NAME] = KEY
+        self.claude(limit(cost=0.3), claude_entry(is_error=True, exit=1, cost=0.2))
+        with self.assertRaises(Stop) as caught:
+            claude_engine.ClaudeEngine(_engine_cfg(NAME)).run(_request(self.tmp))
+        self.assertAlmostEqual(caught.exception.cost, 0.5)
+
+
+class DocAuditOnTheKey(test_doc_audit.AuditCase):
+    """PR #137 round 1 F3: the audit goes on after the limit, says so and counts the key."""
+
+    def setUp(self):
+        super().setUp()
+        Case.setUp_key_state(self)
+        Case.name_the_key(self)
+        os.environ[NAME] = KEY
+
+    def test_the_rest_runs_on_the_key_and_the_summary_counts_it(self):
+        self.claude(
+            limit(cost=0.4),
+            claude_entry(test_doc_audit.answer(), write_tests=False, cost=0.5),
+            claude_entry(test_doc_audit.answer(), write_tests=False, cost=0.25),
+        )
+        code, out = self.run_audit("--budget-usd", "10", "--only", "README.md", "CONVENTIONS.md")
+        _, by_doc = self.results()
+        self.assertEqual(by_doc["README.md"]["status"], "done", out)
+        self.assertAlmostEqual(by_doc["README.md"]["cost"], 0.9)
+        self.assertEqual(by_doc["CONVENTIONS.md"]["status"], "done")
+        self.assertEqual(Case.keys(self), ["", DIGEST, DIGEST])
+        self.assertIn("running the session again on the API key from %s" % NAME, out)
+        self.assertIn("API key: 2 sessions, $0.75", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "README.md-subscription.raw.json")))
+        self.assertNotIn(KEY, out)
+
+
+class TimingStaysLast(Case):
+    """PR #137 round 1 F5"""
+
+    def test_the_key_line_comes_before_the_timing_line(self):
+        self.name_the_key()
+        os.environ[NAME] = KEY
+        self.claude(limit(), claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        with open(os.path.join(self.rdir(), "logs", "revali.log"), encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+        self.assertIn("run: timing", lines[-1])
+        self.assertIn("run: API key: 1 session, $0.50", lines[-2])
 
 
 class Docs(unittest.TestCase):

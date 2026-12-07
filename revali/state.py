@@ -230,16 +230,16 @@ def cost_per_round(state: State) -> str:
     return line
 
 
-def api_key_line(state: State) -> str:
-    """`API key: 2 sessions, $1.20` when any session of the branch ran on the API key, else
-    ""."""
-    if not state.api_key_sessions:
+def api_key_text(sessions: int, cost: float) -> str:
+    """`API key: 2 sessions, $1.20`; "" for no session."""
+    if not sessions:
         return ""
-    return "API key: %d session%s, $%.2f" % (
-        state.api_key_sessions,
-        "" if state.api_key_sessions == 1 else "s",
-        state.api_key_cost_usd,
-    )
+    return "API key: %d session%s, $%.2f" % (sessions, "" if sessions == 1 else "s", cost)
+
+
+def api_key_line(state: State) -> str:
+    """`api_key_text` for the branch's sessions on the API key."""
+    return api_key_text(state.api_key_sessions, state.api_key_cost_usd)
 
 
 def add_api_key_spend(state: State, spend) -> bool:

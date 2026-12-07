@@ -47,7 +47,12 @@ sys.path.insert(0, ROOT)
 
 from revali import PROMPT_VERSION, VERSION, gitops  # noqa: E402
 from revali.config import CACHE_TTLS  # noqa: E402
-from revali.engines.base import ModelUnavailable, loop_advice, loop_stopped  # noqa: E402
+from revali.engines.base import (  # noqa: E402
+    ModelUnavailable,
+    loop_advice,
+    loop_stopped,
+    take_api_key_spend,
+)
 from revali.engines.claude import EFFORTS  # noqa: E402
 from revali.preflight import (  # noqa: E402
     Stop,
@@ -56,7 +61,7 @@ from revali.preflight import (  # noqa: E402
     session_scope_problems,
 )
 from revali.review import CHANGES_REQUESTED, build_prompt, spawn_reviewer  # noqa: E402
-from revali.state import State, safe_branch, write_json_atomic  # noqa: E402
+from revali.state import State, api_key_text, safe_branch, write_json_atomic  # noqa: E402
 
 CASES_DIR = os.path.join(ROOT, "bench", "cases")
 CASE_FILE = "case.toml"
@@ -905,6 +910,9 @@ def main(argv=None) -> int:
             out_dir,
         )
     )
+    keyed = api_key_text(*take_api_key_spend())  # sessions billed to the API key (M3.53)
+    if keyed:
+        print(keyed)
     ok = all(r.outcome in ("caught-strict", "caught-loose", "missed") for r in results)
     return 0 if ok else 1
 

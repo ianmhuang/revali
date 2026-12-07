@@ -39,9 +39,14 @@ sys.path.insert(0, ROOT)
 from revali import VERSION, docgraph, engines, gitops, models, procs  # noqa: E402
 from revali.config import ConfigError, load_project_config, load_user_config  # noqa: E402
 from revali.engines import EngineRequest  # noqa: E402
-from revali.engines.base import ModelUnavailable, loop_advice, loop_stopped  # noqa: E402
+from revali.engines.base import (  # noqa: E402
+    ModelUnavailable,
+    loop_advice,
+    loop_stopped,
+    take_api_key_spend,
+)
 from revali.preflight import Stop  # noqa: E402
-from revali.state import write_json_atomic  # noqa: E402
+from revali.state import api_key_text, write_json_atomic  # noqa: E402
 
 PROMPT = os.path.join(HERE, "doc_audit_prompt.txt")
 SCHEMA = os.path.join(HERE, "doc_audit.schema.json")
@@ -568,6 +573,9 @@ def _main(args) -> int:
     _write(os.path.join(out, SUMMARY), summary(final, spent, budget))
     code, line = verdict(final)
     print("%s; spent $%.2f; see %s" % (line, spent, os.path.join(out, SUMMARY)))
+    keyed = api_key_text(*take_api_key_spend())  # sessions billed to the API key (M3.53)
+    if keyed:
+        print(keyed)
     return code
 
 

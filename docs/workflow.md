@@ -134,7 +134,10 @@ review round, the cost of each round (`cost per round: r1 $4.10, r2 $2.30`, then
 ended without a round, when there are any; READY TO MERGE and the `merge` summary print
 the same line) and `tests: commit` or `tests: archive`: the mode its rounds run
 in, fixed for the branch (`[review] tests` in
-[docs/configuration.md](configuration.md)).
+[docs/configuration.md](configuration.md)). When any of the branch's sessions ran on the API
+key `[engines.claude] api_key_env` names, `status` and READY TO MERGE also print
+`API key: <n> session(s), $<cost>`, and so does the `run:` line before the timing line that
+ends each run's log.
 
 The stage in `state.json` moves like this; `wait` returns the exit code of the
 stage a run ended in, `status` prints the stage, and [docs/files.md](files.md) says

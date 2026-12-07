@@ -56,15 +56,46 @@ def forget_api_key() -> None:
     _on_key.clear()
 
 
-def _keep_aside(raw_path: str) -> None:
-    """Move the login attempt's raw output beside the path the next attempt writes:
-    `review-r1-1.raw.json` -> `review-r1-1-subscription.raw.json`."""
-    folder, base = os.path.split(raw_path)
-    stem, dot, rest = base.partition(".")
+RAW_SUFFIX = ".raw.json"
+
+
+def aside_path(raw_path: str) -> str:
+    """Where the login attempt's raw output is kept: `<name>.raw.json` ->
+    `<name>-subscription.raw.json`, whatever dots `<name>` holds (`README.md.raw.json`,
+    a platform `ubuntu-24.04`); another file name gets `-subscription` before its extension."""
+    if raw_path.endswith(RAW_SUFFIX):
+        return raw_path[: -len(RAW_SUFFIX)] + "-subscription" + RAW_SUFFIX
+    root, ext = os.path.splitext(raw_path)
+    return root + "-subscription" + ext
+
+
+def _say(log: Optional[RunLog], role: str, msg: str) -> None:
+    """A line about the key: in the run's log, or on standard output for a caller without
+    one (tools/doc_audit.py, tools/review_bench.py), so a switch to billed credits is never
+    silent."""
+    if log:
+        log.stage(role, msg)
+    else:
+        print("%s: %s" % (role, msg), flush=True)
+
+
+def _keep_aside(raw_path: str, log: Optional[RunLog], role: str) -> None:
+    """Move the login attempt's raw output to `aside_path` before the next attempt writes
+    `raw_path`; say where it went, or why it could not move."""
+    if not os.path.exists(raw_path):
+        return
+    aside = aside_path(raw_path)
     try:
-        os.replace(raw_path, os.path.join(folder, stem + "-subscription" + dot + rest))
-    except OSError:
-        pass  # nothing written, or it cannot move: the next attempt overwrites it
+        os.replace(raw_path, aside)
+    except OSError as exc:
+        _say(
+            log,
+            role,
+            "the login attempt's raw output could not be kept (%s); the next "
+            "attempt overwrites %s" % (exc, raw_path),
+        )
+        return
+    _say(log, role, "the login attempt's raw output is kept as %s" % aside)
 
 
 def failure_message(
@@ -194,12 +225,12 @@ class ClaudeEngine(Engine):
         name = self.cfg.api_key_env
         key = os.environ.get(name, "") if name else ""
         if key and _on_key.is_set():
-            if log:
-                log.stage(
-                    request.role,
-                    "on the API key from %s (the subscription hit its usage limit earlier in "
-                    "this process)" % name,
-                )
+            _say(
+                log,
+                request.role,
+                "on the API key from %s (the subscription hit its usage limit earlier in this "
+                "process)" % name,
+            )
             return self._run_on_key(request, log, name, key, 0.0)
         try:
             return self._run_once(request, log)
@@ -216,13 +247,13 @@ class ClaudeEngine(Engine):
                     stop.cost,
                 ) from stop
             _on_key.set()
-            if log:
-                log.stage(
-                    request.role,
-                    "model %s hit the subscription's usage limit; running the session again on "
-                    "the API key from %s" % (request.model, name),
-                )
-            _keep_aside(request.raw_path)
+            _say(
+                log,
+                request.role,
+                "model %s hit the subscription's usage limit; running the session again on the "
+                "API key from %s" % (request.model, name),
+            )
+            _keep_aside(request.raw_path, log, request.role)
             return self._run_on_key(request, log, name, key, stop.cost)
 
     def _run_on_key(
@@ -243,14 +274,19 @@ class ClaudeEngine(Engine):
                 stop.raw_path,
                 stop.cost + spent,
             ) from stop
-        except SessionCancelled as stop:
+        except SessionCancelled:
             note_api_key_session(0.0)  # it reported nothing, so its own cost is not known
-            stop.cost = spent
             raise
         except Stop as stop:
             note_api_key_session(stop.cost)
+            # 0.0 is "not known" (a timeout, unreadable output): adding the login attempt's
+            # cost would make it look known, and a caller that charges an unknown session its
+            # cap (tools/doc_audit.py) would stop charging the part the key billed
+            # (PR #137 round 1 F4)
             raise Stop(
-                stop.exit_code, "%s (%s)" % (stop.message, where), cost=stop.cost + spent
+                stop.exit_code,
+                "%s (%s)" % (stop.message, where),
+                cost=stop.cost + spent if stop.cost else 0.0,
             ) from stop
         note_api_key_session(result.cost)
         result.cost += spent
