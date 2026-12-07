@@ -38,15 +38,19 @@ SHELL_BANNED_WORDS = ("--output", "--output-directory", "--no-index")
 PATH_KEY_PARTS = ("path", "dir", "cwd")
 
 
-def _path_args(args: dict) -> list:
-    """Every non-empty string argument whose name says it is a location."""
-    found = []
+def _path_args(args: dict) -> tuple:
+    """The arguments whose name says they are a location: the non-empty strings, and the
+    names of those holding a list or a table, which cannot be checked as one path."""
+    found, unchecked = [], []
     for key, value in args.items():
-        key = str(key).lower()
-        named = any(part in key for part in PATH_KEY_PARTS) or key.endswith("file")
-        if named and isinstance(value, str) and value.strip():
+        lower = str(key).lower()
+        if not (any(part in lower for part in PATH_KEY_PARTS) or lower.endswith("file")):
+            continue
+        if isinstance(value, str) and value.strip():
             found.append(value)
-    return found
+        elif isinstance(value, (list, tuple, dict)):
+            unchecked.append(str(key))
+    return found, unchecked
 
 
 def _norm(path: str) -> str:
@@ -58,11 +62,22 @@ def _norm(path: str) -> str:
 
 
 def _inside(path: str, folder: str) -> bool:
+    """Whether `path` lies in `folder`. Raises ValueError when either cannot be resolved
+    (a character the file system cannot take); a path on another drive is not inside."""
+    path, folder = _norm(path), _norm(folder)
     try:
-        path, folder = _norm(path), _norm(folder)
         return os.path.commonpath([path, folder]) == folder
     except ValueError:  # another drive on Windows
         return False
+
+
+def _in_any(path: str, folders: list, unknown: bool) -> bool:
+    """Whether `path` lies in one of `folders`; `unknown` when that cannot be told, so each
+    caller fails closed: True for the hidden directories, False for the allowed ones."""
+    try:
+        return any(_inside(path, folder) for folder in folders)
+    except ValueError:
+        return unknown
 
 
 def _resolve(path: str, workspace: str) -> str:
@@ -112,9 +127,16 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
         if word.startswith("~") or "=~" in word or ":~" in word:
             return "revali policy: a command may not name the home directory (%s)" % word
         target = _resolve(word, workspace)
-        if not _inside(target, workspace) or any(_inside(target, h) for h in hidden):
+        if not _in_any(target, [workspace], False) or _in_any(target, hidden, True):
             return "revali policy: a command may name only paths inside the repository: %s" % word
     return ""
+
+
+def _same_dir(path: str, workspace: str) -> bool:
+    try:
+        return _norm(_resolve(path, workspace)) == _norm(workspace)
+    except ValueError:
+        return False
 
 
 def decide(name: str, args: dict, policy: dict) -> str:
@@ -122,15 +144,25 @@ def decide(name: str, args: dict, policy: dict) -> str:
     args = args if isinstance(args, dict) else {}
     workspace = policy.get("workspace") or os.getcwd()
     hidden = policy.get("hidden") or []
+    paths, unchecked = _path_args(args)
+    if unchecked and (name == SHELL_TOOL or name in READ_TOOLS or name in WRITE_TOOLS):
+        return "revali policy: %s must be a single path" % ", ".join(unchecked)
     if name == SHELL_TOOL:
+        # the words of a command are checked from the workspace, so it runs there only
+        for path in paths:
+            if not _same_dir(path, workspace):
+                return "revali policy: a command runs in the repository only, not in %s" % path
         return _command(args.get("CommandLine") or args.get("command"), policy, workspace, hidden)
-    paths = _path_args(args)
     if name in READ_TOOLS or name in WRITE_TOOLS:
         if any(NUL in p for p in paths):
             return "revali policy: a path may not hold a NUL character"
+        # a path the tool may expand to the home directory, which the check cannot follow
+        tilde = next((p for p in paths if p.strip().startswith("~")), None)
+        if tilde is not None:
+            return "revali policy: a path may not start with ~ (%s)" % tilde
     if name in READ_TOOLS:
         for path in paths:
-            if any(_inside(_resolve(path, workspace), h) for h in hidden):
+            if _in_any(_resolve(path, workspace), hidden, True):
                 return "revali policy: %s is outside what this session may read" % path
         return ""
     if name in WRITE_TOOLS:
@@ -141,7 +173,7 @@ def decide(name: str, args: dict, policy: dict) -> str:
         dirs = policy.get("may_write") or []
         for path in paths:
             target = _resolve(path, workspace)
-            if not any(_inside(target, d) for d in dirs) or any(_inside(target, h) for h in hidden):
+            if not _in_any(target, dirs, False) or _in_any(target, hidden, True):
                 return "revali policy: files may be written only under %s" % ", ".join(
                     _shown(d, workspace) for d in dirs
                 )
@@ -165,7 +197,7 @@ def _read_call() -> tuple:
     platform's code page."""
     try:
         call = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
-    except (OSError, ValueError, AttributeError):
+    except Exception:  # RecursionError on deep nesting included: no call read is a denial
         call = {}
     tool = call.get("toolCall") if isinstance(call, dict) else None
     tool = tool if isinstance(tool, dict) else {}

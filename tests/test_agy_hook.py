@@ -261,6 +261,60 @@ class Decide(HookCase):
             reason = self.decide("write_file", {"Path": os.path.join(self.ws, "TESTS", "t.py")})
             self.assertEqual(reason, "")
 
+    def test_a_command_runs_in_the_workspace_only(self):
+        """Round 2 F7: the words of a command are checked from the workspace, so a working
+        directory anywhere else is refused."""
+        line = "git diff antigravity-oauth-token policy.json"
+        for cwd in (self.home, "tests", "..", os.path.join(self.tmp, "x")):
+            for key in ("Cwd", "WorkingDirectory", "cwd"):
+                reason = self.decide("run_command", {"CommandLine": line, key: cwd})
+                self.assertIn("runs in the repository only", reason, (key, cwd))
+        for cwd in (self.ws, ".", "tests/.."):
+            args = {"CommandLine": "git diff", "Cwd": cwd}
+            self.assertEqual(self.decide("run_command", args), "", cwd)
+        args = {"CommandLine": "git diff", "Cwd": "a" + agy_hook.NUL}
+        self.assertNotEqual(self.decide("run_command", args), "")
+
+    def test_a_location_that_is_not_one_string(self):
+        """Round 2 follow-up: a list or a table under a location's name cannot be checked as
+        one path; a flag or a number under such a name is not a location."""
+        token = os.path.join(self.home, "token")
+        for tool, args in (
+            ("read_file", {"Paths": [token]}),
+            ("list_dir", {"Path": ".", "DirectoryPaths": ["a", token]}),
+            ("write_file", {"Path": "tests/t.py", "TargetFile": {"a": token}}),
+            ("run_command", {"CommandLine": "git diff", "Cwd": [self.ws]}),
+        ):
+            self.assertIn("must be a single path", self.decide(tool, args), (tool, args))
+        for args in ({"Path": "a.py", "IsDirectory": True}, {"Path": "a.py", "MaxDirDepth": 3}):
+            self.assertEqual(self.decide("list_dir", args), "", args)
+
+    def test_a_file_tool_path_that_starts_with_a_tilde(self):
+        """Round 2 follow-up: agy may expand ~ to the session home; the check cannot follow."""
+        for tool, path in (
+            ("read_file", "~/.ssh/id_rsa"),
+            ("list_dir", "~"),
+            ("grep_search", " ~/x"),
+            ("write_file", "~/tests/t.py"),
+        ):
+            self.assertIn("may not start with ~", self.decide(tool, {"Path": path}), path)
+        self.assertEqual(self.decide("read_file", {"Path": "src/a~b.py"}), "")
+
+    def test_a_path_that_cannot_be_resolved_fails_closed(self):
+        """Round 2 follow-up: when a path cannot be resolved (a character the file system
+        cannot take raises ValueError), it counts as hidden and as outside every allowed
+        directory."""
+        with mock.patch.object(agy_hook, "_norm", side_effect=ValueError("cannot encode")):
+            self.assertIn("outside", self.decide("read_file", {"Path": "a.py"}))
+            self.assertIn("only under", self.decide("write_file", {"Path": "tests/t.py"}))
+            reason = self.decide("run_command", {"CommandLine": "git diff a.py"})
+            self.assertIn("inside the repository", reason)
+            reason = self.decide("run_command", {"CommandLine": "git diff", "Cwd": "."})
+            self.assertIn("runs in the repository only", reason)
+        # a path on another drive is not inside, and that is no error
+        with mock.patch.object(agy_hook.os.path, "commonpath", side_effect=ValueError("drive")):
+            self.assertEqual(self.decide("read_file", {"Path": "a.py"}), "")
+
     def test_read_only_session(self):
         inside = os.path.join(self.ws, "tests", "t.py")
         for tool in agy_hook.WRITE_TOOLS:
@@ -369,6 +423,16 @@ class Script(HookCase):
         path = self.write_policy()
         nul = {"toolCall": {"name": "read_file", "args": {"Path": "a" + agy_hook.NUL}}}
         self.assertEqual(self.run_hook(nul, path)["decision"], "deny")
+
+    def test_a_call_nested_too_deep(self):
+        """Round 2 F8: json.loads raises RecursionError on deep nesting; still a denial."""
+        path = self.write_policy()
+        deep = '{"toolCall": {"name": "read_file", "args": {"Path": %s}}}' % (
+            "[" * 200000 + "]" * 200000
+        )
+        out = self.run_hook(deep, path)
+        self.assertEqual(out["decision"], "deny")
+        self.assertEqual(len(self.denials()), 1)
 
     def test_the_call_is_read_as_utf8(self):
         """Round 1 F5: the call is UTF-8 whatever the platform's code page; a path with a
