@@ -25,7 +25,7 @@ settings recorded there: cases with a result are kept, the others run. Without c
 runs the cases the run was started on (every case of the case directories when it named
 none), and the cases a resume names join them. Before a case's session the sessions' scope
 is checked as `revali run` checks it (docs/configuration.md); a problem leaves that case and
-the later ones not-run.
+the later ones not-run, and so does an --effort the case's review engine does not take.
 """
 
 import argparse
@@ -361,9 +361,12 @@ def _run_in(
         if args.model:
             ctx.cfg.review.model = args.model
         if args.effort:  # replaces the case's own, as --model does
-            ctx.cfg.review.effort = args.effort
+            ctx.cfg.review.effort = known["effort"] = args.effort
             takes = engines.for_role(ctx.cfg, "review").efforts
-            if args.effort not in takes:  # the levels of every engine are offered
+            # argparse offers the levels of every engine; a case whose engine does not
+            # take the level stops the run there, as a session-scope problem does: the
+            # level was a mistake for this set, and nothing is spent on the cases after it
+            if args.effort not in takes:
                 stop = "--effort %s: the %s engine of case %s takes %s" % (
                     args.effort,
                     ctx.cfg.review.engine,

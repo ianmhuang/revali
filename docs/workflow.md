@@ -137,7 +137,9 @@ in, fixed for the branch (`[review] tests` in
 [docs/configuration.md](configuration.md)). When any of the branch's sessions ran on the API
 key `[engines.claude] api_key_env` names, `status` and READY TO MERGE also print
 `API key: <n> session(s), $<cost>`, and so does the `run:` line before the timing line that
-ends each run's log.
+ends each run's log. When any of them ran on an engine that reports tokens but no price,
+`status`, READY TO MERGE, the `merge` summary and a `run:` line before the timing line
+also print `tokens without a price: <n>`.
 
 The stage in `state.json` moves like this; `wait` returns the exit code of the
 stage a run ended in, `status` prints the stage, and [docs/files.md](files.md) says

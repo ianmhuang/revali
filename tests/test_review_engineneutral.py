@@ -61,19 +61,19 @@ class Case(RepoCase):
         with open(paths[0], encoding="utf-8") as fh:
             return fh.read()
 
-    def test_commit(self):
+    def reviewer_commit(self):
         commits = State.load(self.rdir()).test_commits
         self.assertEqual(len(commits), 1, commits)
         return commits[0]
 
     def message_lines(self):
-        body = git(["show", "-s", "--format=%B", self.test_commit()], self.repo)
+        body = git(["show", "-s", "--format=%B", self.reviewer_commit()], self.repo)
         return [ln for ln in body.splitlines() if ln.strip()]
 
     def trailer(self, key):
         """The value git itself reads for the trailer `key` of the test commit."""
         fmt = "--format=%(trailers:key=" + key + ",valueonly)"
-        return git(["show", "-s", fmt, self.test_commit()], self.repo).strip()
+        return git(["show", "-s", fmt, self.reviewer_commit()], self.repo).strip()
 
     def header(self):
         """review-1.md's header: `key: value` lines up to the first heading."""

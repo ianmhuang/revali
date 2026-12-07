@@ -39,9 +39,11 @@ session that fails still costs what it spent, and that counts; one that fails wi
 what it spent (a timeout, output that is not JSON) counts as its whole cap against the
 budget, and its line says the cost is unknown. `--model` sets the reviewer model for every
 case; without it the case repository's own configuration chooses, as `revali run` would.
-`--effort` (`low`, `medium`, `high`, `xhigh` or `max`, the levels the claude engine takes)
-does the same for `[review] effort`, replacing a case's own `revali.toml` too; any other
-value is a usage error. Each case's line and its entry in `results.json` (`effort`) give
+`--effort` (any level a review engine takes: `low`, `medium`, `high`, `xhigh` or `max`
+with the claude engine) does the same for `[review] effort`, replacing a case's own
+`revali.toml` too; any other value is a usage error, and a case whose review engine does
+not take the level is not run, and neither are the cases after it (`--effort <level>:
+the <engine> engine of case <name> takes ...`). Each case's line and its entry in `results.json` (`effort`) give
 the effort its session ran at, `--dry-run` included.
 `--user-context` / `--no-user-context` and `--cache-ttl 5m|default` do the same for
 `[review] user_context` and `[review] cache_ttl` ([configuration.md](../docs/configuration.md)):
@@ -96,7 +98,7 @@ directory.
 against it before the first new session. The model, effort, session scope (`--user-context`,
 `--cache-ttl`), session cap, line margin and case directories come from `results.json` (a
 file written before `--effort` or the session scope existed resumes as one that gave none,
-and a recorded `--effort` the claude engine does not take is refused,
+and a recorded `--effort` no review engine takes is refused,
 since a resume passes it to every session); given on the command line they must match it, and so
 must `PROMPT_VERSION`, or the run is refused before anything starts (a set measured with two
 settings has no single rate). `--out` and `--dry-run` cannot go with `--resume`. The case

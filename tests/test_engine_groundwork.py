@@ -11,9 +11,12 @@ from unittest import mock
 
 from revali import EXIT_ERROR, EXIT_OK, PROMPT_VERSION, STATE_VERSION, engines
 from revali.config import load_project_config, load_user_config
+from revali.engines.base import UsageLimit
 from revali.engines.claude import EFFORTS, ClaudeEngine
+from revali.pipeline import _stop_noted
 from revali.preflight import Stop
 from revali.state import State, read_history
+from revali.validate import with_note
 from tests.helpers import ROOT, RepoCase, claude_entry, git, rmtree_force, run_cli
 from tests.test_bench_tool import BenchCase, answer, bench, finding
 
@@ -145,7 +148,9 @@ class TokensAreCounted(Case):
         lines = out.splitlines()  # the run's log, in the foreground
         timing = [i for i, ln in enumerate(lines) if "run: timing" in ln][-1]
         self.assertIn("run: " + label, lines[timing - 1])
-        self.assertIn("\ntokens: 1234\n", self.comments())  # a private repository: review-1.md
+        comment = self.comments()  # a private repository: review-1.md itself
+        self.assertIn("\ntokens: 1234\n", comment)  # the header
+        self.assertIn("APPROVE\n\n%s\n" % label, comment)  # and labelled, below the heading
         self.assertIn("tokens: 1234\n", read_file(self.rdir(), "review-1.md"))
         self.assertEqual(self.history()[-1]["tokens"], 1234)
         code, stats = run_cli(["stats"])
@@ -172,6 +177,26 @@ class TokensAreCounted(Case):
         self.assertEqual(State.load(self.rdir()).tokens, 77)
         code, status = run_cli(["status"])
         self.assertIn("tokens without a price: 77", status)
+
+
+class RebuiltStopsKeepWhatTheyCarry(unittest.TestCase):
+    """What (carry-over fix): the helpers that rebuild a stop with more text keep its
+    `cost_unknown` and `tokens`."""
+
+    def test_each_helper(self):
+        limit = UsageLimit("review", "fable", "resets at 5pm", "raw.json", 0.25)
+        limit.cost_unknown, limit.tokens = True, 99
+        plain = Stop(EXIT_ERROR, "first\nrest", cost=0.25, cost_unknown=True, tokens=99)
+        rebuilt = {
+            "with_advice": limit.with_advice("run again later"),
+            "with_note": with_note(plain, "a note"),
+            "_stop_noted": _stop_noted(plain, "a note"),
+        }
+        for name, stop in rebuilt.items():
+            with self.subTest(helper=name):
+                self.assertIsNot(stop, limit if name == "with_advice" else plain)
+                self.assertEqual((stop.cost, stop.cost_unknown, stop.tokens), (0.25, True, 99))
+        self.assertIsInstance(rebuilt["with_advice"], UsageLimit)
 
 
 class PricedSessionsReadAsBefore(Case):
@@ -273,6 +298,7 @@ class BenchEffortsFromTheEngine(BenchCase):
         self.assertNotEqual(code, 0, out)
         self.assertIn("--effort high: the claude engine of case a-default takes low", out)
         self.assertEqual(cases["a-default"]["outcome"], "not-run")
+        self.assertEqual(cases["a-default"]["effort"], "high")  # round 1 F6: recorded
         self.assertEqual(self.fake_calls("claude"), [])
 
     def cfg(self):

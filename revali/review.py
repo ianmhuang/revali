@@ -1331,9 +1331,10 @@ def render_review_md(
         "",
         "# Review round %s: %s" % (meta.get("round", "?"), verdict),
         "",
-        data.get("summary", "").strip(),
-        "",
     ]
+    if meta.get("tokens"):  # the header's count, labelled as the summary comment labels it
+        out += [tokens_text(meta["tokens"]), ""]
+    out += [data.get("summary", "").strip(), ""]
     if verdict != data.get("verdict"):
         out.append(
             "_Reviewer said %s; the verdict above follows the severity rules._\n"
