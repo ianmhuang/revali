@@ -15,7 +15,9 @@ import json
 import os
 import sys
 
-READ_TOOLS = ("read_file", "view_file", "list_dir", "grep_search", "find_by_name", "finish")
+# the tools that read or search the file system; `finish` ends the turn and reads nothing
+FILE_TOOLS = ("read_file", "view_file", "list_dir", "grep_search", "find_by_name")
+READ_TOOLS = FILE_TOOLS + ("finish",)
 WRITE_TOOLS = ("write_file", "edit_file")
 SHELL_TOOL = "run_command"
 NUL = chr(0)
@@ -177,19 +179,30 @@ def decide(name: str, args: dict, policy: dict) -> str:
         if tilde is not None:
             return "revali policy: a path may not start with ~ (%s)" % tilde
     if name in READ_TOOLS:
-        # a policy without the key reads the workspace alone; a tool without a path runs in
-        # the workspace, so that is what it reads or searches
+        # a policy without the key reads the workspace alone; a file tool without a path
+        # runs in the workspace, so that is what it reads or searches
         readable = policy.get("may_read")
         readable = [workspace] if readable is None else readable
-        for path in paths or [workspace]:
+        if paths:
+            roots = [(p, p) for p in paths]
+        elif name in FILE_TOOLS:
+            roots = [(workspace, "a %s without a path covers the whole repository, which" % name)]
+        else:
+            roots = []
+        for path, shown in roots:
             target = _resolve(path, workspace)
             if _in_any(target, hidden, True):
-                return "revali policy: %s is outside what this session may read" % path
+                return "revali policy: %s is outside what this session may read" % shown
             if not _in_any(target, readable, False):
-                return "revali policy: %s is outside the repository; read files there only" % (path)
+                return "revali policy: %s is outside the repository; read files there only" % (
+                    shown
+                )
             # a search rooted above a hidden directory would walk into it
             if _holds_any(target, hidden):
-                return "revali policy: %s holds a directory this session may not read" % path
+                return (
+                    "revali policy: %s holds a directory this session may not read; name a "
+                    "directory below it" % shown
+                )
         return ""
     if name in WRITE_TOOLS:
         if policy.get("read_only"):

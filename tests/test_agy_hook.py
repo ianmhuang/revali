@@ -1,9 +1,10 @@
 """feature/agy-hook (M3.28.3c): the PreToolUse hook of agy sessions, on its own.
 
-These tests drive `decide()` directly and run the script the way agy starts it. They use no
-engine code, so the agy engine's removability check deletes this file together with the
-engine (AC-4; feature/agy-engine-2 AC-17). feature/agy-read-limits AC-2 and AC-3 added
-the `may_read` directories and the check on a search that holds a hidden directory."""
+No engine calls the hook yet; these tests drive `decide()` directly and run the script the
+way agy will start it. They use no engine code, so the agy engine's removability check
+deletes this file together with the engine (AC-4). feature/agy-read-limits AC-2 and AC-3
+added the `may_read` directories and the check on a search that holds a hidden
+directory."""
 
 import ast
 import json
@@ -18,6 +19,8 @@ from revali.engines import agy_hook
 from tests.helpers import rmtree_force
 
 HOOK = os.path.abspath(agy_hook.__file__)
+# the reason the hidden check gives, which the workspace check does not
+HIDDEN = "outside what this session may read"
 
 
 class HookCase(unittest.TestCase):
@@ -57,13 +60,13 @@ class Decide(HookCase):
     def test_the_session_home_cannot_be_read(self):
         token = os.path.join(self.home, ".gemini", "antigravity-cli", "antigravity-oauth-token")
         for tool in ("read_file", "view_file", "list_dir", "grep_search", "find_by_name"):
-            self.assertIn("outside", self.decide(tool, {"Path": token}), tool)
-        self.assertIn("outside", self.decide("list_dir", {"Path": self.home}))
+            self.assertIn(HIDDEN, self.decide(tool, {"Path": token}), tool)
+        self.assertIn(HIDDEN, self.decide("list_dir", {"Path": self.home}))
         # reached through the workspace with ..
-        self.assertIn("outside", self.decide("read_file", {"Path": "../home/policy.json"}))
+        self.assertIn(HIDDEN, self.decide("read_file", {"Path": "../home/policy.json"}))
         # another spelling of the path argument is still checked
-        self.assertIn("outside", self.decide("read_file", {"AbsolutePath": token}))
-        self.assertIn("outside", self.decide("read_file", {"SearchPath": token}))
+        self.assertIn(HIDDEN, self.decide("read_file", {"AbsolutePath": token}))
+        self.assertIn(HIDDEN, self.decide("read_file", {"SearchPath": token}))
 
     def test_reads_stay_in_the_repository(self):
         """feature/agy-read-limits AC-2: a read outside every may_read directory is denied
@@ -113,6 +116,22 @@ class Decide(HookCase):
         self.assertIn("holds", self.decide("grep_search", {}, **policy))  # no path: the root
         self.assertEqual(self.decide("grep_search", {"Path": "repo"}, **policy), "")
         self.assertEqual(self.decide("list_dir", {"Path": self.ws}, **policy), "")
+
+    def test_finish_reads_nothing(self):
+        """feature/agy-read-limits round 1 F1: `finish` carries no path and reads nothing, so
+        a hidden directory in the workspace, a workspace above the session home or a
+        may_read without the workspace does not deny it; a file tool without a path is still
+        checked as the whole workspace."""
+        for policy in (
+            {"hidden": [os.path.join(self.ws, "private")]},
+            {"workspace": self.tmp, "may_read": [self.tmp]},
+            {"may_read": [os.path.join(self.tmp, "elsewhere")]},
+        ):
+            self.assertEqual(self.decide("finish", {}, **policy), "", policy)
+            reason = self.decide("grep_search", {}, **policy)
+            self.assertIn("a grep_search without a path covers the whole repository", reason)
+        reason = self.decide("list_dir", {}, hidden=[os.path.join(self.ws, "private")])
+        self.assertIn("holds a directory this session may not read; name a directory", reason)
 
     def test_a_root_that_cannot_be_compared_fails_closed(self):
         """feature/agy-read-limits AC-3: when it cannot be told whether a root holds the
@@ -295,7 +314,7 @@ class Decide(HookCase):
             {"Path": "a.py", "Cwd": self.home},
             {"Path": "a.py", "TargetFile": token},
         ):
-            self.assertIn("outside", self.decide("read_file", args), args)
+            self.assertIn(HIDDEN, self.decide("read_file", args), args)
         for args in (
             {"Path": "tests/t.py", "TargetFile": "setup.py"},
             {"Path": "tests/t.py", "file_path": "src/a.py"},
@@ -323,7 +342,7 @@ class Decide(HookCase):
         """Round 1 F4: macOS ignores case, so the hidden check does too there."""
         token = os.path.join(self.tmp, "HOME", "token")
         with mock.patch.object(agy_hook.sys, "platform", "darwin"):
-            self.assertIn("outside", self.decide("read_file", {"Path": token}))
+            self.assertIn(HIDDEN, self.decide("read_file", {"Path": token}))
             reason = self.decide("write_file", {"Path": os.path.join(self.ws, "TESTS", "t.py")})
             self.assertEqual(reason, "")
 
