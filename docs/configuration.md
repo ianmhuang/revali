@@ -366,7 +366,9 @@ when its running count passes the budget. On agy:
   (`gemini-4-carbon` at `medium` is `gemini-4-carbon-medium`); the message names the
   efforts agy lists for that model. A model written with its effort in the id
   (`gemini-4-neon-xhigh`) is refused: write `gemini-4-neon` and set the role's `effort`,
-  which revali always passes as `--effort`. The run log notes agy's version.
+  which revali passes as `--effort`. A model agy lists without effort levels
+  (`gemini-pro-orchestrator`) runs with the role's `effort = ""`, which passes no
+  `--effort`; with a level set, preflight says so. The run log notes agy's version.
 - A turn that agy itself ends on a permission refusal, with no answer, is resumed once in
   the same conversation; a second such end stops the session. The timeout is the session's:
   the resumed turn gets what is left of it.

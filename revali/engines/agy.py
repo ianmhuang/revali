@@ -401,7 +401,7 @@ class AgyEngine(Engine):
         if level:
             problems.append(
                 "the %s's model %s carries its effort in the id; write %s and set that role's "
-                'effort = "%s" (revali always passes --effort)'
+                'effort = "%s" (revali passes the effort as --effort)'
                 % (role, model, model[: -len(level) - 1], level)
             )
         else:
