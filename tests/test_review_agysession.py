@@ -14,6 +14,9 @@ reads and writes with (F1), the timeout is the session's and not each turn's (F2
 that stays is reported, without its token copy (F3), a token agy echoes is taken out of the
 raw output and the error (F5), the effort is always passed (F6), and an `AGY_ERROR` line
 stops the session even beside an answer (F7).
+
+Round 3 adds round 2's F3: a home that stays after a failure while it is being filled,
+before agy starts, is reported too, without its token copy.
 """
 
 import contextlib
@@ -432,6 +435,35 @@ class SessionHome(AgyCase):
                     # the command line names the home too; that is not the report
                     texts = [str(a) for c in log.method_calls for a in c.args]
                     said = [t for t in texts if home in t and not t.startswith("$ ")]
+                self.assertTrue(said, "nothing says that %s was left behind" % home)
+
+    def test_a_home_that_stays_after_a_failure_while_filling_it_is_reported(self):
+        """Round 2 F3: the session stops before agy starts, on a schema that cannot be
+        written as UTF-8, after the token copy was made; a home that then cannot be removed
+        is reported as one left after a session is, and its token copy is gone."""
+        unwritable = '{"type": "object", "title": "\ud800"}'
+        for way in ("on standard error", "in the run log"):
+            with self.subTest(way=way):
+                self.play(ANSWER)
+                before = set(os.listdir(self.temp))
+                started = len(self.sessions())
+                log = mock.Mock() if way == "in the run log" else None
+                err = io.StringIO()
+                with mock.patch.object(shutil, "rmtree"), contextlib.redirect_stderr(err):
+                    with self.assertRaises((UnicodeError, Stop)):
+                        self.engine().run(self.request(schema_text=unwritable), log)
+                self.assertEqual(len(self.sessions()), started, "agy did not start")
+                left = sorted(set(os.listdir(self.temp)) - before)
+                self.assertEqual(len(left), 1, "the removal did nothing, so the home stays")
+                home = os.path.join(self.temp, left[0])
+                self.assertTrue(os.path.isdir(home))
+                self.assertFalse(os.path.exists(os.path.join(home, *TOKEN)))
+                # the home's own name, which no other line of the session holds
+                if log is None:
+                    said = [line for line in err.getvalue().splitlines() if left[0] in line]
+                else:
+                    texts = [str(a) for c in log.method_calls for a in c.args]
+                    said = [t for t in texts if left[0] in t and not t.startswith("$ ")]
                 self.assertTrue(said, "nothing says that %s was left behind" % home)
 
     def test_without_a_login_no_session_starts(self):
