@@ -255,8 +255,21 @@ def _read_call() -> tuple:
     return str(tool.get("name") or ""), args
 
 
+def _mark(path) -> None:
+    """Leaves the policy's `seen` file, so the engine knows agy ran this hook: a session with
+    tool calls and no mark ran them unchecked."""
+    if not isinstance(path, str) or not path or os.path.exists(path):
+        return
+    try:
+        with open(path, "a", encoding="utf-8", newline="\n"):
+            pass
+    except OSError as exc:
+        sys.stderr.write("revali hook: the mark was not left: %s\n" % exc)
+
+
 def main(argv) -> int:
     policy = _read_policy(argv)
+    _mark(policy.get("seen"))
     name, args = _read_call()
     if not policy:  # no policy read: deny everything rather than guess
         reason = "revali policy: the session's policy could not be read"

@@ -1,15 +1,22 @@
 """Stand-in for `agy`, driven by the scenario JSON's "agy" list (M3.28.3).
 
-Every invocation is a session and consumes the next entry:
+`agy models` prints the scenario's "agy_models" (default: the ids agy 1.5.25 listed, after
+its "Fetching available models..." line) and `agy --version` prints "1.5.25"; both are
+logged with exe "agy-query", so they are not sessions. Any other invocation is a session
+and consumes the next entry:
   {"structured_output": {...}, "model": "gemini-4-carbon-medium",
    "calls": [{"tool": "run_command", "args": {"CommandLine": "ls"}, "content": "..."}],
    "step_tokens": [1000, 2000],     # one finished agent step each, with its usage
    "total_tokens": 3000,            # the result's usage (default: the sum of step_tokens)
    "denied_actions": [{"action": "command"}],   # agy's own refusal: no answer
    "status": "SUCCESS", "error": "", "finished_reason": "", "stderr": "", "exit": 0,
-   "sleep": 0, "raw_stdout": "<override>"}
+   "sleep": 0, "raw_stdout": "<override>", "no_hook": false,
+   "models_exit": 0, "models_sleep": 0}  # (scenario level, beside "agy_models": `agy
+                                         # models` fails or hangs)
 Each call in "calls" is put to the hook named in $HOME/.gemini/config/hooks.json, as agy
-does; an allowed write_file / edit_file writes "content" to its Path. The invocation
+does (with "no_hook", as an agy that looks for hooks.json elsewhere: allowed unasked), and
+shows in the stream as a tool step, ACTIVE then DONE or ERROR; an allowed write_file /
+edit_file writes "content" to its Path. The invocation
 (argv, the prompt line, the environment it was given, the session home's files and the
 hook's decisions) is appended to REVALI_FAKE_LOG.
 Use via REVALI_AGY_CMD="<python> <this file>".
@@ -25,6 +32,23 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fakelog  # noqa: E402
+
+MODELS = [  # what `agy models` listed on 2026-12-07 (agy 1.5.25)
+    "gemini-4-neon-high",
+    "gemini-4-neon-xhigh",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-low",
+    "gemini-4-carbon-medium",
+    "gemini-4-carbon-high",
+    "gemini-4-carbon-low",
+    "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen-xhigh",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-low",
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator",
+    "claude-opus-5-5-high",
+]
 
 
 def scenario():
@@ -125,9 +149,18 @@ def session(argv):
             "init": {"model": entry.get("model", "gemini-4-carbon-medium"), "cwd": os.getcwd()},
         }
     )
-    for call in entry.get("calls") or []:
-        decision = ask_hook(home, call["tool"], call.get("args") or {})
+    calls = entry.get("calls") or []
+    for n, call in enumerate(calls):
+        step = {"conversation_id": conv, "step_index": n, "step_type": "tool"}
+        step["tool_name"] = call["tool"]
+        emit({"event": "step_update", "step_update": dict(step, state="ACTIVE")})
+        if entry.get("no_hook"):
+            decision = {"decision": "allow"}
+        else:
+            decision = ask_hook(home, call["tool"], call.get("args") or {})
         record["decisions"].append({"tool": call["tool"], **decision})
+        state = "DONE" if decision.get("decision") == "allow" else "ERROR"
+        emit({"event": "step_update", "step_update": dict(step, state=state)})
         if decision.get("decision") == "allow" and call["tool"] in ("write_file", "edit_file"):
             target = call["args"]["Path"]
             target = target if os.path.isabs(target) else os.path.join(os.getcwd(), target)
@@ -147,7 +180,7 @@ def session(argv):
                 "event": "step_update",
                 "step_update": {
                     "conversation_id": conv,
-                    "step_index": n,
+                    "step_index": len(calls) + n,
                     "step_type": "agent_response",
                     "state": "DONE",
                     "usage": {"total_tokens": tokens},
@@ -180,5 +213,26 @@ def session(argv):
     return int(entry.get("exit", 0))
 
 
+def query(argv):
+    """`agy models` and `agy --version`."""
+    data = scenario()
+    log = os.environ.get("REVALI_FAKE_LOG")
+    if log:
+        fakelog.record(log, {"exe": "agy-query", "argv": argv})
+    if argv[:1] == ["--version"]:
+        print("1.5.25")
+        return 0
+    if data.get("models_sleep"):  # a listing that hangs
+        time.sleep(float(data["models_sleep"]))
+    if data.get("models_exit"):
+        print("error: not signed in", file=sys.stderr)
+        return int(data["models_exit"])
+    print("Fetching available models...")
+    for model in data.get("agy_models", MODELS):
+        print(model, model.replace("-", " ").title(), sep="\t")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(session(sys.argv[1:]))
+    args = sys.argv[1:]
+    sys.exit(query(args) if args[:1] in (["models"], ["--version"]) else session(args))

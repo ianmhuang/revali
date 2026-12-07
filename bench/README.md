@@ -35,7 +35,10 @@ sessions (claude), `--budget-tokens` for cases on an engine that reports tokens 
 a case whose engine's budget was not given stops the run there, before its session. A
 token case is held to its repository's `[review] budget_tokens` per session and to
 `--budget-tokens` in total the way a priced case is held to dollars below, and its line,
-`results.json` (`tokens`, `charged_tokens`) and the summary count tokens.
+`results.json` (`tokens`, `charged_tokens`) and the summary count tokens. Each case runs
+revali's preflight checks for its engine, so a case on agy first asks `agy --version` and
+`agy models` (and stops when agy does not offer its model at its effort); agy's version and
+the settings agy ignores land in the case's `notes`.
 
 `--budget-usd` is required for a real run of priced cases. Before each case the tool adds that session's own cap (`[review]
 budget_usd` of the case's repository, or `--session-budget-usd`) to what it has spent; when
