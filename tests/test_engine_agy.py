@@ -301,6 +301,18 @@ class Session(StubCase):
         self.assertIn(
             "reviewer session home %s could not be removed; delete it by hand" % home, said
         )
+        # round 2 F3: also when filling the home fails
+        log = mock.Mock()
+        with (
+            mock.patch.object(agy.shutil, "rmtree"),
+            mock.patch.object(agy, "_write_json", side_effect=OSError("disk full")),
+        ):
+            with self.assertRaises(OSError):
+                self.engine().run(self.request(), log)
+        (home,) = [h for h in self.homes_left() if h != home]
+        self.addCleanup(agy.remove_home, home)
+        self.assertFalse(os.path.exists(os.path.join(home, *agy.TOKEN_PATH)))
+        self.assertIn("could not be removed", log.stage.call_args.args[1])
 
     def test_the_hook_decides_each_call_and_its_denials_are_reported(self):
         """AC-5: every call goes through the command hooks.json names, from a temporary
@@ -374,17 +386,26 @@ class Session(StubCase):
 
 class Ending(StubCase):
     def test_a_resumed_turn_gets_what_is_left_of_the_timeout(self):
-        """AC-8, round 1 F2: the timeout is the session's, not each turn's"""
-        slow = {"denied_actions": [{"action": "command"}], "step_tokens": [30], "sleep": 2}
-        self.agy(slow, {"structured_output": {}, "step_tokens": [10]})
-        self.engine().run(self.request(timeout_s=5))
+        """AC-8, round 1 F2: the timeout is the session's, not each turn's. The engine's clock
+        is the test's (round 2 F1), so a slow runner cannot change the outcome: it reads the
+        deadline, the first turn's time, what is left after it, the resumed turn's time."""
+
+        def clock(*readings):
+            return mock.patch.object(
+                agy, "time", mock.Mock(monotonic=mock.Mock(side_effect=readings))
+            )
+
+        refused = {"denied_actions": [{"action": "command"}], "step_tokens": [30]}
+        self.agy(refused, {"structured_output": {}, "step_tokens": [10]})
+        with clock(100, 100, 102.5, 102.5):
+            self.engine().run(self.request(timeout_s=5))
         first, second = (c["argv"] for c in self.sessions())
         self.assertEqual(first[first.index("--print-timeout") + 1], "5s")
-        self.assertIn(second[second.index("--print-timeout") + 1], ("1s", "2s", "3s"))
-        # nothing left: the session stops as timed out instead of resuming
-        self.agy(slow)
-        with self.assertRaises(Stop) as cm:
-            self.engine().run(self.request(timeout_s=2))
+        self.assertEqual(second[second.index("--print-timeout") + 1], "3s")  # 2.5 rounded up
+        # less than a second left: the session stops as timed out instead of resuming
+        self.agy(refused)
+        with clock(100, 100, 104.5), self.assertRaises(Stop) as cm:
+            self.engine().run(self.request(timeout_s=5))
         self.assertEqual(cm.exception.message, "reviewer session timed out after 0 minutes")
         self.assertEqual(cm.exception.tokens, 30)
         self.assertEqual(len(self.sessions()), 3)

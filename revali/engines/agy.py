@@ -124,9 +124,10 @@ def _write_json(path: str, data) -> None:
         json.dump(data, fh, indent=1)
 
 
-def make_home(request: EngineRequest) -> str:
-    """The session's home directory: the login token, the hook, the settings, the policy and
-    the schema; the user's GEMINI.md only with `user_context`. Removed by the caller."""
+def fill_home(home: str, request: EngineRequest) -> None:
+    """The session's home directory: the login token, the hook, the settings, the policy
+    and the schema; the user's GEMINI.md only with `user_context`. Made and removed by
+    the caller, so a home left behind is reported on every way out."""
     token = os.path.join(user_home(), *TOKEN_PATH)
     try:
         with open(token, "rb") as fh:
@@ -137,59 +138,53 @@ def make_home(request: EngineRequest) -> str:
             "agy is not logged in: %s cannot be read (%s); run `agy` once and log in"
             % (token, exc.strerror or exc),
         ) from exc
-    home = tempfile.mkdtemp(prefix=HOME_PREFIX)  # owner-only on POSIX
-    try:
-        _write_private(os.path.join(home, *TOKEN_PATH), secret)
-        if request.user_context:
-            own = os.path.join(user_home(), *INSTRUCTIONS_PATH)
-            if os.path.isfile(own):
-                os.makedirs(os.path.dirname(os.path.join(home, *INSTRUCTIONS_PATH)), exist_ok=True)
-                shutil.copyfile(own, os.path.join(home, *INSTRUCTIONS_PATH))
-        workspace = os.path.abspath(request.cwd)
-        writable = (
-            []
-            if request.read_only
-            else [os.path.abspath(os.path.join(workspace, d)) for d in request.may_write]
-        )
-        policy_path = os.path.join(home, POLICY_FILE)
-        _write_json(
-            policy_path,
-            {
-                "workspace": workspace,
-                "shell_allow": [] if request.read_only else list(request.shell_allow),
-                "may_write": writable,
-                "may_read": [workspace],
-                "read_only": request.read_only,
-                "hidden": [home],
-                "denials": os.path.join(home, DENIALS_FILE),
-            },
-        )
-        _write_json(os.path.join(home, SETTINGS_FILE), session_settings(request, writable))
-        _write_json(
-            os.path.join(home, *HOOKS_PATH),
-            {
-                "revali-policy": {
-                    "PreToolUse": [
-                        {
-                            "matcher": ".*",
-                            "hooks": [
-                                {
-                                    "type": "command",
-                                    "command": hook_command(policy_path),
-                                    "timeout": HOOK_TIMEOUT_S,
-                                }
-                            ],
-                        }
-                    ]
-                }
-            },
-        )
-        with open(os.path.join(home, SCHEMA_FILE), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(request.schema_text)
-    except BaseException:
-        remove_home(home)
-        raise
-    return home
+    _write_private(os.path.join(home, *TOKEN_PATH), secret)
+    if request.user_context:
+        own = os.path.join(user_home(), *INSTRUCTIONS_PATH)
+        if os.path.isfile(own):
+            os.makedirs(os.path.dirname(os.path.join(home, *INSTRUCTIONS_PATH)), exist_ok=True)
+            shutil.copyfile(own, os.path.join(home, *INSTRUCTIONS_PATH))
+    workspace = os.path.abspath(request.cwd)
+    writable = (
+        []
+        if request.read_only
+        else [os.path.abspath(os.path.join(workspace, d)) for d in request.may_write]
+    )
+    policy_path = os.path.join(home, POLICY_FILE)
+    _write_json(
+        policy_path,
+        {
+            "workspace": workspace,
+            "shell_allow": [] if request.read_only else list(request.shell_allow),
+            "may_write": writable,
+            "may_read": [workspace],
+            "read_only": request.read_only,
+            "hidden": [home],
+            "denials": os.path.join(home, DENIALS_FILE),
+        },
+    )
+    _write_json(os.path.join(home, SETTINGS_FILE), session_settings(request, writable))
+    _write_json(
+        os.path.join(home, *HOOKS_PATH),
+        {
+            "revali-policy": {
+                "PreToolUse": [
+                    {
+                        "matcher": ".*",
+                        "hooks": [
+                            {
+                                "type": "command",
+                                "command": hook_command(policy_path),
+                                "timeout": HOOK_TIMEOUT_S,
+                            }
+                        ],
+                    }
+                ]
+            }
+        },
+    )
+    with open(os.path.join(home, SCHEMA_FILE), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(request.schema_text)
 
 
 def remove_home(home: str) -> bool:
@@ -316,8 +311,9 @@ class AgyEngine(Engine):
             exe = resolve(self.name)
         except ExeNotFound as exc:
             raise Stop(EXIT_ERROR, str(exc)) from exc
-        home = make_home(request)
+        home = tempfile.mkdtemp(prefix=HOME_PREFIX)  # owner-only on POSIX
         try:
+            fill_home(home, request)
             return self._session(exe, home, request, log)
         finally:
             if not remove_home(home):
