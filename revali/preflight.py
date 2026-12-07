@@ -166,8 +166,11 @@ def session_scope_problems(ctx: Context) -> List[str]:
             chosen.fallback,
             ctx.cfg.review.cache_ttl,
         )
-        problems.extend(found)
-        ctx.notes.extend(notes)
+        # two roles on one engine may say the same thing (a listing that failed, a setting
+        # it ignores): each line once
+        for line, lines in [(p, problems) for p in found] + [(n, ctx.notes) for n in notes]:
+            if line not in lines:
+                lines.append(line)
     return problems
 
 

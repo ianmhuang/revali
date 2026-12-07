@@ -27,7 +27,7 @@ class ProcTimeout(ProcError):
 
 
 class ExeNotFound(ProcError):
-    pass
+    """Not on PATH, or found but it could not be started (not executable, a bad format)."""
 
 
 class ProcCancelled(ProcError):
@@ -125,7 +125,7 @@ def run(
         )
     except subprocess.TimeoutExpired as exc:
         raise ProcTimeout("timed out after %ss: %s" % (timeout, cmd[0])) from exc
-    except FileNotFoundError as exc:
+    except OSError as exc:  # not found, not executable, a bad format: it did not start
         raise ExeNotFound("cannot execute %s: %s" % (cmd[0], exc)) from exc
     res = Result(
         cmd=list(cmd),
@@ -167,7 +167,7 @@ def _run_cancellable(cmd, cwd, timeout, env, input_text, log, cancel, start) -> 
             errors="replace",
             **_no_window(),
         )
-    except FileNotFoundError as exc:
+    except OSError as exc:  # not found, not executable, a bad format: it did not start
         raise ExeNotFound("cannot execute %s: %s" % (cmd[0], exc)) from exc
     deadline = None if timeout is None else start + timeout
     pending_input = input_text
@@ -272,7 +272,7 @@ def run_stream(
             errors="replace",
             **_no_window(),
         )
-    except FileNotFoundError as exc:
+    except OSError as exc:  # not found, not executable, a bad format: it did not start
         raise ExeNotFound("cannot execute %s: %s" % (cmd[0], exc)) from exc
     lines: "queue.Queue[Optional[str]]" = queue.Queue()
     out: list = []

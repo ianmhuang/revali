@@ -11,7 +11,8 @@ and consumes the next entry:
    "denied_actions": [{"action": "command"}],   # agy's own refusal: no answer
    "status": "SUCCESS", "error": "", "finished_reason": "", "stderr": "", "exit": 0,
    "sleep": 0, "raw_stdout": "<override>", "no_hook": false,
-   "models_exit": 0}              # (scenario level, beside "agy_models": `agy models` fails)
+   "models_exit": 0, "models_sleep": 0}  # (scenario level, beside "agy_models": `agy
+                                         # models` fails or hangs)
 Each call in "calls" is put to the hook named in $HOME/.gemini/config/hooks.json, as agy
 does (with "no_hook", as an agy that looks for hooks.json elsewhere: allowed unasked), and
 shows in the stream as a tool step, ACTIVE then DONE or ERROR; an allowed write_file /
@@ -221,6 +222,8 @@ def query(argv):
     if argv[:1] == ["--version"]:
         print("1.5.25")
         return 0
+    if data.get("models_sleep"):  # a listing that hangs
+        time.sleep(float(data["models_sleep"]))
     if data.get("models_exit"):
         print("error: not signed in", file=sys.stderr)
         return int(data["models_exit"])

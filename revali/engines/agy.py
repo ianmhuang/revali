@@ -248,7 +248,10 @@ class _Turn:
         self.model = ""
         self.conversation = ""
         self.result: Optional[dict] = None
-        self.tools: set = set()  # the step indexes of the tool calls the stream showed
+        # the tool calls the stream showed: their step indexes, and for a step without one,
+        # how many started (ACTIVE) and how many ended (any other state)
+        self.tools: set = set()
+        self.unindexed = {"started": 0, "ended": 0}
 
     def line(self, text: str) -> bool:
         """One line of standard output; True when the token budget is passed."""
@@ -271,13 +274,20 @@ class _Turn:
             if not isinstance(step, dict):
                 return False
             if step.get("step_type") in TOOL_STEPS:  # each call shows ACTIVE, then DONE
-                self.tools.add(str(step.get("step_index", "#%d" % len(self.tools))))
+                if step.get("step_index") is not None:
+                    self.tools.add(str(step["step_index"]))
+                else:
+                    self.unindexed["started" if step.get("state") == "ACTIVE" else "ended"] += 1
             usage = step.get("usage")
             if isinstance(usage, dict) and step.get("state") == "DONE":
                 self.tokens += _int(usage.get("total_tokens"))
                 if self.budget and self.before + self.tokens > self.budget:
                     return True
         return False
+
+    def calls(self) -> int:
+        """The tool calls this turn made, each once though its step shows twice."""
+        return len(self.tools) + max(self.unindexed["started"], self.unindexed["ended"])
 
     def spent(self) -> int:
         """The result's count when it gave one, else what the steps added up to."""
@@ -315,35 +325,40 @@ def error_line(stderr: str) -> Tuple[str, dict]:
     return "", {}
 
 
-_models_cache: dict = {}  # executable -> the ids `agy models` listed, emptied by preflight
+# executable -> what `agy models` gave, (ids, why it failed), emptied by every preflight
+_models_cache: dict = {}
 
 
 def listed_models(name: str) -> Tuple[List[str], str]:
-    """The model ids `agy models` lists, asked once per preflight; ([], why) when it fails.
-    An id is the first word of a line that starts with no space and holds a `-`, which skips
-    the `Fetching available models...` line agy 1.5.25 prints first."""
+    """The model ids `agy models` lists, asked once per preflight, a failure included;
+    ([], why) when it fails."""
     try:
         exe = resolve(name)
     except ExeNotFound as exc:
         return [], str(exc)
     key = tuple(exe)
     if key not in _models_cache:
-        try:
-            res = run(exe + ["models"], timeout=QUERY_TIMEOUT_S)
-        except (ProcError, OSError) as exc:
-            return [], str(exc)
-        if not res.ok:
-            text = (res.stderr.strip() or res.stdout.strip()).splitlines()
-            return [], "exit %d: %s" % (res.returncode, text[0][:200] if text else "no output")
-        ids = []
-        for line in res.stdout.splitlines():
-            words = line.split()
-            if words and not line[:1].isspace() and "-" in words[0]:
-                ids.append(words[0])
-        if not ids:
-            return [], "it listed no model"
-        _models_cache[key] = ids
-    return list(_models_cache[key]), ""
+        _models_cache[key] = _ask_models(exe)
+    ids, why = _models_cache[key]
+    return list(ids), why
+
+
+def _ask_models(exe: List[str]) -> Tuple[List[str], str]:
+    """An id is the first word of a line that starts with no space and holds a `-`, which
+    skips the `Fetching available models...` line agy 1.5.25 prints first."""
+    try:
+        res = run(exe + ["models"], timeout=QUERY_TIMEOUT_S)
+    except (ProcError, OSError) as exc:
+        return [], str(exc)
+    if not res.ok:
+        text = (res.stderr.strip() or res.stdout.strip()).splitlines()
+        return [], "exit %d: %s" % (res.returncode, text[0][:200] if text else "no output")
+    ids = []
+    for line in res.stdout.splitlines():
+        words = line.split()
+        if words and not line[:1].isspace() and "-" in words[0]:
+            ids.append(words[0])
+    return (ids, "") if ids else ([], "it listed no model")
 
 
 class AgyEngine(Engine):
@@ -394,6 +409,12 @@ class AgyEngine(Engine):
             wanted = "%s-%s" % (model, effort) if effort else model
             if why:
                 problems.append("cannot list agy's models (%s); is agy logged in?" % why)
+            elif wanted not in listed and model in listed:  # a model without effort levels
+                problems.append(
+                    "the %s would run on %s at effort %s, but agy lists %s without effort "
+                    'levels; set that role\'s effort = "" to run it without --effort'
+                    % (role, model, effort, model)
+                )
             elif wanted not in listed:
                 takes = sorted(
                     m[len(model) + 1 :]
@@ -543,6 +564,17 @@ class AgyEngine(Engine):
             cmd += ["--conversation", conversation]
         line = json.dumps({"event": "user", "message": {"role": "user", "content": text}})
         turn = _Turn(request.budget_tokens, spent_before)
+        seen = os.path.join(home, SEEN_FILE)
+        try:  # each turn must show the hook ran in it, a resumed one too
+            os.remove(seen)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            raise Stop(
+                EXIT_ERROR,
+                "%s session cannot clear the hook's mark %s: %s" % (role, seen, exc),
+                tokens=spent_before,
+            ) from exc
         env = {"HOME": home, "USERPROFILE": home, NO_UPDATE_ENV: "true"}
         timed_out = _timed_out(request)
         try:
@@ -603,14 +635,16 @@ class AgyEngine(Engine):
                 % (role, res.returncode, " ".join(detail.split())[:300], request.raw_path),
                 tokens=spent,
             )
-        if turn.tools and not os.path.exists(os.path.join(home, SEEN_FILE)):
-            # agy looked for its hooks somewhere else: nothing limited what the tools did
+        if turn.calls() and not os.path.exists(seen):
+            # agy looked for its hooks elsewhere, or the hook could not read its policy (no
+            # mark path; it then denied every call): either way the answer is not trusted
             raise Stop(
                 EXIT_ERROR,
                 "%s session ran %d tool call(s) without revali's hook, so its limits on "
                 "reading, writing and commands did not apply; the answer is not used (has agy "
-                "moved hooks.json?); raw output saved to %s"
-                % (role, len(turn.tools), request.raw_path),
+                "moved hooks.json, or could the hook not read its policy or leave its "
+                "mark?); raw output saved to %s"
+                % (role, turn.calls(), request.raw_path),
                 tokens=spent,
             )
         return turn

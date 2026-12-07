@@ -8,6 +8,7 @@ claude engine's half of AC-7 is in tests/test_engine_failures.py."""
 
 import contextlib
 import io
+import json
 import os
 import unittest
 from unittest import mock
@@ -99,12 +100,40 @@ class Preflight(StubCase):
         self.assertIn("(it takes medium)", out)
 
     def test_agy_models_fails(self):
-        """AC-3"""
-        self.user_config(ON_AGY)
+        """AC-3, r1 F1: asked and said once, though both roles are on agy"""
+        self.user_config(BOTH_ON_AGY)
         self.scenario({"models_exit": 1})
-        self.stops_every_entry(
-            "cannot list agy's models (exit 1: error: not signed in); is agy logged in?"
+        failed = "cannot list agy's models (exit 1: error: not signed in); is agy logged in?"
+        self.stops_every_entry(failed)
+        asked = len(self.models_asked())
+        code, out = run_cli(["preflight"])
+        self.assertEqual(out.count(failed), 1, out)
+        self.assertEqual(len(self.models_asked()), asked + 1)
+
+    def test_agy_models_hangs(self):
+        """AC-3, r1 follow-up: its timeout, waited once for both roles"""
+        self.user_config(BOTH_ON_AGY)
+        self.scenario({"models_sleep": 30})
+        with mock.patch.object(agy, "QUERY_TIMEOUT_S", 1):
+            code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertEqual(out.count("cannot list agy's models (timed out after 1s"), 1, out)
+
+    def test_a_model_agy_lists_without_levels(self):
+        """AC-3, r1 F3: listed bare, so the way on is no effort, not another name"""
+        self.user_config(ON_AGY + 'model = "gemini-pro-orchestrator"\n')
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn(
+            "the reviewer would run on gemini-pro-orchestrator at effort high, but agy lists "
+            'gemini-pro-orchestrator without effort levels; set that role\'s effort = "" to '
+            "run it without --effort",
+            out,
         )
+        self.assertNotIn("does not list", out)
+        self.user_config(ON_AGY + 'model = "gemini-pro-orchestrator"\neffort = ""\n')
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
 
     def test_asked_once_for_both_roles_and_again_next_time(self):
         """AC-3, AC-5"""
@@ -113,6 +142,8 @@ class Preflight(StubCase):
         self.assertEqual(code, EXIT_OK, out)
         self.assertEqual(len(self.models_asked()), 1)
         log = self.logged(out)
+        # r1 F2: said once, though both roles are on agy
+        self.assertEqual(out.count('[review] cache_ttl = "5m" has no effect on agy sessions'), 1)
         self.assertIn('[review] cache_ttl = "5m" has no effect on agy sessions', log)
         self.assertIn(
             "agy has no fallback model: the diagnoser runs once on gemini-4-neon, not on "
@@ -178,13 +209,38 @@ class HookMark(StubCase):
         self.agy({"structured_output": {"ok": 2}, "step_tokens": [10]})
         self.assertEqual(self.engine().run(self.request()).data, {"ok": 2})
 
-    def test_a_resumed_turn_keeps_the_mark(self):
-        """AC-6: the mark of the first turn stands for the resumed one"""
-        self.agy(
-            {"denied_actions": [{"action": "command"}], "step_tokens": [30], "calls": [self.CALL]},
-            {"structured_output": {"ok": 1}, "step_tokens": [10], "calls": [self.CALL]},
-        )
+    def test_each_turn_needs_its_own_mark(self):
+        """AC-6, r1 follow-up: the first turn's mark does not stand for the resumed one"""
+        refused = {"denied_actions": [{"action": "command"}], "step_tokens": [30]}
+        refused["calls"] = [self.CALL]
+        answer = {"structured_output": {"ok": 1}, "step_tokens": [10], "calls": [self.CALL]}
+        self.agy(refused, answer)
         self.assertEqual(self.engine().run(self.request()).data, {"ok": 1})
+        self.agy(refused, dict(answer, no_hook=True))
+        with self.assertRaises(Stop) as cm:
+            self.engine().run(self.request())
+        self.assertIn("ran 1 tool call(s) without revali's hook", cm.exception.message)
+        self.assertEqual(cm.exception.tokens, 40)
+
+    def test_a_call_is_counted_once_with_or_without_its_index(self):
+        """AC-6, r1 follow-up: ACTIVE and DONE of one call are one call"""
+
+        def step(state, index=None):
+            update = {"step_type": "tool", "state": state, "tool_name": "read_file"}
+            if index is not None:
+                update["step_index"] = index
+            return json.dumps({"event": "step_update", "step_update": update})
+
+        turn = agy._Turn(0, 0)
+        for text in (step("ACTIVE", 0), step("DONE", 0), step("ACTIVE", 1), step("ERROR", 1)):
+            turn.line(text)
+        self.assertEqual(turn.calls(), 2)
+        for text in (step("ACTIVE"), step("DONE"), step("ACTIVE"), step("DONE")):
+            turn.line(text)
+        self.assertEqual(turn.calls(), 4)
+        only_ends = agy._Turn(0, 0)
+        only_ends.line(step("DONE"))
+        self.assertEqual(only_ends.calls(), 1)
 
     def test_the_hook_marks_once_and_survives_a_bad_path(self):
         """AC-6, the hook itself"""

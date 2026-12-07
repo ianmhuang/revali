@@ -1,10 +1,12 @@
 """A Reviewer session that dies (budget, crash) is reported plainly and leaves the tree clean."""
 
 import json
+import tempfile
+import threading
 import unittest
 from unittest import mock
 
-from revali import EXIT_ERROR
+from revali import EXIT_ERROR, procs
 from revali.engines import claude as claude_engine
 from revali.procs import ExeNotFound
 from tests.helpers import TEST_REVIEW_MUL, RepoCase, git, run_cli
@@ -107,6 +109,24 @@ class ReviewerDiedTests(RepoCase):
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertNotIn("unfinished test file", out)
         self.assertTrue(self.exists("tests/helper_notes.txt"))
+
+
+class CannotStart(unittest.TestCase):
+    """feature/agy-preflight r1 follow-up: found but not startable is ExeNotFound too, for
+    every way procs starts a command"""
+
+    def test_a_directory_in_place_of_the_executable(self):
+        with tempfile.TemporaryDirectory() as where:
+            cmd = [where, "--version"]
+            starts = (
+                lambda: procs.run(cmd, timeout=10),
+                lambda: procs.run(cmd, timeout=10, cancel=threading.Event()),
+                lambda: procs.run_stream(cmd, lambda line: False, timeout=10),
+            )
+            for start in starts:
+                with self.subTest(start=start), self.assertRaises(ExeNotFound) as cm:
+                    start()
+                self.assertIn("cannot execute %s" % where, str(cm.exception))
 
 
 if __name__ == "__main__":
