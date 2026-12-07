@@ -43,11 +43,17 @@ class ScriptCase(unittest.TestCase):
         with open(self.policy_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(self.policy, fh)
 
-    def hook(self, stdin, policy_path=None, flags=("-I",)):
-        """The script's answer: its standard output must be one JSON object."""
+    def write_policy(self, name, **changed):
+        path = os.path.join(self.tmp, name)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(dict(self.policy, **changed), fh)
+        return path
+
+    def start(self, stdin, policy_path=None, flags=("-I",)):
+        """The finished process; the call goes to standard input as UTF-8."""
         if not isinstance(stdin, str):
             stdin = json.dumps(stdin)
-        res = subprocess.run(
+        return subprocess.run(
             [sys.executable, *flags, HOOK, policy_path or self.policy_path],
             input=stdin,
             capture_output=True,
@@ -57,6 +63,10 @@ class ScriptCase(unittest.TestCase):
             cwd=self.tmp,
             timeout=120,
         )
+
+    def hook(self, stdin, policy_path=None, flags=("-I",)):
+        """The script's answer: its standard output must be one JSON object."""
+        res = self.start(stdin, policy_path, flags)
         self.assertEqual(res.returncode, 0, res.stderr)
         out = json.loads(res.stdout)
         self.assertIsInstance(out, dict, res.stdout)
@@ -127,9 +137,7 @@ class Answers(ScriptCase):
 
     def test_the_file_named_by_the_policy_is_the_one_written(self):
         other = os.path.join(self.tmp, "elsewhere.jsonl")
-        path = os.path.join(self.tmp, "policy2.json")
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(dict(self.policy, denials=other), fh)
+        path = self.write_policy("policy2.json", denials=other)
         self.assertDeny(self.hook(call("search_web", {}), path))
         self.assertFalse(os.path.exists(self.log))
         with open(other, encoding="utf-8", newline="") as fh:
@@ -161,6 +169,53 @@ class NeverAnAllow(ScriptCase):
         for stdin in ("", "not json", '{"toolCall": {"name": "read_file", '):
             self.assertDeny(self.hook(stdin), stdin)
         self.assertEqual(len(self.recorded()), 3)
+
+
+class StillADecision(ScriptCase):
+    """AC-2 after round 1 (F2, F5, F6): the inputs that ended without an answer, or with one
+    for another path than the call's, now give one JSON object, and it is a denial."""
+
+    def test_a_policy_that_is_json_but_not_an_object(self):
+        odd = os.path.join(self.tmp, "odd.json")
+        for text in ("[1]", '"x"', "3", "null", "true", "[]"):
+            with open(odd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            for one in (call("read_file", {"Path": "a.py"}), call("finish", {})):
+                self.assertDeny(self.hook(one, odd), (text, one))
+
+    def test_a_nul_in_a_path(self):
+        path = "tests/t" + chr(0) + ".py"
+        for tool in ("read_file", "write_file"):
+            self.assertDeny(self.hook(call(tool, {"Path": path})), tool)
+        self.assertEqual([row["tool"] for row in self.recorded()], ["read_file", "write_file"])
+
+    def test_the_call_is_read_as_utf8(self):
+        # raw UTF-8 on standard input, not JSON escapes. On Windows `-X utf8=0` keeps Python
+        # out of UTF-8 mode, so the code page would decode the call if the hook let it
+        variants = [("-I",)]
+        if os.name == "nt":
+            variants.append(("-I", "-X", "utf8=0"))
+        policy = self.write_policy(
+            "policy-utf8.json",
+            hidden=[os.path.join(self.tmp, "höme")],
+            may_write=[os.path.join(self.ws, "tests ü")],
+        )
+        read = json.dumps(call("read_file", {"Path": "../höme/token"}), ensure_ascii=False)
+        write = json.dumps(call("write_file", {"Path": "tests ü/t.py"}), ensure_ascii=False)
+        self.assertIn("ö", read)
+        for flags in variants:
+            self.assertDeny(self.hook(read, policy, flags), flags)
+            self.assertEqual(self.hook(write, policy, flags), {"decision": "allow"}, flags)
+
+    def test_a_denial_the_log_cannot_take(self):
+        log = os.path.join(self.tmp, "no such dir", "denials.jsonl")
+        policy = self.write_policy("policy-nolog.json", denials=log)
+        res = self.start(call("search_web", {"query": "q"}), policy)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertDeny(json.loads(res.stdout))
+        # the engine cannot see this denial in the log, so the script says so
+        self.assertNotEqual(res.stderr.strip(), "")
+        self.assertFalse(os.path.exists(log))
 
 
 class PlainScript(ScriptCase):

@@ -3,6 +3,7 @@ and what it denies. Black box: one policy over a temporary workspace and a sessi
 hook only decides, it reads and writes no file here."""
 
 import os
+import sys
 import tempfile
 import unittest
 
@@ -133,6 +134,83 @@ class Commands(DecideCase):
     def test_no_command_in_a_read_only_session(self):
         for line in ("git diff", "git log -1", "git show HEAD"):
             self.assertDenied(self.run_line(line, read_only=True), line)
+
+
+class CommandPaths(DecideCase):
+    """Round 1 (F1): a command may not print what the file tools may not read. git diff
+    compares two files when one is outside the work tree, so the paths a line names count."""
+
+    def test_a_path_outside_the_repository(self):
+        token = os.path.join(self.home, "login", "token")
+        for line in (
+            "git diff --no-index a.py b.py",
+            "git diff a.py ../home/login/token",
+            "git diff ../home/policy.json a.py",
+            "git diff a.py %s" % token,
+            "git log -- ../home",
+            "git log -- ..",
+            "git diff /etc/passwd a.py",
+            "git diff ~/x a.py",
+            "git diff $HOME/x a.py",
+            "git show --relative=../home HEAD",
+            'git diff "../home/login/token" a.py',
+            "git diff '../home/login/token' a.py",
+        ):
+            self.assertDenied(self.run_line(line), line)
+
+    def test_a_hidden_directory_inside_the_repository(self):
+        hidden = [self.home, os.path.join(self.ws, "private")]
+        self.assertDenied(self.run_line("git log -- private/x", hidden=hidden))
+        self.assertDenied(self.run_line("git diff -- tests/../private", hidden=hidden))
+        self.assertAllowed(self.run_line("git log -- public/x", hidden=hidden))
+        # hidden only under the policy that names it
+        self.assertAllowed(self.run_line("git log -- private/x"))
+
+    def test_paths_and_revisions_inside_the_repository_still_run(self):
+        for line in (
+            "git diff -- tests/test_x.py",
+            "git diff main...HEAD -- src",
+            "git show HEAD~1:src/calc.py",
+            "git log -3 --oneline -- .",
+            "git show HEAD --stat -- tests/../src/calc.py",
+        ):
+            self.assertAllowed(self.run_line(line), line)
+
+
+class PathArguments(DecideCase):
+    """Round 1 (F2 to F4): every argument that names a location is checked, and a path the
+    hook cannot resolve is a denial with a reason, not an exception."""
+
+    def test_a_second_location_cannot_ride_on_a_harmless_path(self):
+        token = os.path.join(self.home, "login", "token")
+        for args in (
+            {"Path": "a.py", "AbsolutePath": token},
+            {"AbsolutePath": token, "Path": "a.py"},
+            {"Path": "a.py", "SearchDirectory": self.home},
+        ):
+            self.assertDenied(self.decide("read_file", args), args)
+        for args in (
+            {"Path": "tests/t.py", "TargetFile": "setup.py"},
+            {"TargetFile": "tests/t.py", "Path": "setup.py"},
+        ):
+            for tool in WRITERS:
+                self.assertDenied(self.decide(tool, args), (tool, args))
+
+    def test_the_content_of_a_write_is_not_a_path(self):
+        args = {"Path": "tests/t.py", "CodeContent": "open('../home/login/token')\n"}
+        for tool in WRITERS:
+            self.assertAllowed(self.decide(tool, args), tool)
+
+    def test_a_nul_in_a_path_is_a_denial(self):
+        path = "tests/t" + chr(0) + ".py"
+        for tool in ("read_file", "list_dir") + WRITERS:
+            self.assertDenied(self.decide(tool, {"Path": path}), tool)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS ignores case in file names")
+    def test_case_is_ignored_on_macos(self):
+        token = os.path.join(self.tmp, "HOME", "login", "token")
+        self.assertDenied(self.decide("read_file", {"Path": token}))
+        self.assertDenied(self.run_line("git log -- ../HOME"))
 
 
 class Writes(DecideCase):
