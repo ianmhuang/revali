@@ -10,6 +10,8 @@ AC-1: agy missing, or its login token file missing, stops every entry, once per 
 AC-2: the version is noted; one that cannot be read stops nothing. AC-3: `<model>-<effort>`
 must be listed by `agy models`, asked once per preflight. AC-4: a model id that carries its
 effort level is refused. AC-5: the notes on `cache_ttl = "5m"` and on a fallback model.
+Round 2: a listing that fails is asked and reported once for both roles, the `cache_ttl`
+note is made once, and a model agy lists without effort levels is not called unlisted.
 """
 
 import json
@@ -109,14 +111,17 @@ class PreflightCase(AgyCase):
         with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
             fh.write(text)
 
+    def log_text(self):
+        """What the branch's log holds."""
+        path = os.path.join(self.rdir(), "logs", "revali.log")
+        if not os.path.isfile(path):
+            return ""
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+
     def logged(self, out):
         """What a command printed and what it wrote to the branch's log."""
-        path = os.path.join(self.rdir(), "logs", "revali.log")
-        text = out
-        if os.path.isfile(path):
-            with open(path, encoding="utf-8") as fh:
-                text += fh.read()
-        return text
+        return out + self.log_text()
 
     def stops_every_entry(self, *expected):
         """Every entry stops with exit 1 and says each of `expected`; no session ran."""
@@ -258,6 +263,24 @@ class ModelsAgyOffers(PreflightCase):
         self.assertEqual(self.asked("models"), 1)
         self.assertEqual(out.count("error: not signed in"), 1, out)
 
+    def test_a_model_agy_lists_without_effort_levels(self):
+        """Round 1 F3: agy lists the model itself, so the refusal does not say it is not
+        listed; it says how to run it, and that way passes."""
+        bare = "gemini-pro-orchestrator"
+        self.cli(models_out=listing(list(LISTED) + [bare + "-neon", bare]))
+        self.user_config(ON_AGY + 'model = "%s"\n' % bare)
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("reviewer", out.lower())
+        self.assertIn(bare, out)
+        self.assertNotIn("does not list", out)
+        self.assertNotIn("it takes", out)
+        self.assertIn('effort = ""', out)
+        # with no effort the id looked for is the model's own, which agy lists
+        self.user_config(ON_AGY + 'model = "%s"\neffort = ""\n' % bare)
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+
 
 class EffortInTheId(PreflightCase):
     """AC-4"""
@@ -292,6 +315,19 @@ class Notes(PreflightCase):
         log = self.logged(out)
         self.assertIn("cache_ttl", log)
         self.assertTrue(self.fallback_notes(log), log)
+
+    def test_the_cache_note_is_made_once_though_both_roles_are_on_agy(self):
+        # round 1 F2: one setting, one note, whatever the number of sessions it is checked for
+        self.user_config(ON_AGY + VALIDATE_ON_AGY)
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+
+        def cache_notes(text):
+            return [line for line in text.splitlines() if "cache_ttl" in line and "agy" in line]
+
+        # where the note is shown: what the command printed, else the branch's log
+        found = cache_notes(out) or cache_notes(self.log_text())
+        self.assertEqual(len(found), 1, found)
 
     def test_nothing_is_noted_without_those_settings(self):
         # a Reviewer has no fallback model, and the cache is left to the engine
