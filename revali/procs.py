@@ -311,11 +311,15 @@ def run_stream(
             if line is not None:
                 out.append(line)
 
+    ended = None  # the error partial() has already ended the command for
+
     def partial(exc: ProcError) -> ProcError:
         _end(proc, threads)
         _close(proc, threads)
         drain()
+        nonlocal ended
         exc.stdout, exc.stderr = "".join(out), "".join(err)
+        ended = exc
         return exc
 
     def check() -> None:
@@ -352,9 +356,10 @@ def run_stream(
             except subprocess.TimeoutExpired:
                 pass
             check()
-    except BaseException:  # a callback that raised, an interrupt: leave no child behind
-        _end(proc, threads)
-        _close(proc, threads)
+    except BaseException as exc:  # a callback that raised, an interrupt: leave no child behind
+        if exc is not ended:  # a timeout or cancel has ended it already
+            _end(proc, threads)
+            _close(proc, threads)
         raise
     for thread in threads:
         thread.join(timeout=CANCEL_REAP_S)

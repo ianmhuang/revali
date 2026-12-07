@@ -68,7 +68,8 @@ class Reads(DecideCase):
             self.assertDenied(self.decide(tool, {"Path": token}, read_only=True), tool)
 
     def test_every_hidden_directory_counts(self):
-        other = os.path.join(self.tmp, "vault")
+        # inside the workspace, which is all a session may read (feature/agy-read-limits AC-2)
+        other = os.path.join(self.ws, "vault")
         hidden = [self.home, other]
         inside = os.path.join(other, "key")
         self.assertDenied(self.decide("read_file", {"Path": inside}, hidden=hidden))
