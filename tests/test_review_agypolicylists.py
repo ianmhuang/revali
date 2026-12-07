@@ -8,13 +8,13 @@ not among the `may_read` directories, gets a reason of its own.
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
 from revali.engines import agy_hook
+from tests.helpers import rmtree_force
 
 HOOK = os.path.abspath(agy_hook.__file__)
 KEYS = ("may_read", "hidden", "may_write", "shell_allow")
@@ -29,7 +29,7 @@ CALLS = [
 class HookCase(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="revali hook "))
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(rmtree_force, self.tmp)
         self.ws = os.path.join(self.tmp, "repo")
         for name in ("src", "tests"):
             os.makedirs(os.path.join(self.ws, name))

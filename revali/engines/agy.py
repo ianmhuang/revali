@@ -8,12 +8,15 @@ permission refusal ends the turn, a hook denial does not.
 """
 
 import json
+import math
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR
@@ -44,6 +47,8 @@ DENY_READ_ONLY = ("write_file(*)", "command(*)")
 HOOK_TIMEOUT_S = 10
 KILL_MARGIN_S = 60
 RESUMED = "\n--- resumed turn ---\n"
+REDACTED = "<agy login token>"
+SECRET_MIN_LEN = 16  # a run of token characters this long in the token file is a secret
 
 
 def user_home() -> str:
@@ -69,20 +74,17 @@ def tool_policy(request: EngineRequest) -> str:
                 "; %s are refused" % ", ".join("`%s`" % c for c in refused) if refused else "",
             )
         )
+    if request.read_only or not request.may_write:
+        write = "No file may be written in this session."
+    else:
+        write = "Write files with write_file or edit_file, only under %s." % ", ".join(
+            "`%s`" % d for d in request.may_write
+        )
     return (
         "Tool policy for this session: %s Read, list and search files inside the repository "
-        "with your file tools (read_file, list_dir, grep_search, find_by_name); any other tool "
-        "is refused.\n\n" % shell
+        "with your file tools (%s). %s Any other tool is refused.\n\n"
+        % (shell, ", ".join(agy_hook.FILE_TOOLS), write)
     )
-
-
-def split_effort(model: str) -> Tuple[str, str]:
-    """`gemini-4-neon-high` -> ("gemini-4-neon", "high"); an id without an effort suffix ->
-    (id, "")."""
-    for level in EFFORTS:
-        if model.endswith("-" + level):
-            return model[: -len(level) - 1], level
-    return model, ""
 
 
 def session_settings(request: EngineRequest, writable: List[str]) -> dict:
@@ -190,18 +192,44 @@ def make_home(request: EngineRequest) -> str:
     return home
 
 
-def remove_home(home: str) -> None:
+def remove_home(home: str) -> bool:
+    """Removes the session home, the login token copy first and on its own; False when
+    anything is left, for the caller to report."""
+    try:
+        os.remove(os.path.join(home, *TOKEN_PATH))
+    except OSError:
+        pass  # not there yet, or held open: the tree removal tries again
+
     def retry(func, path, _exc):
         try:
             os.chmod(path, 0o700)
             func(path)
         except OSError:
-            pass
+            pass  # what is left is reported below
 
     if sys.version_info >= (3, 12):
         shutil.rmtree(home, onexc=retry)
     else:  # pragma: no cover - Python 3.11
         shutil.rmtree(home, onerror=lambda f, p, e: retry(f, p, e))
+    return not os.path.exists(home)
+
+
+def _secrets(home: str) -> List[str]:
+    """The login token as agy might echo it: the file's text and each long run of token
+    characters in it (an access or refresh token in its JSON), longest first."""
+    try:
+        with open(os.path.join(home, *TOKEN_PATH), "rb") as fh:
+            text = fh.read().decode("utf-8", "replace").strip()
+    except OSError:
+        return []
+    found = set(re.findall(r"[\w.~+/=-]{%d,}" % SECRET_MIN_LEN, text))
+    return sorted(found | ({text} if text else set()), key=len, reverse=True)
+
+
+def _redact(text: str, secrets: List[str]) -> str:
+    for secret in secrets:
+        text = text.replace(secret, REDACTED)
+    return text
 
 
 class _Turn:
@@ -292,7 +320,15 @@ class AgyEngine(Engine):
         try:
             return self._session(exe, home, request, log)
         finally:
-            remove_home(home)
+            if not remove_home(home):
+                left = "%s session home %s could not be removed; delete it by hand" % (
+                    request.role,
+                    home,
+                )
+                if log:
+                    log.stage(request.role, left)
+                else:
+                    sys.stderr.write("revali: %s\n" % left)
 
     def _session(
         self, exe: List[str], home: str, request: EngineRequest, log: Optional[RunLog]
@@ -300,10 +336,15 @@ class AgyEngine(Engine):
         role = request.role
         prompt = tool_policy(request) + request.prompt
         raws: List[str] = []
-        first = self._turn(exe, home, request, prompt, "", 0, raws, log)
+        # the timeout is the session's: a resumed turn gets what is left of it
+        deadline = time.monotonic() + request.timeout_s
+        secrets = _secrets(home)
+        first = self._turn(exe, home, request, prompt, "", 0, raws, log, deadline, secrets)
         turns = [first]
         refused = _refused(first)
         if refused:
+            if deadline - time.monotonic() < 1:
+                raise Stop(EXIT_ERROR, _timed_out(request), tokens=first.spent())
             if log:
                 log.stage(role, "agy refused %s and ended the turn; resuming it once" % refused)
             again = (
@@ -312,7 +353,16 @@ class AgyEngine(Engine):
                 "format." % refused
             )
             second = self._turn(
-                exe, home, request, again, first.conversation, first.spent(), raws, log
+                exe,
+                home,
+                request,
+                again,
+                first.conversation,
+                first.spent(),
+                raws,
+                log,
+                deadline,
+                secrets,
             )
             turns.append(second)
             refused = _refused(second)
@@ -327,11 +377,6 @@ class AgyEngine(Engine):
             )
         result = last.result or {}
         data = result.get("structured_output")
-        if data is None:
-            try:
-                data = json.loads(result.get("response") or "")
-            except (TypeError, ValueError):
-                data = None
         denials = []
         for turn in turns:
             denials += list((turn.result or {}).get("denied_actions") or [])
@@ -359,9 +404,13 @@ class AgyEngine(Engine):
         spent_before: int,
         raws: List[str],
         log: Optional[RunLog],
+        deadline: float,
+        secrets: List[str],
     ) -> _Turn:
-        """One invocation of agy; raises Stop for every way it fails to finish its turn."""
+        """One invocation of agy, until `deadline`; raises Stop for every way it fails to
+        finish its turn. What agy printed is saved and quoted with the login token taken out."""
         role = request.role
+        seconds = max(1, math.ceil(deadline - time.monotonic()))
         cmd = exe + [
             "--input-format",
             "stream-json",
@@ -374,35 +423,36 @@ class AgyEngine(Engine):
             "--model",
             request.model,
         ]
-        if not split_effort(request.model)[1] and request.effort:
+        if request.effort:
             cmd += ["--effort", request.effort]
-        cmd += ["--print-timeout", "%ds" % request.timeout_s]
+        cmd += ["--print-timeout", "%ds" % seconds]
         if conversation:
             cmd += ["--conversation", conversation]
         line = json.dumps({"event": "user", "message": {"role": "user", "content": text}})
         turn = _Turn(request.budget_tokens, spent_before)
         env = {"HOME": home, "USERPROFILE": home, NO_UPDATE_ENV: "true"}
-        timed_out = "%s session timed out after %d minutes" % (role, request.timeout_s // 60)
+        timed_out = _timed_out(request)
         try:
             res = run_stream(
                 cmd,
                 turn.line,
                 cwd=request.cwd,
-                timeout=request.timeout_s + KILL_MARGIN_S,
+                timeout=seconds + KILL_MARGIN_S,
                 env=env,
                 input_text=line + "\n",
                 log=log.detail if log else None,
                 cancel=request.cancel,
             )
         except ProcCancelled as exc:
-            self._save(request, raws, exc.stdout, exc.stderr)
+            self._save(request, raws, exc.stdout, exc.stderr, secrets)
             stop = SessionCancelled(role)
             stop.tokens = spent_before + turn.spent()
             raise stop from exc
         except ProcTimeout as exc:
-            self._save(request, raws, exc.stdout, exc.stderr)
+            self._save(request, raws, exc.stdout, exc.stderr, secrets)
             raise Stop(EXIT_ERROR, timed_out, tokens=spent_before + turn.spent()) from exc
-        self._save(request, raws, res.stdout, res.stderr)
+        stderr = _redact(res.stderr or "", secrets)
+        self._save(request, raws, res.stdout, stderr, secrets)
         spent = spent_before + turn.spent()
         if res.stopped:
             raise Stop(
@@ -417,15 +467,17 @@ class AgyEngine(Engine):
                 ),
                 tokens=spent,
             )
-        err_text, err = error_line(res.stderr)
+        err_text, err = error_line(stderr)
         result = turn.result or {}
         if TIMEOUT_REASON in (err.get("reason"), result.get("finished_reason")):
             raise Stop(EXIT_ERROR, timed_out, tokens=spent)
-        if res.returncode != 0 or turn.result is None or result.get("status") != "SUCCESS":
+        # an AGY_ERROR line stops the session even beside a successful result
+        failed = res.returncode != 0 or turn.result is None or result.get("status") != "SUCCESS"
+        if failed or err_text:
             detail = (
                 err_text
-                or str(result.get("error") or "")
-                or res.stderr.strip()[-300:]
+                or _redact(str(result.get("error") or ""), secrets)
+                or stderr.strip()[-300:]
                 or "no result from agy"
             )
             raise Stop(
@@ -437,11 +489,17 @@ class AgyEngine(Engine):
         return turn
 
     @staticmethod
-    def _save(request: EngineRequest, raws: List[str], stdout: str, stderr: str) -> None:
-        """The raw output so far, every turn of the session in one file."""
+    def _save(
+        request: EngineRequest, raws: List[str], stdout: str, stderr: str, secrets: List[str]
+    ) -> None:
+        """The raw output so far, every turn of the session in one file, without the token."""
         text = (stdout or "") + ("\n--- stderr ---\n" + stderr if (stderr or "").strip() else "")
-        raws.append((RESUMED if raws else "") + text)
+        raws.append((RESUMED if raws else "") + _redact(text, secrets))
         write_text(request.raw_path, "".join(raws))
+
+
+def _timed_out(request: EngineRequest) -> str:
+    return "%s session timed out after %d minutes" % (request.role, request.timeout_s // 60)
 
 
 def _refused(turn: _Turn) -> str:

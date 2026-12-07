@@ -23,7 +23,7 @@ user's own Claude Code settings or instructions unless `[review] user_context` s
 user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
 Developer); the engine seam is where a second vendor would plug in
-(only `claude` exists today). Fresh context removes the author's bias toward
+(`claude` and `agy` exist today). Fresh context removes the author's bias toward
 its own change; it does not remove blind spots the models share, which is
 why `revali stats` tracks the first-try pass rate (branches that reached
 `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last recorded

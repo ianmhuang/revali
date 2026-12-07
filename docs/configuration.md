@@ -345,14 +345,19 @@ when its running count passes the budget. On agy:
   arguments and paths inside the repository, a write only inside the writable directory;
   anything else (web search and subagents included) is refused and the session goes on. The
   prompt opens with these rules, including which characters a command may hold on the
-  platform revali runs on. The refusals are counted as the session's denials.
+  platform revali runs on. The refusals are counted as the session's denials. A home that
+  cannot be removed (a file still held open) is named in the run log, so it can be deleted by
+  hand; the token copy is removed first. Where agy echoes the token, the raw answer and the
+  error message show `<agy login token>` instead.
 - `user_context = false` keeps the user's own `~/.gemini/GEMINI.md` out (the home directory
   does not hold it); `true` copies it in. agy still reads the project's `AGENTS.md` and
   `GEMINI.md`.
 - `cache_ttl` has no effect; agy has no fallback model, so a diagnosis whose
   `fallback_model` resolves to tiers below runs once on its own model.
 - A turn that agy itself ends on a permission refusal, with no answer, is resumed once in
-  the same conversation; a second such end stops the session.
+  the same conversation; a second such end stops the session. The timeout is the session's:
+  the resumed turn gets what is left of it.
+- An `AGY_ERROR` line on agy's standard error stops the session, even beside an answer.
 
 What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
 session revali starts, the Reviewer, the diagnosis session and
