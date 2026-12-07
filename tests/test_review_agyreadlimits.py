@@ -111,6 +111,7 @@ class ReadsStayInTheWorkspace(LimitCase):
             for tool in FILE_TOOLS:
                 for args in ({}, {"Query": "TODO"}):
                     self.assertAllowed(self.decide(tool, args, **changed), (label, tool, args))
+            self.assertAllowed(self.decide("finish", {}, **changed), label)
 
     def test_another_argument_that_names_a_location_is_limited_too(self):
         outside = os.path.join(self.tmp, "other-repo", "x")
@@ -179,6 +180,19 @@ class RootsThatHoldAHiddenDirectory(LimitCase):
         for tool in SEARCH_TOOLS:
             self.assertDenied(self.decide(tool, {}, **self.above()), tool)
             self.assertDenied(self.decide(tool, {"Query": "token"}, **self.above()), tool)
+
+    def test_finish_reads_nothing_so_no_root_is_checked_for_it(self):
+        """Round 1 F1: `finish` carries no path and reads no file, so it stays allowed under
+        the policies that deny a file tool without a path."""
+        for changed in (
+            self.above(),
+            {"hidden": [self.home, os.path.join(self.ws, "private")]},
+            {"may_read": [os.path.join(self.tmp, "elsewhere")]},
+        ):
+            self.assertAllowed(self.decide("finish", {}, **changed), changed)
+            self.assertAllowed(self.decide("finish", {"Summary": "done"}, **changed), changed)
+            for tool in SEARCH_TOOLS:
+                self.assertDenied(self.decide(tool, {}, **changed), (tool, changed))
 
     def test_a_root_beside_the_session_home_is_allowed(self):
         for tool in FILE_TOOLS:
