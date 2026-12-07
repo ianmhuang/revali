@@ -24,8 +24,8 @@ the run before anything starts.
 `--dry-run` does everything up to the session for each case (clone, isolate, configuration,
 prompt, written to `<case>/prompt.md`), spends nothing and needs no budget; each case is
 `ready`, `error` or `malformed` (a case directory that does not load), or `not-run` when the
-check of the sessions' scope (below) stops it and the cases after it, and exit 1 means one
-is not ready. Run it after adding a case.
+check of the sessions' scope or an `--effort` its review engine does not take (below)
+stops it and the cases after it, and exit 1 means one is not ready. Run it after adding a case.
 
 `--cases` may be given more than once; the cases of every directory run under one budget,
 and a case name found in two directories stops the run before anything starts.
