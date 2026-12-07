@@ -97,6 +97,8 @@ class ReviewAndDiagnosisOnAgy(RunCase):
         self.assertIn("write_file(*)", rules(diagnoser, "deny"))
         self.assertIn("command(*)", rules(diagnoser, "deny"))
         self.assertRegex(content(diagnoser), r"(?i)no shell command may run")
+        # round 1 F1: the policy above the Reviewer's prompt names the tool it wrote with
+        self.assertIn("write_file", content(reviewer).split("\n\n", 1)[0])
         for call in calls:
             self.assertTrue(call["home"])
             self.assertFalse(os.path.exists(call["home"]), "the session home is removed")

@@ -8,12 +8,21 @@ a directory whose name holds a space.
 AC-2: the prompt on standard input. AC-3: the session home. AC-4: the settings. AC-5: the
 hook decides each call. AC-6: one resume after a refusal. AC-7: the token budget. AC-8: how
 a session fails. AC-9: the tool policy above the prompt.
+
+Round 2 adds what round 1's findings asked for: the policy names the tools a Reviewer
+reads and writes with (F1), the timeout is the session's and not each turn's (F2), a home
+that stays is reported, without its token copy (F3), a token agy echoes is taken out of the
+raw output and the error (F5), the effort is always passed (F6), and an `AGY_ERROR` line
+stops the session even beside an answer (F7).
 """
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -56,6 +65,11 @@ def content(call):
 def flag(call, name):
     argv = call["argv"]
     return argv[argv.index(name) + 1]
+
+
+def print_timeout(call):
+    """The seconds a turn was given: the value of its `--print-timeout`."""
+    return int(re.fullmatch(r"(\d+)s?", flag(call, "--print-timeout")).group(1))
 
 
 def says_refused(text, char):
@@ -200,6 +214,14 @@ class StandardInput(AgyCase):
         for name in files:
             self.assertIn(name, call["home_files"])
 
+    def test_the_effort_is_passed_whatever_the_model_is_called(self):
+        """AC-1, round 1 F6: a model id that ends in a level still gets the role's effort."""
+        self.run_session(ANSWER, model="gemini-4-neon-xhigh", effort="high")
+        (call,) = self.sessions()
+        self.assertEqual(flag(call, "--model"), "gemini-4-neon-xhigh")
+        self.assertIn("--effort", call["argv"])
+        self.assertEqual(flag(call, "--effort"), "high")
+
 
 class ToolPolicy(AgyCase):
     """AC-9"""
@@ -249,6 +271,31 @@ class ToolPolicy(AgyCase):
         self.assertRegex(text, r"(?i)no shell command may run")
         self.assertNotIn("git diff", text)
         self.assertNotIn("HEAD~1", text)
+
+    def test_the_policy_names_the_tools_a_session_reads_and_writes_with(self):
+        """Round 1 F1: a Reviewer writes its tests with the writing tools, which the hook
+        allows under the test directory, so the policy may not call them refused."""
+        text = self.policy()
+        for tool in agy_hook.FILE_TOOLS + agy_hook.WRITE_TOOLS:
+            self.assertIn(tool, text)
+        self.assertIn("tests", text, "where it may write")
+        # what the policy offers is what the hook allows this session
+        policy = {
+            "workspace": self.repo,
+            "shell_allow": list(SHELL_ALLOW),
+            "may_read": [self.repo],
+            "may_write": [os.path.join(self.repo, "tests")],
+        }
+        for tool in agy_hook.WRITE_TOOLS:
+            args = {"Path": "tests/test_review_new.py"}
+            self.assertEqual(agy_hook.decide(tool, args, policy), "", tool)
+        # a read-only session still reads, and is not offered a tool that writes
+        read_only = self.policy(read_only=True, may_write=[], shell_allow=[])
+        for tool in agy_hook.FILE_TOOLS:
+            self.assertIn(tool, read_only)
+        for tool in agy_hook.WRITE_TOOLS:
+            told_no = re.search(r"(?i)\bno\b[^.]*\bwrit", read_only) is not None
+            self.assertTrue(tool not in read_only or told_no, read_only)
 
 
 class SessionHome(AgyCase):
@@ -325,6 +372,67 @@ class SessionHome(AgyCase):
         stop = self.stopped({"status": "ERROR", "exit": 1, "stderr": "AGY_ERROR: {}\n"})
         self.assertNotIn(SECRET, stop.message)
         self.assertNotIn(SECRET, self.raw())
+
+    def test_a_token_agy_echoes_is_taken_out(self):
+        """Round 1 F5: the token file's text, or a token inside its JSON, that agy prints on
+        standard error, on standard output or in its result's error reaches neither the raw
+        output file nor the error message."""
+        access = "ya29.a0-review-access-0123456789abcdef"
+        refresh = "1//0g-review-refresh-0123456789abcdef"
+        as_json = json.dumps({"access_token": access, "refresh_token": refresh, "expiry": 1})
+        for text, echoes in ((SECRET, [SECRET]), (as_json, [access, refresh])):
+            with open(self.token, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            for echoed in echoes:
+                with self.subTest(echoed=echoed, where="beside an answer"):
+                    entry = dict(ANSWER, stderr="warning: sent %s\n" % echoed)
+                    result = self.run_session(entry)
+                    self.assertEqual(result.data, {"ok": 1})
+                    self.assertNotIn(echoed, result.raw)
+                    self.assertNotIn(echoed, self.raw())
+                    self.assertIn("warning: sent", self.raw(), "the rest is kept")
+                failures = {
+                    "standard error": {
+                        "status": "ERROR",
+                        "exit": 1,
+                        "stderr": "auth failed for %s\n" % echoed,
+                    },
+                    "standard output": {"exit": 1, "raw_stdout": "x %s\n" % echoed},
+                    "the result's error": {
+                        "status": "ERROR",
+                        "exit": 1,
+                        "error": "rejected %s" % echoed,
+                        "step_tokens": [1],
+                    },
+                }
+                for where, entry in failures.items():
+                    with self.subTest(echoed=echoed, where=where):
+                        stop = self.stopped(entry)
+                        self.assertNotIn(echoed, stop.message)
+                        self.assertIn(self.raw_path, stop.message)
+                        self.assertNotIn(echoed, self.raw())
+
+    def test_a_home_that_stays_is_reported_without_its_token(self):
+        """Round 1 F3: a removal that leaves the home behind is said, in the run log or, for
+        a session without one, on standard error; the token copy is gone all the same."""
+        for way in ("on standard error", "in the run log"):
+            with self.subTest(way=way):
+                self.play(ANSWER)
+                log = mock.Mock() if way == "in the run log" else None
+                err = io.StringIO()
+                with mock.patch.object(shutil, "rmtree"), contextlib.redirect_stderr(err):
+                    result = self.engine().run(self.request(), log)
+                self.assertEqual(result.data, {"ok": 1})
+                home = self.sessions()[-1]["home"]
+                self.assertTrue(os.path.isdir(home), "the removal did nothing")
+                self.assertFalse(os.path.exists(os.path.join(home, *TOKEN)))
+                if log is None:
+                    said = [line for line in err.getvalue().splitlines() if home in line]
+                else:
+                    # the command line names the home too; that is not the report
+                    texts = [str(a) for c in log.method_calls for a in c.args]
+                    said = [t for t in texts if home in t and not t.startswith("$ ")]
+                self.assertTrue(said, "nothing says that %s was left behind" % home)
 
     def test_without_a_login_no_session_starts(self):
         os.remove(self.token)
@@ -485,6 +593,35 @@ class Endings(AgyCase):
         stop = self.stopped(entry)
         self.assertIn(self.raw_path, stop.message)
         self.assertEqual(stop.tokens, 7)
+
+    def test_an_error_line_beside_an_answer_stops_the_session(self):
+        """Round 1 F7: any other AGY_ERROR line stops the session, exit 0 and an answer or
+        not."""
+        line = 'AGY_ERROR: {"status":"INTERNAL","reason":"stream"}'
+        stop = self.stopped(dict(ANSWER, step_tokens=[5], stderr=line + "\n"))
+        self.assertNotIsInstance(stop, SessionCancelled)
+        self.assertIn(line, stop.message)
+        self.assertIn(self.raw_path, stop.message)
+        self.assertEqual(stop.tokens, 5)
+
+    def test_the_timeout_is_the_sessions_not_each_turns(self):
+        """Round 1 F2: a resumed turn gets what is left of the session's timeout, and a
+        session with nothing left stops as timed out instead of resuming. The stub's first
+        turn takes 2 s, so a slow machine only leaves less."""
+        refused = {"denied_actions": [{"action": "command"}], "step_tokens": [30], "sleep": 2}
+        result = self.run_session(refused, ANSWER, timeout_s=600)
+        self.assertEqual(result.data, {"ok": 1})
+        first, second = self.sessions()
+        self.assertEqual(print_timeout(first), 600)
+        self.assertLessEqual(print_timeout(second), 599)
+        self.assertGreater(print_timeout(second), 0)
+        stop = self.stopped(refused, ANSWER, timeout_s=1)
+        self.assertNotIsInstance(stop, SessionCancelled)
+        # the claude engine's words for a session past its timeout
+        self.assertEqual(stop.message, "reviewer session timed out after 0 minutes")
+        self.assertEqual(stop.tokens, 30)
+        self.assertEqual(len(self.sessions()), 3, "not resumed")
+        self.assertEqual(os.listdir(self.temp), [])
 
 
 if __name__ == "__main__":
