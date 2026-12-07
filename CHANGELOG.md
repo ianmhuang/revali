@@ -18,12 +18,16 @@ Upgrading from 0.8.0:
   key that fails is not retried. A value that is not a variable's name is a configuration
   error whose message does not repeat it; a name whose variable is unset or empty gives a
   preflight note, and a usage limit then stops the run as on 0.8.0. revali logs the name,
-  never the value. 0.8.0 refuses the key as unknown, so a `~/.revali/config.toml` shared by
-  several checkouts sets it only once all of them run 0.9.0.
+  never the value. The login attempt's raw output is kept beside the session's as
+  `<name>-subscription.raw.json` in `.revali/<branch>/logs/`. 0.8.0 refuses the key as
+  unknown, so a `~/.revali/config.toml` shared by several checkouts sets it only once all
+  of them run 0.9.0.
 - `state.json` goes from STATE_VERSION 11 to 12 (#137): `api_key_sessions` and
-  `api_key_cost_usd` count the sessions that ran on the key and what they cost. `READY TO
-  MERGE`, `revali status` and the history line show them when the count is not zero, and
-  `tools/review_bench.py` and `tools/doc_audit.py` print them at the end.
+  `api_key_cost_usd` count the sessions that ran on the key and what they cost; a
+  `state.json` written by 0.8.0 is read as it is, with both at zero. `READY TO MERGE`,
+  `revali status` and a `run: API key` line before the `run: timing` line that ends
+  run.log show them when the count is not zero, and `tools/review_bench.py` and
+  `tools/doc_audit.py` print their own run's count and cost at the end.
 - A session rerun on the key whose cost is unknown keeps the login session's known cost
   and reports the total as unknown; the tools then charge the cap on top of it (#137).
 - Unchanged: the exit codes, PROMPT_VERSION (23), and `defaults.toml` apart from that key.
@@ -32,7 +36,7 @@ Tests:
 - `tests/helpers.rmtree_force` removes a temporary directory that Windows still holds or
   marks read-only, retries only the removal calls, and when it cannot remove the directory
   raises an error that names it and the first failure of the last attempt instead of
-  leaving it behind (#136).
+  leaving it behind silently (#136).
 
 Documentation: 0.7.3 was audited and 0.8.0 was not audited, so this release is not either;
 the next release is.

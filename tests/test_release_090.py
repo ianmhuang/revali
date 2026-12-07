@@ -86,15 +86,20 @@ class Upgrading(unittest.TestCase):
             "`ANTHROPIC_API_KEY`",
             "is not retried",
             "0.8.0 refuses",
+            "`<name>-subscription.raw.json`",
         ):
             self.assertIn(words, self.text)
 
     def test_the_state_layout(self):
         self.assertIn("STATE_VERSION 11 to 12", self.text)
         self.assertIn("`api_key_sessions`", self.text)
+        self.assertIn("read as it is, with both at zero", self.text)
+        # review-1 F1: the summary line is in run.log; the history row has no such field
+        self.assertIn("a `run: API key` line before the `run: timing` line", self.text)
+        self.assertNotIn("history", self.text)
 
     def test_unchanged(self):
-        self.assertIn("Unchanged: the exit codes, PROMPT_VERSION (%s)" % PROMPT_VERSION, self.text)
+        self.assertIn("Unchanged: the exit codes, PROMPT_VERSION (23)", self.text)
 
 
 class WhatTheSectionSaysIsTheCode(unittest.TestCase):
@@ -102,8 +107,10 @@ class WhatTheSectionSaysIsTheCode(unittest.TestCase):
 
     def test_the_default_and_the_versions(self):
         self.assertEqual(load_defaults()["engines"]["claude"]["api_key_env"], "")
-        self.assertEqual(STATE_VERSION, 12)
-        self.assertEqual(PROMPT_VERSION, "23")
+        # 12 and "23" when 0.9.0 is released; a later bump keeps the released section true
+        # for its own release
+        self.assertGreaterEqual(STATE_VERSION, 12)
+        self.assertGreaterEqual(int(PROMPT_VERSION), 23)
 
 
 class OtherParts(unittest.TestCase):
