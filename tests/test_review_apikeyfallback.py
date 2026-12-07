@@ -1,11 +1,13 @@
-"""Acceptance tests for feature/api-key-fallback, review round 1: a claude session that hits
-the subscription's usage limit runs again on the API key the variable `[engines.claude]
+"""Acceptance tests for feature/api-key-fallback, review rounds 1 and 2: a claude session that
+hits the subscription's usage limit runs again on the API key the variable `[engines.claude]
 api_key_env` names. Black box through `revali run --foreground` and `revali status` with the
 fake gh, claude and runner; the fake claude logs the SHA-256 of the `ANTHROPIC_API_KEY` it was
 started with, never the value. The engine's own entry point is used once, for the sessions a
-tool starts one after another in one process."""
+tool starts one after another in one process, and tools/doc_audit.py is run in this process
+for what a tool prints."""
 
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -16,7 +18,13 @@ from revali.config import load_project_config, load_user_config
 from revali.engines import claude as claude_engine
 from revali.engines.base import EngineRequest
 from revali.state import State
-from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
+from tests.helpers import ROOT, RepoCase, captured, claude_entry, run_cli
+
+AUDIT_SPEC = importlib.util.spec_from_file_location(
+    "doc_audit", os.path.join(ROOT, "tools", "doc_audit.py")
+)
+audit = importlib.util.module_from_spec(AUDIT_SPEC)
+AUDIT_SPEC.loader.exec_module(audit)
 
 VAR = "REVALI_REVIEW_FALLBACK_VAR"
 VALUE = "revali-review-value-SENTINEL-5d2e80b7"  # not shaped like a real key
@@ -111,6 +119,21 @@ class KeyCase(RepoCase):
     def lines(self, text, *parts):
         return [ln for ln in text.splitlines() if all(p in ln for p in parts)]
 
+    def files_holding_the_value(self):
+        """Every file the run left: `.revali/`, the revali home, the fake gh's record of the
+        PR body and comments, the rest of the working tree."""
+        found = []
+        for folder, _, names in os.walk(self.tmp):
+            for name in names:
+                path = os.path.join(folder, name)
+                with open(path, "rb") as fh:
+                    if VALUE.encode("utf-8") in fh.read():
+                        found.append(path)
+        return found
+
+    def run_log(self):
+        return self.read(".revali/feature__mul/logs/revali.log").splitlines()
+
 
 class NoVariableNamed(KeyCase):
     """AC-1"""
@@ -166,6 +189,15 @@ class TheSessionRunsAgain(KeyCase):
         said = self.lines(out, "limit", "API key", VAR)
         self.assertTrue(said, out)
         self.assertNotIn(VALUE, out)
+
+    def test_the_login_attempts_raw_output_is_kept_beside_the_second(self):
+        """docs/files.md: `<name>-subscription.raw.json` beside `<name>.raw.json`."""
+        self.claude(limit(), claude_entry(cost=0.5))
+        self.run_it(EXIT_OK)
+        kept = self.read(".revali/feature__mul/logs/review-r1-1-subscription.raw.json")
+        self.assertIn("usage_limit_reached", kept)
+        answer = self.read(".revali/feature__mul/logs/review-r1-1.raw.json")
+        self.assertNotIn("usage_limit_reached", answer)
 
 
 class TheRestStartsOnTheKey(KeyCase):
@@ -226,7 +258,7 @@ class TheRestStartsOnTheKey(KeyCase):
                 budget_usd=1.0,
                 timeout_s=120,
                 cwd=self.tmp,
-                raw_path=os.path.join(self.tmp, "audit-%s.raw.json" % tag),
+                raw_path=os.path.join(self.tmp, "audit-%s.md.raw.json" % tag),
                 read_only=True,
             )
             return engines.for_role(cfg, "review").run(request)
@@ -236,11 +268,83 @@ class TheRestStartsOnTheKey(KeyCase):
             claude_entry(write_tests=False, cost=0.5),
             claude_entry(write_tests=False, cost=0.7),
         )
-        first = session("one")
-        second = session("two")
+        with captured() as told:
+            first = session("one")
+        with captured() as told_again:
+            second = session("two")
         self.assertEqual(self.keys(), ["", DIGEST, DIGEST])
         self.assertAlmostEqual(first.cost, 0.8)  # both attempts
         self.assertAlmostEqual(second.cost, 0.7)
+        # a tool has no run.log: the switch to the billed key is said on standard output
+        self.assertTrue(self.lines(told.getvalue(), "limit", "API key", VAR), told.getvalue())
+        self.assertTrue(self.lines(told_again.getvalue(), "API key", VAR), told_again.getvalue())
+        self.assertNotIn(VALUE, told.getvalue() + told_again.getvalue())
+        # a dot in the name (a document's, a platform's) stays where it was
+        self.assertTrue(
+            os.path.isfile(os.path.join(self.tmp, "audit-one.md-subscription.raw.json")),
+            sorted(os.listdir(self.tmp)),
+        )
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "audit-one.md.raw.json")))
+
+    def test_a_session_without_a_limit_says_nothing(self):
+        cfg = load_project_config(self.repo, load_user_config())
+        request = EngineRequest(
+            role="auditor",
+            prompt="prompt",
+            schema_text="{}",
+            model="fable",
+            fallback_model="",
+            effort="high",
+            budget_usd=1.0,
+            timeout_s=120,
+            cwd=self.tmp,
+            raw_path=os.path.join(self.tmp, "audit.raw.json"),
+            read_only=True,
+        )
+        self.claude(claude_entry(write_tests=False, cost=0.5))
+        with captured() as told:
+            engines.for_role(cfg, "review").run(request)
+        self.assertEqual(told.getvalue(), "")
+        self.assertEqual(self.keys(), [""])
+
+
+class TheAuditGoesOnOnTheKey(KeyCase):
+    """AC-3, AC-8 for tools/doc_audit.py: the document that hit the limit runs again, the
+    next one starts on the key, and the tool says both and counts the key at its end."""
+
+    def setUp(self):
+        super().setUp()
+        self.name_the_variable()
+        os.environ[VAR] = VALUE
+        self.write("README.md", "# sample\n\n[guide](docs/guide.md)\n")
+        self.write("docs/guide.md", "# guide\n\nRun `calc`.\n")
+        self.out = os.path.join(self.tmp, "audit out")
+
+    def test_the_audit_says_the_switch_and_counts_the_key(self):
+        fine = {"summary": "checked every statement", "findings": []}
+        self.claude(
+            limit(cost=0.4),
+            claude_entry(fine, write_tests=False, cost=0.5),
+            claude_entry(fine, write_tests=False, cost=0.25),
+        )
+        argv = ["--budget-usd", "10", "--only", "README.md", "docs/guide.md", "--out", self.out]
+        with captured() as buf:
+            code = audit.main(argv)
+        out = buf.getvalue()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(self.keys(), ["", DIGEST, DIGEST], out)
+        self.assertTrue(self.lines(out, "limit", "API key", VAR), out)
+        self.assertRegex(out, COUNT % ("2 sessions", r"0\.75"))
+        self.assertNotIn(VALUE, out)
+        with open(os.path.join(self.out, "results.json"), encoding="utf-8") as fh:
+            by_doc = {r["doc"]: r for r in json.load(fh)["results"]}
+        self.assertEqual(by_doc["README.md"]["status"], "done", out)
+        self.assertAlmostEqual(by_doc["README.md"]["cost"], 0.9)  # both attempts
+        self.assertEqual(by_doc["docs/guide.md"]["status"], "done", out)
+        kept = [n for n in os.listdir(self.out) if n.endswith("-subscription.raw.json")]
+        self.assertEqual(kept, ["README.md-subscription.raw.json"], sorted(os.listdir(self.out)))
+        self.assertEqual(self.files_holding_the_value(), [])
 
 
 class AFailureOnTheKey(KeyCase):
@@ -345,18 +449,6 @@ class TheValueIsWrittenNowhere(KeyCase):
         self.name_the_variable()
         os.environ[VAR] = VALUE
 
-    def files_holding_the_value(self):
-        """Every file the run left: `.revali/`, the revali home, the fake gh's record of the
-        PR body and comments, the rest of the working tree."""
-        found = []
-        for folder, _, names in os.walk(self.tmp):
-            for name in names:
-                path = os.path.join(folder, name)
-                with open(path, "rb") as fh:
-                    if VALUE.encode("utf-8") in fh.read():
-                        found.append(path)
-        return found
-
     def test_after_a_rerun_and_a_diagnosis_on_the_key(self):
         self.scenario({"visibility": "PUBLIC"})  # the PR gets the reviewer's comments
         self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
@@ -377,6 +469,39 @@ class TheValueIsWrittenNowhere(KeyCase):
         self.assertNotIn(VALUE, run_cli(["status"])[1])
         self.assertNotIn(VALUE, run_cli(["wait", "--timeout", "1s"])[1])
         self.assertEqual(self.files_holding_the_value(), [])
+
+
+class TheKeyPastedInPlaceOfItsName(KeyCase):
+    """AC-7: the setting holds the name of a variable. The key itself pasted there is refused
+    before any session, and neither the message nor a file revali writes repeats it."""
+
+    def test_the_run_stops_and_repeats_the_value_nowhere(self):
+        self.name_the_variable(VALUE)  # the mistake: the key, not the variable's name
+        os.environ[VAR] = VALUE
+        self.claude(limit(), claude_entry())
+        out = self.run_it(EXIT_ERROR)
+        self.assertTrue(self.lines(out, "api_key_env", "name"), out)
+        self.assertEqual(self.fake_calls("claude"), [], out)
+        self.assertNotIn(VALUE, out)
+        self.assertNotIn(VALUE, run_cli(["status"])[1])
+        # the one file that holds it is the one the user wrote
+        self.assertEqual(self.files_holding_the_value(), [os.path.join(self.home, "config.toml")])
+
+    def test_what_is_not_a_variables_name_is_refused(self):
+        for value in ("MY-KEY", "A B", "1ABC", "X" * 65):
+            with self.subTest(value=value):
+                self.name_the_variable(value)
+                out = self.run_it(EXIT_ERROR)
+                self.assertTrue(self.lines(out, "api_key_env", "name"), out)
+        self.assertEqual(self.fake_calls("claude"), [])
+
+    def test_a_name_with_lower_case_digits_and_underscores_is_taken(self):
+        name = "_revali_review_var2"
+        self.name_the_variable(name)
+        os.environ[name] = VALUE
+        self.claude(limit(), claude_entry(cost=0.5))
+        out = self.run_it(EXIT_OK)
+        self.assertEqual(self.keys(), ["", DIGEST], out)
 
 
 class TheSummariesCountTheKey(KeyCase):
@@ -413,6 +538,20 @@ class TheSummariesCountTheKey(KeyCase):
         out = self.run_it(EXIT_ACTION)
         self.assertRegex(out, COUNT % ("2 sessions", r"0\.75"))
         self.assertRegex(run_cli(["status"])[1], COUNT % ("2 sessions", r"0\.75"))
+
+    def test_the_timing_line_still_ends_the_log_of_a_ready_run(self):
+        self.claude(limit(), claude_entry(cost=0.5))
+        self.run_it(EXIT_OK)
+        log = self.run_log()
+        self.assertIn("run: timing", log[-1])
+        self.assertRegex("\n".join(log[:-1]), COUNT % ("1 session", r"0\.50"))
+
+    def test_the_timing_line_still_ends_the_log_of_a_stopped_run(self):
+        self.claude(limit(), failed(cost=0.2))
+        self.run_it(EXIT_ERROR)
+        log = self.run_log()
+        self.assertIn("run: timing", log[-1])
+        self.assertRegex("\n".join(log[:-1]), COUNT % ("1 session", r"0\.20"))
 
     def test_nothing_is_said_without_a_session_on_the_key(self):
         self.claude(claude_entry())
