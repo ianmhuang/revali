@@ -20,6 +20,9 @@ write_retry_s = 2.0              # keep retrying a state-file write that a reade
 [engines.claude]
 tiers = ["haiku", "sonnet", "opus", "fable"]
 helper_prefix = "claude-haiku"   # usage rows starting with this are helpers, not the reviewer
+api_key_env = ""                 # the name of an environment variable holding an Anthropic API
+                                 # key: a session that hits the subscription's usage limit runs
+                                 # again on it, and so does the rest of that run; "" = none
 
 [project]
 base_branch = ""                 # empty = the repository's default branch (via gh)

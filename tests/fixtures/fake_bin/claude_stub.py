@@ -9,6 +9,7 @@ The prompt (last argv element) and argv are appended to REVALI_FAKE_LOG.
 Use via REVALI_CLAUDE_CMD="<python> <this file>".
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -53,6 +54,10 @@ def main(argv):
         entry_log = {"exe": "claude", "argv": argv, "prompt": prompt, "cwd": os.getcwd()}
         if "FORCE_PROMPT_CACHING_5M" in os.environ:  # the prompt-cache TTL asked for (M3.49.2)
             entry_log["cache_5m"] = os.environ["FORCE_PROMPT_CACHING_5M"]
+        if "ANTHROPIC_API_KEY" in os.environ:  # the API key the session ran on (M3.53): its
+            # digest only, so the log itself never holds the value a test searches for
+            key = os.environ["ANTHROPIC_API_KEY"].encode("utf-8")
+            entry_log["api_key_sha256"] = hashlib.sha256(key).hexdigest()
         fakelog.record(log, entry_log)
     for rel, content in (entry.get("write_files") or {}).items():
         path = os.path.join(os.getcwd(), rel)

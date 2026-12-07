@@ -253,7 +253,7 @@ class AfterReady(RepoCase):
             json.dump(data, fh)
 
     def test_a_state_from_before_the_field_still_merges(self):
-        self.assertEqual(STATE_VERSION, 11)
+        self.assertGreaterEqual(STATE_VERSION, 11)  # 12 (M3.53) left validated_sha as it was
         self.as_version_10()
         self.assert_merges()
 

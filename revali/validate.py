@@ -10,7 +10,7 @@ from typing import List, Optional, Sequence
 from revali import EXIT_ERROR, engines, gitops, models
 from revali.config import PlatformCfg, listed_platform
 from revali.engines import EngineRequest
-from revali.engines.base import ModelUnavailable
+from revali.engines.base import ModelUnavailable, take_api_key_spend
 from revali.issues import IssueRef, maybe_open
 from revali.preflight import Context, Stop
 from revali.review import TRAILER, under_test_dir
@@ -23,7 +23,15 @@ from revali.runners import (
     steps_with_files,
     tail,
 )
-from revali.state import RunLog, State, now_iso, read_text, safe_branch, write_text
+from revali.state import (
+    RunLog,
+    State,
+    add_api_key_spend,
+    now_iso,
+    read_text,
+    safe_branch,
+    write_text,
+)
 from revali.testarchive import archive_dir, archive_mode, read_archived, sandbox_files
 from revali.timing import fmt_duration
 
@@ -432,6 +440,7 @@ def run_validation(
         }
     )
     state.cost_usd += outcome.cost
+    add_api_key_spend(state, take_api_key_spend())
     for part in parts:
         if part.model_actual and part.model_actual not in state.models_used:
             state.models_used.append(part.model_actual)

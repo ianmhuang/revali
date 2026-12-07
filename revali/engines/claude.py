@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR
@@ -10,8 +11,10 @@ from revali.engines.base import (
     EngineRequest,
     EngineResult,
     ModelBusy,
+    ModelUnavailable,
     SessionCancelled,
     UsageLimit,
+    note_api_key_session,
 )
 from revali.preflight import Stop
 from revali.procs import ExeNotFound, ProcCancelled, ProcTimeout, resolve, run
@@ -39,6 +42,60 @@ LOGIN_KEYS = (
 )
 LOGIN_ENV_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_CLIENT_")
 LOGIN_ENV_NAMES = ("CLAUDE_CODE_OAUTH_TOKEN", "AWS_BEARER_TOKEN_BEDROCK")
+# `claude -p` uses this key over the user's login whenever it is set (Claude Code
+# authentication page, "Authentication precedence", read 2026-12-07)
+API_KEY_VAR = "ANTHROPIC_API_KEY"
+# set once a session of this process has hit the subscription's usage limit and run again on
+# the API key: the later sessions of the process (the rest of a run, of a tool's items) start
+# on the key. A new process starts on the login again.
+_on_key = threading.Event()
+
+
+def forget_api_key() -> None:
+    """Back to the login for the next session, as a new process would start."""
+    _on_key.clear()
+
+
+RAW_SUFFIX = ".raw.json"
+
+
+def aside_path(raw_path: str) -> str:
+    """Where the login attempt's raw output is kept: `<name>.raw.json` ->
+    `<name>-subscription.raw.json`, whatever dots `<name>` holds (`README.md.raw.json`,
+    a platform `ubuntu-24.04`); another file name gets `-subscription` before its extension."""
+    if raw_path.endswith(RAW_SUFFIX):
+        return raw_path[: -len(RAW_SUFFIX)] + "-subscription" + RAW_SUFFIX
+    root, ext = os.path.splitext(raw_path)
+    return root + "-subscription" + ext
+
+
+def _say(log: Optional[RunLog], role: str, msg: str) -> None:
+    """A line about the key: in the run's log, or on standard output for a caller without
+    one (tools/doc_audit.py, tools/review_bench.py), so a switch to billed credits is never
+    silent."""
+    if log:
+        log.stage(role, msg)
+    else:
+        print("%s: %s" % (role, msg), flush=True)
+
+
+def _keep_aside(raw_path: str, log: Optional[RunLog], role: str) -> None:
+    """Move the login attempt's raw output to `aside_path` before the next attempt writes
+    `raw_path`; say where it went, or why it could not move."""
+    if not os.path.exists(raw_path):
+        return
+    aside = aside_path(raw_path)
+    try:
+        os.replace(raw_path, aside)
+    except OSError as exc:
+        _say(
+            log,
+            role,
+            "the login attempt's raw output could not be kept (%s); the next "
+            "attempt overwrites %s" % (exc, raw_path),
+        )
+        return
+    _say(log, role, "the login attempt's raw output is kept as %s" % aside)
 
 
 def failure_message(
@@ -130,6 +187,16 @@ class ClaudeEngine(Engine):
     supports_schema = True
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
+        problems, notes = self._settings_problems(user_context)
+        name = self.cfg.api_key_env
+        if name and not os.environ.get(name):
+            notes.append(
+                "[engines.%s] api_key_env names %s, which is not set: a session that hits the "
+                "subscription's usage limit stops the run" % (self.name, name)
+            )
+        return problems, notes
+
+    def _settings_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         if user_context:
             return [], []
         path = settings_path()
@@ -152,7 +219,87 @@ class ClaudeEngine(Engine):
         ], []
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
+        """One session on the user's login; when that hits the subscription's usage limit and
+        `api_key_env` names a variable that holds a key, the same session again on the key,
+        and every later session of this process on the key from the start (M3.53)."""
+        name = self.cfg.api_key_env
+        key = os.environ.get(name, "") if name else ""
+        if key and _on_key.is_set():
+            _say(
+                log,
+                request.role,
+                "on the API key from %s (the subscription hit its usage limit earlier in this "
+                "process)" % name,
+            )
+            return self._run_on_key(request, log, name, key, 0.0)
+        try:
+            return self._run_once(request, log)
+        except UsageLimit as stop:
+            if not name:
+                raise
+            if not key:
+                raise UsageLimit(
+                    stop.role,
+                    stop.model,
+                    "%s ([engines.%s] api_key_env names %s, which is not set, so the session "
+                    "did not run again on an API key)" % (stop.text, self.name, name),
+                    stop.raw_path,
+                    stop.cost,
+                ) from stop
+            _on_key.set()
+            _say(
+                log,
+                request.role,
+                "model %s hit the subscription's usage limit; running the session again on the "
+                "API key from %s" % (request.model, name),
+            )
+            _keep_aside(request.raw_path, log, request.role)
+            return self._run_on_key(request, log, name, key, stop.cost)
+
+    def _run_on_key(
+        self, request: EngineRequest, log: Optional[RunLog], name: str, key: str, spent: float
+    ) -> EngineResult:
+        """The session with the key in its environment, and only in its; `spent` is what an
+        attempt on the login cost before it, counted in this session's cost. A failure here
+        is not retried."""
+        where = "the session ran on the API key from %s" % name
+        try:
+            result = self._run_once(request, log, {API_KEY_VAR: key})
+        except ModelUnavailable as stop:
+            note_api_key_session(stop.cost)
+            raise type(stop)(
+                stop.role,
+                stop.model,
+                "%s (%s)" % (stop.text, where),
+                stop.raw_path,
+                stop.cost + spent,
+            ) from stop
+        except SessionCancelled:
+            note_api_key_session(0.0)  # it reported nothing, so its own cost is not known
+            raise
+        except Stop as stop:
+            note_api_key_session(stop.cost)
+            # 0.0 is "not known" (a timeout, unreadable output): the login attempt's cost is
+            # still counted, and the stop says part of it is unknown, so a caller that charges
+            # an unknown session its cap (the tools) charges the key session too (PR #137
+            # round 1 F4, round 2 F7)
+            raise Stop(
+                stop.exit_code,
+                "%s (%s)" % (stop.message, where),
+                cost=stop.cost + spent,
+                cost_unknown=not stop.cost,
+            ) from stop
+        note_api_key_session(result.cost)
+        result.cost += spent
+        return result
+
+    def _run_once(
+        self, request: EngineRequest, log: Optional[RunLog] = None, extra_env=None
+    ) -> EngineResult:
         role = request.role
+        env = scope_env(request)
+        if extra_env:
+            env = dict(env or {}, **extra_env)
         try:
             exe = resolve("claude")
         except ExeNotFound as exc:
@@ -182,7 +329,7 @@ class ClaudeEngine(Engine):
                 cmd,
                 cwd=request.cwd,
                 timeout=request.timeout_s,
-                env=scope_env(request),
+                env=env,
                 input_text=request.prompt,
                 log=log.detail if log else None,
                 cancel=request.cancel,

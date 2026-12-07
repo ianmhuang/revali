@@ -53,7 +53,10 @@ A case that fails in any way is reported as `error` (or `malformed` when its dir
 not load) and the next case runs, except a session
 stopped by its model's usage limit or by an overloaded model (the Reviewer has no auto
 fallback): that case and every later one are `not-run`, what the session reported spending
-is charged (0 included), and `--resume` after the reset, or later, runs them. Each case's line
+is charged (0 included), and `--resume` after the reset, or later, runs them. With
+`[engines.claude] api_key_env` naming a variable that holds an API key, a usage limit does not
+stop the bench: the session runs again on the key, a line says so, and the later cases start
+on the key ([docs/configuration.md](../docs/configuration.md)). Each case's line
 is printed and `results.json` rewritten as soon as the case ends, and once more just before
 its session starts, with the case marked `started` and its session cap charged. A run stopped
 with Ctrl-C marks the case `interrupted` (its cap charged if the session had started, since

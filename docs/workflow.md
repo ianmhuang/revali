@@ -134,7 +134,10 @@ review round, the cost of each round (`cost per round: r1 $4.10, r2 $2.30`, then
 ended without a round, when there are any; READY TO MERGE and the `merge` summary print
 the same line) and `tests: commit` or `tests: archive`: the mode its rounds run
 in, fixed for the branch (`[review] tests` in
-[docs/configuration.md](configuration.md)).
+[docs/configuration.md](configuration.md)). When any of the branch's sessions ran on the API
+key `[engines.claude] api_key_env` names, `status` and READY TO MERGE also print
+`API key: <n> session(s), $<cost>`, and so does the `run:` line before the timing line that
+ends each run's log.
 
 The stage in `state.json` moves like this; `wait` returns the exit code of the
 stage a run ended in, `status` prints the stage, and [docs/files.md](files.md) says
@@ -286,6 +289,16 @@ made by the user for one run ([docs/configuration.md](configuration.md)). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.
+
+With `[engines.claude] api_key_env` naming a variable that holds an API key, a session that
+hits the subscription's usage limit does not stop the run: it runs again on the API key,
+`run.log` says so (`reviewer: model <m> hit the subscription's usage limit; running the
+session again on the API key from <NAME>`), and the rest of the run starts on the key. What
+both attempts spent is counted; the login attempt's raw output is kept as
+`<name>-subscription.raw.json` beside the other. A session on the key that fails stops as
+described above, and its line adds `(the session ran on the API key from <NAME>)`. An
+overloaded model, or any other failure, never switches to the key
+([docs/configuration.md](configuration.md)).
 
 A run that stops without a result (the process was killed, the machine went
 down, an unexpected error) is reported as such: an unexpected error is

@@ -32,6 +32,7 @@ from revali.state import (
     TreeLockHeld,
     acquire_lock,
     acquire_tree_lock,
+    api_key_line,
     append_history,
     clear_wsl_retries,
     cost_per_round,
@@ -352,8 +353,9 @@ def _record_stop(
 ) -> int:
     """Persist a run's outcome. When the state file itself cannot be written, say what `wait`
     will show instead of escaping with a traceback; the exit code stands either way. The
-    history row and the `run: timing` line are written after that, so the timing line ends
-    the log whether or not the state file could be saved."""
+    history row and the `run: timing` line (after the `run: API key` line, when there is one)
+    are written after that, so the timing line ends the log whether or not the state file
+    could be saved."""
     try:
         _stage(state, rdir, log, stage, stop.message, stop.exit_code)
     except OSError as exc:
@@ -377,6 +379,9 @@ def _record_history(
     timing = {}
     if log is not None:
         log.timing.close()
+        if api_key_line(state):  # the branch's sessions on the API key so far (M3.53); before
+            # the timing line, which ends the log
+            log.stage("run", api_key_line(state))
         log.stage("run", "timing " + log.timing.summary())
         timing = log.timing.as_dict()
     try:
@@ -843,7 +848,7 @@ def _validate_and_finish(
         tail += "\n  " + stophint.hint_line(lows, round_no, rdir, ready=True)
     print(
         "READY TO MERGE: %s (PR %s)\n  review rounds: %d, fix cycles: %d, validation: %s%s\n"
-        "  %s: %s\n  cost: $%.2f, models: %s\n  %s\n  merge with: revali merge; "
+        "  %s: %s\n  cost: $%.2f, models: %s\n  %s%s\n  merge with: revali merge; "
         "the PR is no longer a draft%s%s"
         % (
             ctx.doc.title,
@@ -857,6 +862,7 @@ def _validate_and_finish(
             state.cost_usd,
             ", ".join(state.models_used) or "-",
             cost_per_round(state),
+            "\n  " + api_key_line(state) if api_key_line(state) else "",
             "\n  note: " + "; ".join(flags) if flags else "",
             tail,
         )
@@ -993,6 +999,8 @@ def cmd_status(args) -> int:
             print(cost_per_round(state))
             # the mode the first round fixed; a state from before the key: commit
             print("tests: %s" % (state.tests_mode or "commit"))
+        if api_key_line(state):
+            print(api_key_line(state))
         if state.pr_url:
             print("pr: %s" % state.pr_url)
         print("updated: %s" % state.updated_at)
