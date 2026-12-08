@@ -17,7 +17,6 @@ it, so those tests tell a command that waits at the question from one that ends 
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,7 +24,7 @@ import unittest
 from unittest import mock
 
 from revali import EXIT_ERROR, EXIT_OK, project_init
-from tests.helpers import ROOT
+from tests.helpers import ROOT, rmtree_force
 from tests.test_init import InitCase
 
 REVALI = os.path.join(ROOT, "revali.py")
@@ -188,7 +187,7 @@ def run_on_console(argv, cwd, grace=None):
             out = fh.read()
         return result["code"], out, result["waiting"]
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        rmtree_force(tmp)
 
 
 class RealInit(InitCase):
