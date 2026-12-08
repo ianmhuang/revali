@@ -12,6 +12,12 @@ written, so the two ways around that are refused. A word that starts with `--%`
 refused on every platform, and a `git` that is found on PATH as a batch file, which cmd.exe
 runs, takes neither `%` nor `^`. The lookup of `git` is played (`shutil.which`) in the
 in-process tests, and done on a PATH of the test's own in the script tests.
+
+Round 3: the lookup is PowerShell's, PATH only. A `git` the lookup finds in the current
+directory, where PowerShell never looks for a bare name, is not trusted: `%` and `^` are
+refused as with a batch file, so a `git.exe` in the hook's directory does not hide a `git.cmd`
+on PATH. The paths the played lookup answers with are the platform's own, as the real one's
+are.
 """
 
 import json
@@ -29,7 +35,12 @@ from tests.helpers import rmtree_force
 from tests.test_review_agysession import BODY, AgyCase, content
 
 HOOK = os.path.abspath(agy_hook.__file__)
-GIT_EXE = "C:\\Program Files\\Git\\cmd\\git.exe"
+# where the played lookup finds git: an absolute directory, spelled as the platform spells it
+TOOLS = os.path.join(os.path.abspath(os.sep), "tools")
+GIT_EXE = os.path.join(TOOLS, "git.exe")
+BATCH_GITS = tuple(os.path.join(TOOLS, name) for name in ("git.cmd", "git.bat", "GIT.CMD"))
+# what Windows's program lookup reads to leave the current directory out
+NO_CWD = "NoDefaultCurrentDirectoryInExePath"
 PASS = (
     "git log --format=%h -3 HEAD^",
     "git show HEAD^",
@@ -136,14 +147,14 @@ class BatchFileGit(HookCase):
         return decide(line, self.policy, agy_hook.WINDOWS_CHARS, which)
 
     def test_percent_and_caret_are_refused(self):
-        for found in ("C:\\tools\\git.cmd", "C:\\tools\\git.bat", "C:\\tools\\GIT.CMD"):
+        for found in BATCH_GITS:
             for line in BATCH_REFUSED + PASS:
                 with self.subTest(found=found, line=line):
                     self.assert_refused(self.decide(line, found), line)
 
     def test_a_line_without_them_still_passes(self):
         for line in BATCH_PASS:
-            self.assertEqual(self.decide(line, "C:\\tools\\git.cmd"), "", line)
+            self.assertEqual(self.decide(line, BATCH_GITS[0]), "", line)
 
     def test_a_lookup_that_fails_counts_as_a_batch_file(self):
         for line in BATCH_REFUSED:
@@ -152,20 +163,57 @@ class BatchFileGit(HookCase):
             self.assertEqual(self.decide(line, OSError("no PATH")), "", line)
 
 
+class CurrentDirectoryGit(HookCase):
+    """Round 2 F4: PowerShell runs a bare `git` from PATH only, so a lookup that answers with
+    one in the current directory says nothing about the program PowerShell runs"""
+
+    def decide(self, line, which):
+        return decide(line, self.policy, agy_hook.WINDOWS_CHARS, which)
+
+    def test_a_git_found_in_the_current_directory_is_not_trusted(self):
+        for found in (os.path.join(os.curdir, "git.exe"), "git.exe"):
+            for line in BATCH_REFUSED + PASS:
+                with self.subTest(found=found, line=line):
+                    self.assert_refused(self.decide(line, found), line)
+            for line in BATCH_PASS:
+                with self.subTest(found=found, line=line):
+                    self.assertEqual(self.decide(line, found), "", line)
+
+    def test_a_git_that_is_not_found_is_not_a_batch_file(self):
+        for line in PASS:
+            self.assertEqual(self.decide(line, None), "", line)
+
+    def test_the_lookup_leaves_the_environment_as_it_was(self):
+        for before in (None, "0"):
+            with self.subTest(before=before), mock.patch.dict(os.environ, clear=False):
+                os.environ.pop(NO_CWD, None)
+                if before is not None:
+                    os.environ[NO_CWD] = before
+                was = dict(os.environ)
+                for which in (GIT_EXE, BATCH_GITS[0], None, OSError("no PATH")):
+                    self.decide(PASS[0], which)
+                    self.assertEqual(dict(os.environ), was, which)
+
+
 @unittest.skipUnless(os.sep == "\\", "the script takes the Windows set on Windows only")
 class ScriptOnWindows(HookCase):
     """AC-5: the script as agy starts it, on the platform itself. `git` is found first in a
-    directory of the test's own, which holds an empty file of the given name."""
+    directory of the test's own, which holds an empty file of the given name; with `in_cwd`
+    the script's current directory holds an empty file of that name too."""
 
-    def hook(self, line, git="git.exe"):
+    def hook(self, line, git="git.exe", in_cwd=None):
         bin_dir = os.path.join(self.tmp, "bin " + git)
-        os.makedirs(bin_dir, exist_ok=True)
-        with open(os.path.join(bin_dir, git), "wb"):
-            pass
+        cwd = os.path.join(self.tmp, "cwd " + in_cwd) if in_cwd else self.tmp
+        for folder, name in ((bin_dir, git), (cwd, in_cwd)):
+            if name:
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, name), "wb"):
+                    pass
         policy_path = os.path.join(self.home, "policy.json")
         with open(policy_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(self.policy, fh)
-        env = dict(os.environ)
+        # the variable is the lookup's own business: the test's environment does not set it
+        env = {k: v for k, v in os.environ.items() if k.upper() != NO_CWD.upper()}
         env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
         env["PATHEXT"] = ".COM;.EXE;.BAT;.CMD"
         res = subprocess.run(
@@ -175,7 +223,7 @@ class ScriptOnWindows(HookCase):
             text=True,
             encoding="utf-8",
             errors="replace",
-            cwd=self.tmp,
+            cwd=cwd,
             env=env,
             timeout=120,
         )
@@ -199,6 +247,15 @@ class ScriptOnWindows(HookCase):
             self.assertEqual(self.hook(line, "git.cmd").get("decision"), "deny", line)
         for line in BATCH_PASS:
             self.assertEqual(self.hook(line, "git.cmd"), {"decision": "allow"}, line)
+
+    def test_a_git_exe_in_the_current_directory_does_not_hide_a_batch_file_on_path(self):
+        """Round 2 F4: PowerShell would run the git.cmd on PATH, whatever the directory holds"""
+        for line in BATCH_REFUSED:
+            decision = self.hook(line, "git.cmd", in_cwd="git.exe").get("decision")
+            self.assertEqual(decision, "deny", line)
+        for line in BATCH_PASS:
+            answer = self.hook(line, "git.cmd", in_cwd="git.exe")
+            self.assertEqual(answer, {"decision": "allow"}, line)
 
 
 class PolicyOnWindows(AgyCase):
