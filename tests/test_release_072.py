@@ -185,7 +185,8 @@ class AuditLows(unittest.TestCase):
         self.assertNotIn("wait for the stage to finish", text)
 
     def test_snippet_and_claude_md_name_the_front_matter(self):
-        for parts in (("templates", "CLAUDE-snippet.md"), ("CLAUDE.md",)):
+        # M3.55.2: the workflow block moved from the CLAUDE.md files to the AGENTS.md ones
+        for parts in (("templates", "AGENTS-snippet.md"), ("AGENTS.md",)):
             with self.subTest(file=parts):
                 self.assertIn(
                     "fill in the front matter (`title`, `kind`, `author_model`)", flat(*parts)

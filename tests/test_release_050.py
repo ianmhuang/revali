@@ -138,15 +138,17 @@ class InitDocuments(unittest.TestCase):
 
     def test_files_md_claude_block(self):
         self.assertIn(
-            "appended whole, heading included, to an existing `CLAUDE.md` that does not have "
-            "the block's heading, in that file's line ending",
+            # M3.55.2: the blocks now go to AGENTS.md and each author tool's entry file
+            "a block is appended whole, heading included, to an existing file that does not "
+            "have the block's heading, in that file's line ending",
             flat("docs", "files.md"),
         )
 
     def test_conventions_names_the_crlf_write(self):
         self.assertIn(
-            "the block `revali init` appends to an existing CLAUDE.md, which takes that "
-            "file's line ending (CRLF when the file has it)",
+            # M3.55.2: AGENTS.md and the entry files instead of CLAUDE.md alone
+            "the block `revali init` appends to an existing AGENTS.md or author tool's entry "
+            "file, which takes that file's line ending (CRLF when the file has it)",
             flat("CONVENTIONS.md"),
         )
 

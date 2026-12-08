@@ -10,12 +10,12 @@ import unittest
 
 from tests.helpers import ROOT
 
-PAGES = ["README.md", "CONVENTIONS.md", "CLAUDE.md"] + sorted(
+PAGES = ["README.md", "CONVENTIONS.md", "AGENTS.md", "CLAUDE.md"] + sorted(
     os.path.relpath(p, ROOT).replace(os.sep, "/")
     for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))
 )
 # names that mean the reader's own per-project file, never revali's copy
-PER_PROJECT = {"revali.toml", "CLAUDE.md", "CONVENTIONS.md"}
+PER_PROJECT = {"revali.toml", "AGENTS.md", "CLAUDE.md", "CONVENTIONS.md"}
 # references earlier reviewer tests pin verbatim, surrounding text and all
 # (tests/test_review_docssplit.py: the user-config sentence, "1. `defaults.toml`")
 PINNED = {
@@ -155,7 +155,11 @@ class CopiedAndSessionFilesHaveNoLinks(unittest.TestCase):
             for path in glob.glob(os.path.join(ROOT, pattern)):
                 rel = os.path.relpath(path, ROOT)
                 with open(path, "r", encoding="utf-8", newline="") as fh:
-                    self.assertIsNone(LINK.search(fh.read()), rel)  # AC-6
+                    text = fh.read()
+                # M3.55.2: agy's include line has a link's form; it names the checklist at the
+                # project's root, where the block is pasted, so it resolves there
+                text = text.replace("@[checklist](CONVENTIONS.md)", "")
+                self.assertIsNone(LINK.search(text), rel)  # AC-6
 
 
 if __name__ == "__main__":

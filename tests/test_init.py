@@ -21,8 +21,8 @@ def template(name):
         return fh.read().replace("\r\n", "\n")
 
 
-def snippet_block():
-    text = template("CLAUDE-snippet.md")
+def snippet_block(name="CLAUDE-snippet.md"):
+    text = template(name)
     return text[text.index("-->") + 3 :].lstrip("\n")
 
 
@@ -101,14 +101,17 @@ class WritesWhatIsMissing(InitCase):
         self.assertEqual(self.read("revali.toml"), template("revali.toml"))
         self.assertEqual(self.read("CONVENTIONS.md"), template("CONVENTIONS.md"))
         self.assertEqual(self.read(".github/release.yml"), template("release.yml"))
+        self.assertEqual(self.read("AGENTS.md"), snippet_block("AGENTS-snippet.md"))
         self.assertEqual(self.read("CLAUDE.md"), snippet_block())
         self.assertTrue(self.read("CLAUDE.md").startswith(HEADING))
+        self.assertFalse(self.exists("GEMINI.md"))
         self.assertIn(".revali/", self.read(".gitignore").splitlines())
         lines = out.splitlines()
         for line in (
             "wrote revali.toml",
             "wrote CONVENTIONS.md",
             "wrote .github/release.yml",
+            "wrote AGENTS.md",
             "wrote CLAUDE.md",
             "wrote .gitignore",
         ):
@@ -116,7 +119,13 @@ class WritesWhatIsMissing(InitCase):
 
     def test_files_are_lf(self):
         self.init()
-        for rel in ("revali.toml", "CONVENTIONS.md", ".github/release.yml", "CLAUDE.md"):
+        for rel in (
+            "revali.toml",
+            "CONVENTIONS.md",
+            ".github/release.yml",
+            "AGENTS.md",
+            "CLAUDE.md",
+        ):
             with open(os.path.join(self.repo, rel), "rb") as fh:
                 self.assertNotIn(b"\r", fh.read(), rel)
 
@@ -208,14 +217,24 @@ class NeverOverwrites(InitCase):
         with mock.patch("revali.project_init.TEMPLATES_DIR", other):
             _, out = self.init()
         self.assertEqual(self.read("CLAUDE.md"), mine)
-        self.assertIn("kept CLAUDE.md", out.splitlines())
+        # the reworded heading is found (not appended); without `@AGENTS.md` it is old wording
+        self.assertIn("kept CLAUDE.md (old block)", out.splitlines())
 
     def test_claude_md_with_the_heading_is_kept(self):
         text = "# proj\n\n%s\n\nOur own wording.\n" % HEADING
         self.write("CLAUDE.md", text)
         _, out = self.init()
         self.assertEqual(self.read("CLAUDE.md"), text)
+        self.assertIn("kept CLAUDE.md (old block)", out.splitlines())
+
+    def test_claude_md_with_the_heading_and_the_import_is_kept_without_a_note(self):
+        text = "# proj\n\n%s\n\nOur own wording.\n\n@AGENTS.md\n" % HEADING
+        self.write("CLAUDE.md", text)
+        _, out = self.init()
+        self.assertEqual(self.read("CLAUDE.md"), text)
         self.assertIn("kept CLAUDE.md", out.splitlines())
+        self.assertNotIn("old block", out)
+        self.assertNotIn("has revali's heading but not the line", out)
 
     def test_a_claude_md_with_a_bom_and_the_heading_first_is_kept(self):
         # round 2 follow-up: the BOM is not part of the heading line
@@ -225,13 +244,19 @@ class NeverOverwrites(InitCase):
         _, out = self.init()
         with open(os.path.join(self.repo, "CLAUDE.md"), "rb") as fh:
             self.assertEqual(fh.read(), data)
-        self.assertIn("kept CLAUDE.md", out.splitlines())
+        self.assertIn("kept CLAUDE.md (old block)", out.splitlines())
 
     def test_a_second_run_keeps_everything(self):
         self.init()
         before = {
             rel: self.read(rel)
-            for rel in ("revali.toml", "CONVENTIONS.md", ".github/release.yml", "CLAUDE.md")
+            for rel in (
+                "revali.toml",
+                "CONVENTIONS.md",
+                ".github/release.yml",
+                "AGENTS.md",
+                "CLAUDE.md",
+            )
         }
         before[".gitignore"] = self.read(".gitignore")
         code, out = self.init()
@@ -240,8 +265,9 @@ class NeverOverwrites(InitCase):
             self.assertEqual(self.read(rel), text, rel)
         self.assertEqual(
             [ln.split()[0] for ln in out.splitlines() if ln.startswith(("wrote", "kept", "app"))],
-            ["kept"] * 5,
+            ["kept"] * 6,
         )
+        self.assertNotIn("old block", out)
 
 
 class NoMachinePath(InitCase):
@@ -249,8 +275,14 @@ class NoMachinePath(InitCase):
 
     def test_revali_dir_stays_a_placeholder(self):
         self.init()
-        self.assertIn("<revali dir>", self.read("CLAUDE.md"))
-        for rel in ("revali.toml", "CONVENTIONS.md", ".github/release.yml", "CLAUDE.md"):
+        self.assertIn("<revali dir>", self.read("AGENTS.md"))
+        for rel in (
+            "revali.toml",
+            "CONVENTIONS.md",
+            ".github/release.yml",
+            "AGENTS.md",
+            "CLAUDE.md",
+        ):
             text = self.read(rel)
             self.assertNotIn(ROOT, text, rel)
             self.assertNotIn(ROOT.replace("\\", "/"), text, rel)
@@ -277,7 +309,14 @@ class Failures(InitCase):
         errors = [ln for ln in out.splitlines() if ln.startswith("ERROR")]
         self.assertEqual(len(errors), 1, out)
         self.assertIn(missing, errors[0])
-        for rel in ("revali.toml", "CONVENTIONS.md", ".github", "CLAUDE.md", ".gitignore"):
+        for rel in (
+            "revali.toml",
+            "CONVENTIONS.md",
+            ".github",
+            "AGENTS.md",
+            "CLAUDE.md",
+            ".gitignore",
+        ):
             self.assertFalse(self.exists(rel), rel)
 
     def test_a_gitignore_that_is_not_utf8(self):
@@ -387,7 +426,13 @@ class Docs(unittest.TestCase):
     def test_side_effects_lists_the_files(self):
         text = self.read("docs", "side-effects.md")
         item = text[text.index("- on `revali init`") :].split("\n- ")[0]
-        for name in ("revali.toml", "CONVENTIONS.md", ".github/release.yml", "CLAUDE.md"):
+        for name in (
+            "revali.toml",
+            "CONVENTIONS.md",
+            ".github/release.yml",
+            "AGENTS.md",
+            "CLAUDE.md",
+        ):
             self.assertIn(name, item)
 
     def test_help_lists_init(self):

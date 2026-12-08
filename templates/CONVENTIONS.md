@@ -1,6 +1,6 @@
 # Project conventions
 
-Read by the author session (via CLAUDE.md) and by the revali reviewer.
+Read by the author session (via AGENTS.md) and by the revali reviewer.
 Keep it to things a linter cannot check. Delete what does not apply.
 
 ## Structure

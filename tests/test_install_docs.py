@@ -103,10 +103,39 @@ class Installing(unittest.TestCase):
             self.section,
         )
 
-    def test_claude_md_names_the_checkout(self):
+    def test_agents_md_names_the_checkout(self):
+        # M3.55.2: the placeholder moved from CLAUDE.md to AGENTS.md with the workflow block
         self.assertIn(
-            "The project's `CLAUDE.md` names that checkout as `<revali dir>`", self.section
+            "The project's `AGENTS.md` names that checkout as `<revali dir>`", self.section
         )
+
+    def test_agy_skill_link(self):
+        # M3.55.2 (round 1 F1): one labelled block per shell, as for Claude Code
+        by_shell = {before: body.splitlines() for before, body in self.blocks()}
+        self.assertEqual(
+            by_shell["For agy, in PowerShell:"],
+            [
+                'New-Item -ItemType Directory -Force "$HOME\\.gemini\\config\\skills"',
+                'New-Item -ItemType Junction -Path "$HOME\\.gemini\\config\\skills\\revali" '
+                '-Target "<revali dir>\\skill"',
+            ],
+        )
+        self.assertEqual(
+            by_shell["For agy, in cmd:"],
+            [
+                'if not exist "%USERPROFILE%\\.gemini\\config\\skills" mkdir '
+                '"%USERPROFILE%\\.gemini\\config\\skills"',
+                'mklink /J "%USERPROFILE%\\.gemini\\config\\skills\\revali" "<revali dir>\\skill"',
+            ],
+        )
+        self.assertEqual(
+            by_shell["For agy, on Linux or macOS:"],
+            [
+                "mkdir -p ~/.gemini/config/skills",
+                'ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali',
+            ],
+        )
+        self.assertIn("read_file(<revali dir>)", " ".join(self.section.split()))
 
     def test_updating(self):
         self.assertIn("git -C <revali dir> fetch --tags", self.section)

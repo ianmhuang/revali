@@ -1,0 +1,26 @@
+# revali
+
+## Changes go through revali
+
+Read [CONVENTIONS.md](CONVENTIONS.md) before any task in this repository: it holds the
+project's rules.
+
+Before implementing any change in this repository, write
+`.revali/<branch>/change.md` from [templates/change.md](templates/change.md)
+(branch `feature/x` maps to directory `feature__x`). Keep `status: draft`,
+fill in the front matter (`title`, `kind`, `author_model`) and `Request`
+(the user's words, verbatim), `Goal`, numbered `Acceptance criteria`,
+`Out of scope`, and `Dependencies`, then show the
+acceptance criteria to the user and wait for approval. Delete the
+`status: draft` line only after the user approves; revali refuses drafts.
+Then implement, write your own tests, run the existing suite, fill in
+`What`, and commit. Never run revali on your own; the user asks for the
+review (types `/revali`, or says so in other words). Details:
+[skill/SKILL.md](skill/SKILL.md).
+
+## Running the tests
+
+Run the suite with `python tests/run_parallel.py`, and a subset the same way
+(`python tests/run_parallel.py tests.test_init`). Never run the whole suite with
+`python -m unittest discover`: it is serial and takes over an hour on a Windows host,
+against about 8 minutes in parallel.

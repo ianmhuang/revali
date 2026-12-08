@@ -1,6 +1,6 @@
 # revali project conventions
 
-Read by the author session (via CLAUDE.md) and by the revali reviewer.
+Read by the author session (via [AGENTS.md](AGENTS.md)) and by the revali reviewer.
 Things a linter cannot check; formatting is not listed.
 
 ## Structure
@@ -14,7 +14,11 @@ Things a linter cannot check; formatting is not listed.
   an `agy` flag; no code outside `agy.py`, `agy_hook.py`, the two lines of
   [revali/engines/__init__.py](revali/engines/__init__.py) that register it, the
   `[engines.agy]` table, the agy stub and their tests names agy, so removing them leaves the
-  rest running); every
+  rest running); author tools are one table, `AUTHOR_TOOLS` in
+  [revali/project_init.py](revali/project_init.py): the `agy` row there, its template
+  [templates/GEMINI-snippet.md](templates/GEMINI-snippet.md) and their tests are the other
+  places that name agy, and
+  removing them leaves `revali init` running for the other tools; every
   external executable revali starts on the host (git, gh, claude, agy, wsl, ssh, scp) is
   resolved by `procs.resolve` so tests can replace it with
   `REVALI_<NAME>_CMD`. The exceptions are `taskkill` on Windows, the platform
@@ -70,7 +74,8 @@ Things a linter cannot check; formatting is not listed.
 - Files revali writes are read with `newline=""` and written with `newline="\n"` (LF);
   the exceptions are `logs/run.log`, the detached run's standard output, which takes the
   platform's line ending (CRLF on Windows), the block `revali init` appends to an existing
-  CLAUDE.md, which takes that file's line ending (CRLF when the file has it), and the
+  AGENTS.md or author tool's entry file, which takes that file's line ending (CRLF when
+  the file has it), and the
   reads of the wsl retries record, of what the sandbox writes to `logs/` (step logs,
   `<label>.results`, `<label>-script.log`) and of the project's Markdown documents for
   the documentation graph ([revali/docgraph.py](revali/docgraph.py)), which run in text

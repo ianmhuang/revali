@@ -12,7 +12,7 @@ release instead of running before each one.
 
 [tools/doc_audit.py](../tools/doc_audit.py) runs one session per document. A document is
 every Markdown page in the documentation graph built from `[review] doc_roots` (the pages
-reachable by links from README.md, CONVENTIONS.md and CLAUDE.md), plus the `.toml` files
+reachable by links from README.md, CONVENTIONS.md, AGENTS.md and CLAUDE.md), plus the `.toml` files
 under `templates/` that the graph reaches. Code, schemas and other configuration files
 are not audited.
 
