@@ -41,8 +41,8 @@ class LeadSentence(RepoCase):
         self.assertTrue(
             lead.startswith(
                 "Documents reachable by relative links from README.md, CONVENTIONS.md, "
-                "CLAUDE.md that link to a file this diff changes, or name in a code span "
-                "something it adds or removes"
+                "AGENTS.md, CLAUDE.md that link to a file this diff changes, or name in a "
+                "code span something it adds or removes"
             ),
             lead,
         )

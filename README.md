@@ -5,9 +5,9 @@ GitHub repositories. An independent AI session reviews the branch against its
 acceptance criteria and writes the acceptance tests, a sandbox runs them with
 the existing suite, and the merge waits for the result. Three roles take part.
 
-- **Developer**: the authoring session (Claude Code, or you). Writes the
+- **Developer**: the authoring session (Claude Code, agy, or you). Writes the
   acceptance criteria before the code, gets them approved, implements, and
-  types `/revali`.
+  the user asks for the review (`/revali`).
 - **Reviewer**: an independent headless session revali spawns. Reviews the
   diff against the acceptance criteria and writes the acceptance tests. It
   does not run them.
@@ -133,7 +133,7 @@ revali reviews its own changes on this public one.
 ## Usage
 
 ```
-python <revali dir>/revali.py init                     # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the CLAUDE.md block, ignore the state directory in .gitignore
+python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (the CLAUDE.md block by default; --author agy: GEMINI.md), ignore the state directory in .gitignore
 python <revali dir>/revali.py preflight [--base <b>]   # checks only (no lint, no baseline); fetches the base, commits and pushes nothing
 python <revali dir>/revali.py run [--base <b>] [--reviewer-model <m>]   # detached (<m>: this run's reviewer); then:
 python <revali dir>/revali.py wait --timeout 9m        # repeat until it returns other than 4; --branch <b> for another branch's run
@@ -174,10 +174,10 @@ failing platform when several are listed, `<n>` there being the validation's num
 - [docs/side-effects.md](docs/side-effects.md): every git and GitHub action revali takes, read before the first run
 - [docs/releasing.md](docs/releasing.md): the release steps and `revali release`, the documentation audit, release notes for a project that uses revali
 - [bench/README.md](bench/README.md): the reviewer benchmark, and building a case from an archived round
-- [skill/SKILL.md](skill/SKILL.md): the Claude Code skill behind `/revali`, the
-  Developer's side of the workflow; [templates/CLAUDE-snippet.md](templates/CLAUDE-snippet.md)
-  is the paragraph that goes into a project's `CLAUDE.md` so an authoring
-  session follows it without being asked
+- [skill/SKILL.md](skill/SKILL.md): the skill behind `/revali`, the Developer's side of the
+  workflow; [templates/AGENTS-snippet.md](templates/AGENTS-snippet.md) goes into a project's
+  `AGENTS.md` so an authoring session follows it unasked, and an entry block such as
+  [templates/CLAUDE-snippet.md](templates/CLAUDE-snippet.md) makes its tool read it
 
 ## Development
 

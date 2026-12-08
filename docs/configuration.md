@@ -226,7 +226,7 @@ with the most lines and then the files left out, each with its line count, a fil
 with its reason (`reviewer test` or `[review] exclude`).
 
 `[review] doc_roots` (default `["README.md", "CONVENTIONS.md",
-"CLAUDE.md"]`) are the roots of the project's documentation graph: every
+"AGENTS.md", "CLAUDE.md"]`) are the roots of the project's documentation graph: every
 file reachable from them through relative Markdown links, at any depth. The
 reviewer prompt lists the Markdown documents of that graph that link to a
 file the diff changes, or that name in a code span something the diff adds
@@ -356,7 +356,9 @@ when its running count passes the budget. On agy:
   error message show `<agy login token>` instead.
 - `user_context = false` keeps the user's own `~/.gemini/GEMINI.md` out (the home directory
   does not hold it); `true` copies it in. agy still reads the project's `AGENTS.md` and
-  `GEMINI.md`.
+  `GEMINI.md`. In a project set up by `revali init`, `AGENTS.md` holds the author's
+  workflow; the review and diagnosis prompts tell the session that those files are the
+  author's, not its own (a claude session reads the same text through `CLAUDE.md`).
 - `cache_ttl` has no effect (preflight notes `"5m"`); agy has no fallback model, so a
   diagnosis whose `fallback_model` resolves to tiers below runs once on its own model (noted
   too).

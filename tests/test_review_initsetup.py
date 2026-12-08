@@ -238,13 +238,13 @@ class FreshRepository(InitRepo):
         self.assertIn("[validate.", steps)
         self.assertIn("revali.toml", steps)
         self.assertIn("<revali dir>", steps)
-        self.assertIn("CLAUDE.md", steps)
+        self.assertIn("AGENTS.md", steps)  # M3.55.2: the placeholder moved to AGENTS.md
         self.assertIn("commit", steps.lower())
 
     def test_the_revali_checkout_is_not_named_in_any_file(self):
         code, out = self.init()
         self.assertEqual(code, EXIT_OK, out)
-        self.assertIn("<revali dir>", self.read("CLAUDE.md"))
+        self.assertIn("<revali dir>", self.read("AGENTS.md"))  # M3.55.2: moved from CLAUDE.md
         for rel in SETUP_FILES + (".gitignore",):
             text = self.read(rel)
             for spelling in (ROOT, ROOT.replace("\\", "/"), os.path.realpath(ROOT)):
@@ -289,7 +289,8 @@ class ExistingFiles(InitRepo):
                 self.assertEqual(result.rstrip("\n"), (original + separator + block).rstrip("\n"))
                 self.assertEqual(reported(out).get("CLAUDE.md"), "appended", out)
                 # AC-5 holds for the appended block too
-                self.assertIn("<revali dir>", result)
+                # M3.55.2: the placeholder is in AGENTS.md now, not in the CLAUDE.md block
+                self.assertIn("<revali dir>", self.read("AGENTS.md"))
                 self.assertNotIn(ROOT, result)
                 self.assertNotIn(ROOT.replace("\\", "/"), result)
 

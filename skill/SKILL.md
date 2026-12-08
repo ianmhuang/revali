@@ -1,13 +1,14 @@
 ---
 name: revali
-description: Send the current branch through revali (independent review, acceptance tests, sandbox validation, manual merge). Use only when the user types /revali.
+description: Send the current branch through revali (independent review, acceptance tests, sandbox validation, manual merge). Use only when the user types /revali or asks for the revali review in other words.
 ---
 
 # revali
 
-A change goes through three phases. The user opens two of them by typing:
-approval of the acceptance criteria, and `/revali`. Never run revali on your
-own; typing the command is the user's authorization for the git and GitHub
+A change goes through three phases. The user opens two of them:
+approval of the acceptance criteria, and asking for the review (`/revali`, or
+the same request in other words). Never run revali on your
+own; that request is the user's authorization for the git and GitHub
 actions it performs (push, draft PR and its comments, test commits (none with
 `[review] tests = "archive"`), marking the PR ready, an issue for a failure the base
 already had; docs/side-effects.md lists them all).
@@ -15,7 +16,7 @@ already had; docs/side-effects.md lists them all).
 ## Phase 1: acceptance criteria, before any code
 
 Do this when a task starts in a repository that has `revali.toml` (the
-project's CLAUDE.md says so; see `templates/CLAUDE-snippet.md`).
+project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
 
 1. Create the feature branch (not the base branch). When another session
    is active in this repository, create it in a worktree of your own
@@ -49,8 +50,8 @@ project's CLAUDE.md says so; see `templates/CLAUDE-snippet.md`).
      that merely begins with an AC id, without a bullet or a colon, is prose.
    - `Out of scope`, `Dependencies`.
    Leave `What` and `Why` for phase 2.
-3. Show the acceptance criteria to the user and wait. In plan mode, they
-   are part of the plan; otherwise ask plainly. If the user changes an AC,
+3. Show the acceptance criteria to the user and wait. When you are writing
+   a plan for approval, they are part of the plan; otherwise ask plainly. If the user changes an AC,
    rewrite it as they said. Acceptance criteria cannot be waived: revali
    refuses a change.md without at least one `- AC-n:` line (or with one
    shorter than 8 characters), `kind: docs` included. For a small change
@@ -72,7 +73,7 @@ Fill in `What` (and `Why` if the request does not already
 say) in `change.md`. Commit everything on the feature branch (with the
 user's go-ahead when their rules require one for commits).
 
-## Phase 3: `/revali`, typed by the user
+## Phase 3: the review, when the user asks for it
 
 Say "invoking revali", then:
 
@@ -82,7 +83,7 @@ python "<revali dir>/revali.py" wait --timeout 9m
 ```
 
 `run` detaches and returns at once. Call `wait` repeatedly until it returns
-something other than 4. Use the Bash tool's background mode if it has one.
+something other than 4. Run it in the background if your shell tool can.
 When `run` itself returns 1 (a dirty working tree, another run in progress),
 nothing was started: report its message and fix the cause before running
 again (but see the note below).

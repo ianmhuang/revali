@@ -9,7 +9,7 @@ CONFIG_VERSION = 1
 STATE_VERSION = 13
 # bumped when the reviewer's prompt as revali renders it, its schema or a checklist changes: a
 # file under prompts/, schemas/ or checklists/, or the code that fills the prompt
-PROMPT_VERSION = "25"
+PROMPT_VERSION = "26"
 
 # Exit codes shared by every subcommand.
 EXIT_OK = 0  # done / ready to merge

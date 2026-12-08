@@ -103,10 +103,15 @@ class Installing(unittest.TestCase):
             self.section,
         )
 
-    def test_claude_md_names_the_checkout(self):
+    def test_agents_md_names_the_checkout(self):
+        # M3.55.2: the placeholder moved from CLAUDE.md to AGENTS.md with the workflow block
         self.assertIn(
-            "The project's `CLAUDE.md` names that checkout as `<revali dir>`", self.section
+            "The project's `AGENTS.md` names that checkout as `<revali dir>`", self.section
         )
+
+    def test_agy_skill_link(self):
+        self.assertIn('ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali', self.section)
+        self.assertIn("read_file(<revali dir>)", " ".join(self.section.split()))
 
     def test_updating(self):
         self.assertIn("git -C <revali dir> fetch --tags", self.section)

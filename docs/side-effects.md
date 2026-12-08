@@ -248,9 +248,10 @@ stated.
   branch is left alone. The remote branch, the base branch and the issues a commit fixes
   are not touched
 - on `revali init` (human-started, once per project), in the working tree it runs in:
-  writes `revali.toml`, `CONVENTIONS.md`, `.github/release.yml` and `CLAUDE.md` at the
+  writes `revali.toml`, `CONVENTIONS.md`, `.github/release.yml`, `AGENTS.md` and the entry
+  file of each author tool (`CLAUDE.md` by default, `GEMINI.md` with `--author agy`) at the
   repository root from revali's templates, each only when it does not exist; appends
-  the snippet block to an existing `CLAUDE.md` that lacks its heading; makes the state
+  the snippet block to an existing `AGENTS.md` or entry file that lacks its heading; makes the state
   directory ignored the way the first item above describes, without the commit. No
   existing file is overwritten, nothing is committed or pushed, and gh is not called;
   the only git calls find the repository root and ask `git check-ignore`

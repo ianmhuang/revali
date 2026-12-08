@@ -114,11 +114,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_archive.add_argument(
         "--branch", default="", help="branch to record instead of the checked-out one"
     )
-    _command(
+    p_init = _command(
         sub,
         "init",
         "write the project's setup files from revali's templates (never overwrites)",
         _cmd_init,
+    )
+    p_init.add_argument(
+        "--author",
+        action="append",
+        metavar="TOOL",
+        help="an author tool to write the entry file for (repeatable; default claude)",
     )
     p_release = _command(
         sub,

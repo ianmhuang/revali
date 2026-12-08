@@ -1,6 +1,6 @@
 # revali project conventions
 
-Read by the author session (via CLAUDE.md) and by the revali reviewer.
+Read by the author session (via [AGENTS.md](AGENTS.md)) and by the revali reviewer.
 Things a linter cannot check; formatting is not listed.
 
 ## Structure
@@ -70,7 +70,8 @@ Things a linter cannot check; formatting is not listed.
 - Files revali writes are read with `newline=""` and written with `newline="\n"` (LF);
   the exceptions are `logs/run.log`, the detached run's standard output, which takes the
   platform's line ending (CRLF on Windows), the block `revali init` appends to an existing
-  CLAUDE.md, which takes that file's line ending (CRLF when the file has it), and the
+  AGENTS.md or author tool's entry file, which takes that file's line ending (CRLF when
+  the file has it), and the
   reads of the wsl retries record, of what the sandbox writes to `logs/` (step logs,
   `<label>.results`, `<label>-script.log`) and of the project's Markdown documents for
   the documentation graph ([revali/docgraph.py](revali/docgraph.py)), which run in text

@@ -32,7 +32,7 @@ stop: `ready_to_merge` or `merged`.
 ## Workflow
 
 The acceptance criteria come before the code. In a project that has
-`revali.toml`, the author session (Claude Code following
+`revali.toml`, the author session (Claude Code or agy following
 [skill/SKILL.md](../skill/SKILL.md), or you) starts a change by writing
 `.revali/<branch>/change.md` from [templates/change.md](../templates/change.md) with the
 `Request`, `Goal`, numbered acceptance criteria, `Out of scope`, and
@@ -41,7 +41,8 @@ shows the criteria to the user. Approval means deleting the `status: draft`
 line; preflight refuses a draft (`change.md: status is 'draft'; review it and
 remove the status line`), so nothing runs on unapproved criteria.
 Then the author implements, writes its own tests, runs the existing suite,
-fills in `What`, commits, and the user types `/revali`. The reviewer's
+fills in `What`, commits, and the user asks for the review (types `/revali`, or says so
+in other words). The reviewer's
 acceptance tests come on top of the author's tests, not instead of them.
 
 Each acceptance criterion is one bullet, `- AC-n: text`, with at least one
@@ -58,7 +59,12 @@ Preflight's `ok:` line lists the ids it parsed, so a criterion that was not
 read is visible before anything is pushed.
 
 To make an authoring session do this without being asked each time, paste
-[templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md) into the project's `CLAUDE.md`;
+[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,
+and the entry block of each author tool into that tool's file:
+[templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md) into `CLAUDE.md` for Claude Code,
+which reads `AGENTS.md` only when the project has no `CLAUDE.md`, and
+[templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md) into `GEMINI.md` for agy, which
+reads `AGENTS.md` itself but only includes the checklist through that file;
 `revali init` does that (Project setup below).
 
 ## Several agents on one repository
@@ -399,8 +405,25 @@ mkdir -p ~/.claude/skills
 ln -s "<revali dir>/skill" ~/.claude/skills/revali
 ```
 
-The project's `CLAUDE.md` names that checkout as `<revali dir>` (see Project setup
-below): write the path in, or name it once in your own global Claude instructions.
+For agy as the author, link the same directory as `~/.gemini/config/skills/revali`, the
+same way (the Windows lines are by analogy and not yet tried on a Windows host). agy
+expands `/revali` without reading the file, but the skill sends it to files in
+`<revali dir>` ([templates/change.md](../templates/change.md)), outside the project: agy
+asks before reading them, and a headless agy session refuses unless its settings allow
+`read_file(<revali dir>)`.
+
+```
+New-Item -ItemType Directory -Force "$HOME\.gemini\config\skills"
+New-Item -ItemType Junction -Path "$HOME\.gemini\config\skills\revali" -Target "<revali dir>\skill"
+```
+
+```
+mkdir -p ~/.gemini/config/skills
+ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali
+```
+
+The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
+below): write the path in, or name it once in your own global instructions.
 
 To update, fetch the tags and check out the newer one in the same checkout; the link
 and every project follow it:
@@ -420,7 +443,9 @@ no run from it is in progress.
 Run `python <revali dir>/revali.py init` once in the project's repository. It writes each
 of the files below that the project does not have yet, never overwrites one, commits
 nothing, and lists what it wrote and kept; then edit the commands in `revali.toml` and
-commit.
+commit. `--author <tool>` names the author tool whose entry file init writes, `claude`
+(the default, `CLAUDE.md`) or `agy` (`GEMINI.md`); give it once per tool. An unknown name
+stops init with exit 1 before anything is written.
 
 What init does, which is also how to do it by hand:
 copy [templates/revali.toml](../templates/revali.toml) to the repo root and edit the commands; copy
@@ -428,12 +453,21 @@ copy [templates/revali.toml](../templates/revali.toml) to the repo root and edit
 [templates/release.yml](../templates/release.yml) to `.github/release.yml`; add `.revali/` to
 `.gitignore`, or to `.git/info/exclude` if the line must stay out of the
 tracked `.gitignore` (see [docs/side-effects.md](side-effects.md)); paste
-[templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md) into the project's
-`CLAUDE.md` (init appends it unless `CLAUDE.md` already has its `## Changes go through
-revali` heading, and leaves `<revali dir>` in it for you to replace or to name in your
-global Claude instructions). Before each run the author writes
+[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`
+and each author tool's entry block into its file
+([templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md) into `CLAUDE.md`,
+[templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md) into `GEMINI.md`). init appends
+a block unless the file already has its `## Changes go through revali` heading, and leaves
+`<revali dir>` in `AGENTS.md` for you to replace or to name in your global instructions.
+Before each run the author writes
 `.revali/<branch>/change.md` from [templates/change.md](../templates/change.md) (branch `feature/x`
 maps to directory `feature__x`); see Workflow above.
+
+A project set up by an earlier init has the whole workflow in `CLAUDE.md` under that
+heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as
+`kept CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place:
+until you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which
+other tools read) repeats it.
 
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.
