@@ -175,11 +175,30 @@ def check_authors(names: Optional[Sequence[str]]) -> Tuple[str, ...]:
 
 
 def _stdin_is_terminal() -> bool:
-    """Whether a person can answer: standard input is a terminal (not a pipe, a file,
-    closed or missing, as when an agent or a script runs init)."""
+    """Whether a person can answer: standard input is a terminal (not a pipe, a file, the
+    null device, closed or missing, as when an agent or a script runs init)."""
+    stdin = sys.stdin
     try:
-        return bool(sys.stdin is not None and sys.stdin.isatty())
+        if stdin is None or not stdin.isatty():
+            return False
     except (ValueError, OSError):  # a closed stream
+        return False
+    if os.name != "nt":
+        return True
+    # Windows: isatty() is true for any character device, the null device (NUL) included,
+    # so ask the console itself; GetConsoleMode fails on a handle that is not a console
+    try:
+        fd = stdin.fileno()
+    except (ValueError, OSError):  # no descriptor to ask the console about
+        return True
+    try:
+        import ctypes
+        import msvcrt
+
+        mode = ctypes.c_uint32()
+        handle = msvcrt.get_osfhandle(fd)
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+    except (OSError, ValueError, AttributeError):
         return False
 
 

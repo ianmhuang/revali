@@ -185,9 +185,15 @@ class OutsideARepository(AskCase):
     """AC-5."""
 
     def test_no_question(self):
-        os.chdir(self.tmp)
+        # a directory of its own, with git stopped at the temporary directory, so a system
+        # temporary directory inside some checkout cannot make it a working tree
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        os.chdir(plain)
         stdin = Terminal("agy\n")
-        code, out = self.init_with(stdin)
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": self.tmp}):
+            code, out = self.init_with(stdin)
+        self.assertEqual(os.listdir(plain), [])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertEqual(stdin.reads, 0)
         self.assertIn("not inside a git working tree", out)
@@ -231,6 +237,8 @@ class Docs(unittest.TestCase):
         sub = next(a for a in parser._actions if a.dest == "command")
         text = " ".join(sub.choices["init"].format_help().split())
         self.assertIn("asks in a terminal", text)
+        # review-1 F1: the help names every known tool, which the skill sends agents to
+        self.assertIn("one of %s" % KNOWN, text)
 
 
 if __name__ == "__main__":
