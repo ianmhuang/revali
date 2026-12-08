@@ -11,7 +11,10 @@ PROMPT_VERSION is at least 28. AC-4: the characters of the Windows rule are the 
 
 Either platform is played with `agy.ON_WINDOWS`, the hook's character set with
 `agy_hook.SHELL_CHARS` (the `decide` helper of tests/test_review_agywinchars.py), so the
-tests run the same on every host. Non-ASCII characters are written as escapes.
+tests run the same on every host. Non-ASCII characters are written as `chr()` calls.
+
+Round 2 (round 1 F1): a refused character that would not show in the hook's reason (a tab, a
+no-break space, a zero-width space) is named there by its code point.
 """
 
 import contextlib
@@ -28,9 +31,11 @@ from tests.test_review_agysession import ANSWER, BODY, AgyCase, content, rules
 from tests.test_review_agywinchars import HookCase, decide
 
 REGEX = "command(regex:"
-E_ACUTE = "é"
-ARABIC_THREE = "٣"  # a digit to str.isdigit, not an ASCII one
-NO_BREAK_SPACE = " "
+E_ACUTE = chr(0xE9)
+ARABIC_THREE = chr(0x663)  # a digit to str.isdigit, not an ASCII one
+NO_BREAK_SPACE = chr(0xA0)
+IDEOGRAPHIC_SPACE = chr(0x3000)
+ZERO_WIDTH_SPACE = chr(0x200B)
 
 # AC-2, as written there
 ACCEPTED = (
@@ -261,6 +266,29 @@ class HookAsciiOnly(HookCase):
         # spaces at either end pass both
         self.assertTrue(taken("  git show HEAD  ", patterns))
         self.assertEqual(decide("  git show HEAD  ", self.policy, agy_hook.WINDOWS_CHARS), "")
+
+    def test_a_refused_character_that_does_not_show_is_named_by_its_code_point(self):
+        """Round 1 F1: the reason must tell the session what to remove, so a character that
+        would leave a blank in it is written as its code point."""
+        for chars in (agy_hook.WINDOWS_CHARS, agy_hook.POSIX_CHARS):
+            for line, char, name in (
+                ("git log\t", "\t", "U+0009"),
+                ("\tgit log -n 5", "\t", "U+0009"),
+                ("git log" + NO_BREAK_SPACE, NO_BREAK_SPACE, "U+00A0"),
+                ("git log" + IDEOGRAPHIC_SPACE, IDEOGRAPHIC_SPACE, "U+3000"),
+                ("git log -- a" + ZERO_WIDTH_SPACE + "b", ZERO_WIDTH_SPACE, "U+200B"),
+            ):
+                reason = decide(line, self.policy, chars)
+                self.assert_refused(reason, repr(line))
+                self.assertIn(name, reason, repr(line))
+                self.assertNotIn(char, reason, repr(line))
+                self.assertIn("ASCII", reason, repr(line))
+            # a character that shows is still written as itself, next to one that does not
+            reason = decide("git log -- %s.txt\t" % E_ACUTE, self.policy, chars)
+            self.assertIn(E_ACUTE, reason)
+            self.assertIn("U+0009", reason)
+            self.assertNotIn("U+00E9", reason)
+            self.assertNotIn("\t", reason)
 
 
 class PolicyAbovePrompt(AgyCase):
