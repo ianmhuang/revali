@@ -3,13 +3,16 @@
 Writes, at the repository root, each setup file the project does not have yet: revali.toml,
 CONVENTIONS.md, .github/release.yml, AGENTS.md (the author's instructions, the block of
 templates/AGENTS-snippet.md) and the entry file of each author tool chosen with `--author`
-(AUTHOR_TOOLS: a thin block that makes the tool read AGENTS.md and the checklist). A block is
+(AUTHOR_TOOLS: a thin block that makes the tool read AGENTS.md and the checklist). Without
+`--author` it asks for the tools when standard input is a terminal, and takes
+DEFAULT_AUTHORS when it is not (an agent or a script runs it). A block is
 appended to an existing file that lacks its heading, unless it is an entry file that
 already holds its tool's `current` line. Makes the state directory ignored.
 Never overwrites a file, never commits, never calls GitHub.
 """
 
 import os
+import sys
 from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from revali import EXIT_ERROR, EXIT_OK, gitops
@@ -58,6 +61,9 @@ NEXT_STEPS = """next:
   - AGENTS.md names revali's checkout as <revali dir>: replace it with the path, or name it
     once in your own global instructions
   - review and commit these files; then each change starts with a change.md (docs/workflow.md)"""
+
+# asked when init runs in a terminal without --author: the known tools, the default
+QUESTION = "author tools for this project (%s; several separated by spaces or commas; Enter: %s): "
 
 TOOLS_STEP = """  - author tools set up: %s; for another, run init again with --author <tool>
     (known: %s)"""
@@ -166,6 +172,62 @@ def check_authors(names: Optional[Sequence[str]]) -> Tuple[str, ...]:
             "unknown author tool %s (known: %s)" % (", ".join(unknown), ", ".join(AUTHOR_TOOLS))
         )
     return tuple(name for name in AUTHOR_TOOLS if name in chosen)
+
+
+def _stdin_is_terminal() -> bool:
+    """Whether a person can answer: standard input is a terminal (not a pipe, a file, the
+    null device, closed or missing, as when an agent or a script runs init)."""
+    stdin = sys.stdin
+    try:
+        if stdin is None or not stdin.isatty():
+            return False
+    except (ValueError, OSError):  # a closed stream
+        return False
+    if os.name != "nt":
+        return True
+    # Windows: isatty() is true for any character device, the null device (NUL) included,
+    # so ask the console itself; GetConsoleMode fails on a handle that is not a console
+    try:
+        fd = stdin.fileno()
+    except (ValueError, OSError):  # no descriptor to ask the console about
+        return True
+    try:
+        import ctypes
+        import msvcrt
+
+        mode = ctypes.c_uint32()
+        handle = msvcrt.get_osfhandle(fd)
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def ask_authors() -> Tuple[str, ...]:
+    """Ask on standard output which author tools to set up and read the answer from
+    standard input: names separated by spaces or commas, checked as `--author` is; an
+    empty answer is DEFAULT_AUTHORS. Asks again after an unknown name. Raises InitError
+    on end of input or Ctrl-C."""
+    question = QUESTION % (", ".join(AUTHOR_TOOLS), ", ".join(DEFAULT_AUTHORS))
+    while True:
+        sys.stdout.write(question)
+        sys.stdout.flush()
+        try:
+            line = sys.stdin.readline()
+        except KeyboardInterrupt:
+            line = None
+        if not line:  # the question line is still open
+            sys.stdout.write("\n")
+            raise InitError(
+                "no author tool chosen (%s); nothing written"
+                % ("interrupted" if line is None else "end of input")
+            )
+        names = line.replace(",", " ").split()
+        if not names:
+            return check_authors(DEFAULT_AUTHORS)
+        try:
+            return check_authors(names)
+        except InitError as exc:
+            print(exc)
 
 
 def _ignore(root: str) -> Tuple[str, str]:
@@ -283,8 +345,10 @@ def cmd_init(args) -> int:
         print("ERROR: not inside a git working tree; run `revali init` in the project's repository")
         return EXIT_ERROR
     print("repo: %s" % root)
-    authors = getattr(args, "author", None) or DEFAULT_AUTHORS
     try:
+        authors = getattr(args, "author", None)
+        if not authors:
+            authors = ask_authors() if _stdin_is_terminal() else DEFAULT_AUTHORS
         result = init_project(root, lambda action, rel: print("%s %s" % (action, rel)), authors)
         steps = next_steps(result, authors)
     except InitError as exc:

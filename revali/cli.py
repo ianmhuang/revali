@@ -120,11 +120,16 @@ def build_parser() -> argparse.ArgumentParser:
         "write the project's setup files from revali's templates (never overwrites)",
         _cmd_init,
     )
+    from revali.project_init import AUTHOR_TOOLS, DEFAULT_AUTHORS
+
     p_init.add_argument(
         "--author",
         action="append",
         metavar="TOOL",
-        help="an author tool to write the entry file for (repeatable; default claude)",
+        # the known tools come from the table, so an agent reading the help sees every one
+        help="an author tool to write the entry file for, one of %s (repeatable); without "
+        "it init asks in a terminal, and sets up %s when not run in one"
+        % (", ".join(AUTHOR_TOOLS), ", ".join(DEFAULT_AUTHORS)),
     )
     p_release = _command(
         sub,

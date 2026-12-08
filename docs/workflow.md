@@ -460,6 +460,14 @@ stops init with exit 1 before anything is written. The `next:` text init prints 
 author tools it set up; to add one later, run init again with its `--author`, which writes
 only what is missing.
 
+Without `--author`, init run in a terminal asks which author tools the project uses
+before it writes anything: type one or more names separated by spaces or commas, or press
+Enter for `claude`. An unknown name asks again; end of input or Ctrl-C stops init with
+exit 1 and nothing written. When standard input is not a terminal (an AI agent, a script
+or CI runs init), it does not ask and sets up `claude`. So an AI agent that sets a project
+up for someone must first ask the user which author tools they use, and pass each with
+`--author`; init does not detect the tools.
+
 What init does, which is also how to do it by hand:
 copy [templates/revali.toml](../templates/revali.toml) to the repo root and edit the commands; copy
 [templates/CONVENTIONS.md](../templates/CONVENTIONS.md) if the project has none; copy
