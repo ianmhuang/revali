@@ -25,7 +25,7 @@ NUL = chr(0)
 # what may not appear in an allowed command line: chaining, pipes, substitution and
 # variables, redirects, a second line
 SHELL_BANNED = (";", "|", "&", "$", "`", "<", ">", "\n", "\r", NUL)
-# the only characters a command line may hold besides letters and digits. No quoting,
+# the only characters a command line may hold besides ASCII letters and digits. No quoting,
 # escaping, globbing, grouping or expansion, so each word is the path or revision that is
 # checked. On Windows agy runs a command in PowerShell (pwsh, else Windows PowerShell 5.1,
 # never cmd.exe; measured in M3.28.4), where % and ^ are plain characters and the backslash
@@ -123,6 +123,17 @@ def _shown(folder: str, workspace: str) -> str:
         return folder
 
 
+def _plain(c: str) -> bool:
+    """An ASCII letter or digit."""
+    return c.isascii() and c.isalnum()
+
+
+def _char_name(c: str) -> str:
+    """A character as a refusal names it: itself when it prints, else its code point (a tab
+    or a no-break space written as itself would leave the reason blank)."""
+    return c if c.isprintable() and not c.isspace() else "U+%04X" % ord(c)
+
+
 def _command(line, policy: dict, workspace: str, hidden: list) -> str:
     """ "" to allow the command line, else the reason it is denied."""
     allowed = policy.get("shell_allow") or []
@@ -135,11 +146,14 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
             "revali policy: a command line may not chain, pipe, substitute, use variables "
             "or redirect; run one of %s with its arguments only" % ", ".join(allowed)
         )
-    odd = sorted({c for c in line.strip() if not (c.isalnum() or c in SHELL_CHARS)})
+    # the whole line, not stripped, and ASCII letters and digits only: agy's own rule on
+    # Windows takes no more (agy.command_rule), and a refusal there ends the turn
+    odd = sorted({c for c in line if not (_plain(c) or c in SHELL_CHARS)})
     if odd:
         return (
-            "revali policy: a command line may not hold %s; it may hold letters, digits, "
-            "spaces and %s only" % (" ".join(odd), SHELL_CHARS.strip())
+            "revali policy: a command line may not hold %s; it may hold ASCII letters, "
+            "digits, spaces and %s only"
+            % (" ".join(_char_name(c) for c in odd), SHELL_CHARS.strip())
         )
     line = line.strip()
     words = line.split()

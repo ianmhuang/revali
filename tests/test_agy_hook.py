@@ -254,9 +254,12 @@ class Decide(HookCase):
             "git show HEAD~1:src/a.py",
             "git log --since=2.weeks -- src",
             "git diff main...HEAD -- .",
-            "git log -3 --oneline -- tests/test_ü.py",
         ):
             self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", line)
+        # letters are ASCII only (agy-windows-command-regex): agy's own rule on Windows takes
+        # no more, and its refusal ends the turn, so the hook refuses first
+        line = "git log -3 --oneline -- tests/test_ü.py"
+        self.assertIn("ASCII", self.decide("run_command", {"CommandLine": line}))
         # the workspace of these tests has a space in its path; one without is named whole
         ws = os.path.realpath(tempfile.mkdtemp(prefix="revali_hook_"))
         self.addCleanup(rmtree_force, ws)

@@ -35,7 +35,7 @@ from unittest import mock
 
 from revali import PROMPT_VERSION
 from revali.config import EngineCfg
-from revali.engines import agy_hook, get_engine
+from revali.engines import agy, agy_hook, get_engine
 from revali.engines.base import EngineRequest, SessionCancelled
 from revali.preflight import Stop
 from revali.review import SHELL_ALLOW
@@ -499,7 +499,9 @@ class Settings(AgyCase):
                 self.assertIn(rule, rules(call, "deny"))
         allow = rules(reviewer, "allow")
         for prefix in SHELL_ALLOW:
-            self.assertIn("command(%s)" % prefix, allow)
+            # the platform's rule: a prefix rule off Windows, a regex: rule on Windows
+            # (agy-windows-command-regex; tests/test_engine_agy_cmdrule.py checks both)
+            self.assertIn(agy.command_rule(prefix), allow)
         writes = [r for r in allow if r.startswith("write_file(")]
         self.assertEqual(len(writes), 1, allow)
         folder = writes[0][len("write_file(") : -1]
