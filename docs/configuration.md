@@ -355,14 +355,20 @@ when its running count passes the budget. On agy:
   arguments and paths inside the repository, a write only inside the writable directory;
   anything else (web search and subagents included) is refused and the session goes on. The
   prompt opens with these rules, including which characters a command may hold on the
-  platform revali runs on: besides letters and digits, a space and `- _ . / : = ~ +` everywhere,
+  platform revali runs on: besides ASCII letters and digits, a space and `- _ . / : = ~ +` everywhere,
   `^ @ , %` on Linux and macOS, and `\ ^ %` on Windows, where agy runs commands in PowerShell
   (pwsh, else Windows PowerShell 5.1), to which `^` and `%` are plain characters but `@`
   splats a variable and `,` builds an array. A word that starts with `~` is refused
   everywhere, and so is one that starts with `--%`, PowerShell's stop-parsing token, after
   which `%NAME%` is replaced by an environment variable. When the command's program (`git`)
   is found on `PATH` as a batch file (`.bat` or `.cmd`), which cmd.exe runs, `%` and `^`
-  are refused too. The refusals are counted as the session's denials. The hook
+  are refused too. The refusals are counted as the session's denials. agy's own permission
+  check, in the session's settings, allows the same git commands behind the hook: on Linux
+  and macOS as a prefix rule (`command(git log)`), which agy matches word by word; on
+  Windows, where agy matches a rule against the whole command line, as a `regex:` rule
+  over the whole command line that takes the command's words, then words of ASCII letters,
+  digits and the Windows characters above. A refusal by that check, unlike the hook's,
+  ends the turn (see below). The hook
   leaves a mark in the home when it runs; the mark is cleared before each turn, and a turn
   whose stream shows a tool call while the mark is missing (an agy that looks for
   `hooks.json` elsewhere, or a hook that could not read its policy) stops the session with

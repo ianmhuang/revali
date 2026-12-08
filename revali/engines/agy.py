@@ -141,7 +141,7 @@ def tool_policy(request: EngineRequest) -> str:
         refused = [c for c in "~^@,%" if c not in agy_hook.SHELL_CHARS]
         shell = (
             "The only shell commands you may run are %s, each without pipes or chaining, "
-            "with plain arguments: letters, digits, spaces and %s only (`HEAD~1` works%s), "
+            "with plain arguments: ASCII letters, digits, spaces and %s only (`HEAD~1` works%s), "
             "and only paths inside the repository."
             % (
                 ", ".join("`%s`" % p for p in request.shell_allow),
@@ -162,6 +162,24 @@ def tool_policy(request: EngineRequest) -> str:
     )
 
 
+def command_rule(prefix: str) -> str:
+    """agy's own rule for one allowed command prefix. On POSIX shells agy matches
+    `command(<prefix>)` word by word as a prefix. On Windows shells it matches that against
+    the whole line, so `command(git log)` lets only a bare `git log` through; a `regex:`
+    rule is matched across the whole line instead (agy docs, v1.5.8+; analysis M3.28.4b).
+    The Windows pattern takes the prefix's words, then words of ASCII letters, digits and
+    the hook's Windows characters, separated by spaces: what the hook allows, and nothing
+    that chains, pipes, quotes or substitutes."""
+    if not ON_WINDOWS:
+        return "command(%s)" % prefix
+    words = " +".join(re.escape(w) for w in prefix.split())
+    chars = [c for c in agy_hook.WINDOWS_CHARS if c != " "]
+    # inside a class only \ ^ ] are special, and - unless it comes last
+    body = "".join("\\" + c if c in "\\^]" else c for c in chars if c != "-")
+    tail = "-" if "-" in chars else ""
+    return "command(regex: *%s( +[A-Za-z0-9%s%s]+)* *)" % (words, body, tail)
+
+
 def session_settings(request: EngineRequest, writable: List[str]) -> dict:
     """What agy itself enforces; the hook is the first gate, this the backstop."""
     allow: List[str] = []
@@ -169,7 +187,7 @@ def session_settings(request: EngineRequest, writable: List[str]) -> dict:
     if request.read_only:
         deny += DENY_READ_ONLY
     else:
-        allow += ["command(%s)" % p for p in request.shell_allow]
+        allow += [command_rule(p) for p in request.shell_allow]
         allow += ["write_file(%s)" % d for d in writable]
     return {
         "agentMode": "",
