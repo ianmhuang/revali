@@ -161,7 +161,7 @@ class OldBlock(InitCase):
         code, out = run_cli(["init"])
         self.assertEqual(code, EXIT_OK, out)
         self.assertIn("kept CLAUDE.md", out.splitlines())
-        self.assertNotIn("earlier revali init", out)
+        self.assertNotIn("has revali's heading but not the line", out)
 
 
 class FollowUps(InitCase):
@@ -175,6 +175,36 @@ class FollowUps(InitCase):
         self.assertEqual(self.read("CLAUDE.md"), text)  # not a second @AGENTS.md
         self.assertIn("kept CLAUDE.md", out.splitlines())
         self.assertNotIn("old block", out)
+
+    def test_the_next_text_names_the_lines_a_kept_import_lacks(self):
+        # round 2 F9, AC-3 as amended: the file stays as it is, the note names the line
+        text = "# proj\n\nOur rules.\n\n@AGENTS.md\n"
+        self.write("CLAUDE.md", text)
+        code, out = run_cli(["init"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertEqual(self.read("CLAUDE.md"), text)
+        steps = out[out.index("next:") :]
+        self.assertIn("CLAUDE.md already reads AGENTS.md, so init kept it as it is", steps)
+        self.assertIn("      @CONVENTIONS.md", steps.splitlines())
+        self.assertNotIn("      @AGENTS.md", steps.splitlines())
+
+    def test_no_note_when_the_kept_file_has_every_line(self):
+        for text in (
+            "# proj\n\n@CONVENTIONS.md\n@AGENTS.md\n",
+            "# proj\n\n%s\n\n@AGENTS.md\n\n@CONVENTIONS.md\n" % HEADING,
+        ):
+            with self.subTest(text=text):
+                self.write("CLAUDE.md", text)
+                code, out = run_cli(["init"])
+                self.assertEqual(code, EXIT_OK, out)
+                self.assertEqual(self.read("CLAUDE.md"), text)
+                self.assertNotIn("so init kept it as it is", out)
+
+    def test_no_note_for_an_appended_or_written_file(self):
+        self.write("CLAUDE.md", "# proj\n")
+        _, out = run_cli(["init"])
+        self.assertIn("appended CLAUDE.md", out.splitlines())
+        self.assertNotIn("so init kept it as it is", out)
 
     def test_own_wording_under_the_heading_gets_a_true_note(self):
         self.write("CLAUDE.md", "# proj\n\n%s\n\nOur own wording.\n" % HEADING)

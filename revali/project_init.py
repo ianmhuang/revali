@@ -4,7 +4,8 @@ Writes, at the repository root, each setup file the project does not have yet: r
 CONVENTIONS.md, .github/release.yml, AGENTS.md (the author's instructions, the block of
 templates/AGENTS-snippet.md) and the entry file of each author tool chosen with `--author`
 (AUTHOR_TOOLS: a thin block that makes the tool read AGENTS.md and the checklist). A block is
-appended to an existing file that lacks its heading. Makes the state directory ignored.
+appended to an existing file that lacks its heading, unless it is an entry file that
+already holds its tool's `current` line. Makes the state directory ignored.
 Never overwrites a file, never commits, never calls GitHub.
 """
 
@@ -66,6 +67,11 @@ OLD_BLOCK = """  - %s has revali's heading but not the line `%s` (the block of a
     its heading to the next heading) with
 %s"""
 
+PARTIAL_BLOCK = """  - %s already reads AGENTS.md, so init kept it as it is; it lacks these lines of
+    revali's block, which init does not add to a file it keeps (add them yourself to have
+    its tool load them, such as the checklist, without being told to):
+%s"""
+
 
 class InitError(Exception):
     """One line for the user: what failed and on which path."""
@@ -110,15 +116,16 @@ def _create(path: str, text: str) -> None:
         raise InitError("cannot write %s (%s)" % (path, exc)) from exc
 
 
-def _add_block(path: str, block: str, current: Optional[str] = None) -> str:
+def _add_block(path: str, block: str, current: Optional[str] = None) -> Tuple[str, List[str]]:
     """Write the file holding `block`, or append the block to an existing file without its
-    heading; returns the action. A file holding the line `current` is kept even without
+    heading; returns the action and, for a file kept because it holds the line `current`,
+    the other lines of the block it lacks. A file holding `current` is kept with or without
     the heading (it already reads AGENTS.md; appending would import it twice). "old" when
     the file has the heading but not `current` (an earlier init's block, or the user's own
     wording): kept, like any file with the heading."""
     if not os.path.exists(path):
         _create(path, block)
-        return "wrote"
+        return "wrote", []
     try:
         with open(path, "r", encoding="utf-8", newline="") as fh:
             text = fh.read()
@@ -128,9 +135,11 @@ def _add_block(path: str, block: str, current: Optional[str] = None) -> str:
     # an editor may have saved the file with a BOM, which strip() keeps on the first line
     lines = [line.strip() for line in text.lstrip("\ufeff").splitlines()]
     if current and current in lines:
-        return "kept"
+        wanted = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        missing = [ln for ln in wanted if ln not in (heading, current) and ln not in lines]
+        return "kept", missing
     if heading and heading in lines:
-        return "old" if current else "kept"
+        return ("old" if current else "kept"), []
     # the file's own line ending (CRLF in a Windows checkout with core.autocrlf), so the
     # appended block does not leave it with mixed endings
     prefix = ""
@@ -144,7 +153,7 @@ def _add_block(path: str, block: str, current: Optional[str] = None) -> str:
             fh.write(data)
     except OSError as exc:
         raise InitError("cannot write %s (%s)" % (path, exc)) from exc
-    return "appended"
+    return "appended", []
 
 
 def check_authors(names: Optional[Sequence[str]]) -> Tuple[str, ...]:
@@ -208,6 +217,9 @@ def _blocks(authors: Sequence[str]) -> List[Tuple[str, str, Optional[str]]]:
 class InitResult(NamedTuple):
     done: List[Tuple[str, str]]  # (action, path relative to the root), as reported
     old: List[Tuple[str, str, str]]  # (entry file, its `current` line, the block to put in)
+    # (entry file, the block's other lines it lacks), for an entry file kept because it
+    # holds its tool's `current` line
+    partial: List[Tuple[str, List[str]]]
 
 
 def init_project(
@@ -223,6 +235,7 @@ def init_project(
     blocks = _blocks(authors)
     done: List[Tuple[str, str]] = []
     old: List[Tuple[str, str, str]] = []
+    partial: List[Tuple[str, List[str]]] = []
 
     def record(action: str, rel: str) -> None:
         done.append((action, rel))
@@ -236,25 +249,31 @@ def init_project(
         _create(path, texts[name])
         record("wrote", rel)
     for rel, block, current in blocks:
-        action = _add_block(os.path.join(root, rel), block, current)
+        action, missing = _add_block(os.path.join(root, rel), block, current)
         if action == "old":
             old.append((rel, current or "", block))
             record("kept", rel + OLD_MARK)
         else:
+            if missing:
+                partial.append((rel, missing))
             record(action, rel)
     record(*_ignore(root))
-    return InitResult(done, old)
+    return InitResult(done, old, partial)
 
 
 def next_steps(result: InitResult, authors: Sequence[str]) -> str:
-    """NEXT_STEPS, the author tools set up and how to add one, and for each entry file kept
-    with an old block the block that replaces it."""
+    """NEXT_STEPS, the author tools set up and how to add one, for each entry file kept
+    with an old block the block that replaces it, and for each entry file kept because it
+    reads AGENTS.md the lines of the block it lacks."""
     names = check_authors(authors)
     chosen = ", ".join("%s (%s)" % (name, AUTHOR_TOOLS[name].entry) for name in names)
     text = NEXT_STEPS + "\n" + TOOLS_STEP % (chosen, ", ".join(AUTHOR_TOOLS))
     for rel, current, block in result.old:
         indented = "\n".join(("      " + line).rstrip() for line in block.splitlines())
         text += "\n" + OLD_BLOCK % (rel, current, indented)
+    for rel, missing in result.partial:
+        lines = "\n".join("      " + line for line in missing)
+        text += "\n" + PARTIAL_BLOCK % (rel, lines)
     return text
 
 

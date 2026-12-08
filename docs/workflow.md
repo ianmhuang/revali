@@ -482,7 +482,9 @@ heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as
 until you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which
 other tools read) repeats it. The same holds for a `CLAUDE.md` with that heading in your
 own wording. A `CLAUDE.md` that has an `@AGENTS.md` line, with or without the heading, is
-kept with no note.
+kept as it is too, since another block would import `AGENTS.md` twice; when it lacks
+`@CONVENTIONS.md`, the `next:` text names that line for you to add, without which Claude
+Code reads the checklist only because `AGENTS.md` tells it to.
 
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.

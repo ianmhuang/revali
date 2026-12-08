@@ -234,7 +234,7 @@ class NeverOverwrites(InitCase):
         self.assertEqual(self.read("CLAUDE.md"), text)
         self.assertIn("kept CLAUDE.md", out.splitlines())
         self.assertNotIn("old block", out)
-        self.assertNotIn("earlier revali init", out)
+        self.assertNotIn("has revali's heading but not the line", out)
 
     def test_a_claude_md_with_a_bom_and_the_heading_first_is_kept(self):
         # round 2 follow-up: the BOM is not part of the heading line
