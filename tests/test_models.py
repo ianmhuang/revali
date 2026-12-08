@@ -5,6 +5,7 @@ from tests.helpers import ROOT  # noqa: F401  (sys.path setup)
 
 TIERS = ["haiku", "sonnet", "opus", "fable"]
 OTHER = [["gpt-5-mini", "gpt-5"]]
+GEMINI = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]  # tiers of several words
 
 
 class TierLookupTests(unittest.TestCase):
@@ -18,6 +19,23 @@ class TierLookupTests(unittest.TestCase):
         self.assertIsNone(tier_index("fixture", TIERS))
         self.assertIsNone(tier_index("", TIERS))
         self.assertIsNone(tier_index("gpt-5", TIERS))
+
+    def test_display_names(self):  # fix/author-model-display-name AC-1
+        for name in (
+            "Gemini 4 Neon (Medium)",
+            "Gemini 4 Neon",
+            "gemini_4_neon",
+            "GEMINI-4-NEON-HIGH",
+        ):
+            self.assertEqual(tier_index(name, GEMINI), 1, name)
+        self.assertEqual(tier_index("Gemini  4   Carbon", GEMINI), 2)
+        self.assertEqual(tier_index("gemini-4-hydrogen-low", GEMINI), 0)
+
+    def test_names_matched_before_keep_their_tier(self):  # AC-4
+        self.assertEqual(tier_index("Claude Opus 5.5", TIERS), 2)
+        self.assertIsNone(tier_index("Gemini 4", GEMINI))
+        self.assertIsNone(tier_index("gemini 4", GEMINI))
+        self.assertIsNone(tier_index("Neon", GEMINI))
 
 
 class AutoResolutionTests(unittest.TestCase):
@@ -45,6 +63,23 @@ class AutoResolutionTests(unittest.TestCase):
         r = resolve(REVIEWER, "auto", "auto", "gpt-5", TIERS, OTHER)
         self.assertEqual(r.model, "fable")
         self.assertIn("another engine", r.reason)
+
+    def test_display_name_author(self):  # fix/author-model-display-name AC-2
+        author = "Gemini 4 Neon (Medium)"
+        r = resolve(REVIEWER, "auto", "auto", author, GEMINI)
+        self.assertEqual(r.model, "gemini-4-carbon")
+        self.assertEqual(r.reason, "auto: one tier above author Gemini 4 Neon (Medium)")
+        r = resolve(DIAGNOSER, "auto", "auto", author, GEMINI)
+        self.assertEqual(r.model, "gemini-4-hydrogen")
+        self.assertEqual(r.reason, "auto: one tier below author Gemini 4 Neon (Medium)")
+
+    def test_display_name_on_another_ladder(self):  # AC-3
+        r = resolve(REVIEWER, "auto", "auto", "Gemini 4 Neon", TIERS, [GEMINI])
+        self.assertEqual(r.model, "fable")
+        self.assertEqual(
+            r.reason,
+            "auto: author Gemini 4 Neon is on another engine's ladder, using the top tier",
+        )
 
     def test_diagnoser_one_below(self):
         r = resolve(DIAGNOSER, "auto", "auto", "claude-fable-5", TIERS)
