@@ -13,6 +13,7 @@ Standard library only, and no revali import: agy starts it as a plain script.
 
 import json
 import os
+import shutil
 import sys
 
 # the tools that read or search the file system; `finish` ends the turn and reads nothing
@@ -26,15 +27,26 @@ NUL = chr(0)
 SHELL_BANNED = (";", "|", "&", "$", "`", "<", ">", "\n", "\r", NUL)
 # the only characters a command line may hold besides letters and digits. No quoting,
 # escaping, globbing, grouping or expansion, so each word is the path or revision that is
-# checked. On Windows, where the shell agy uses is not settled (M3.28.4), the set is
-# narrower: the backslash is a separator there, and % ^ @ , each mean something to cmd.exe
-# or PowerShell
+# checked. On Windows agy runs a command in PowerShell (pwsh, else Windows PowerShell 5.1,
+# never cmd.exe; measured in M3.28.4), where % and ^ are plain characters and the backslash
+# is a separator, but @ splats a variable and , builds an array, so those two are refused
 POSIX_CHARS = " -_./:=~+^@,%"
-WINDOWS_CHARS = " -_./:=~+\\"
+WINDOWS_CHARS = " -_./:=~+\\^%"
 SHELL_CHARS = WINDOWS_CHARS if os.sep == "\\" else POSIX_CHARS
 # options that make a read-only git command write a file (--output) or read files outside
 # the repository (--no-index)
 SHELL_BANNED_WORDS = ("--output", "--output-directory", "--no-index")
+# PowerShell's stop-parsing token: after it, %NAME% is replaced by the environment variable,
+# so a word checked as a path inside the repository reaches git as one outside it. Refused
+# as the start of any word, on every platform (it means nothing to a POSIX shell)
+STOP_PARSING = "--%"
+# a program that is a batch file runs under cmd.exe, which expands %NAME% and reads ^ as its
+# escape, so with one of these the two characters are refused, whatever the shell agy uses
+BATCH_SUFFIXES = (".bat", ".cmd")
+BATCH_CHARS = "%^"
+# what tells Windows's program lookup (and so Python 3.12+'s shutil.which) to leave the
+# current directory out, as PowerShell does for a bare command name
+NO_CWD = "NoDefaultCurrentDirectoryInExePath"
 # what in an argument's name says it names a location. agy sends `Path` (M3.28.1); every
 # argument named like a location is checked, so a renamed or a second one is not missed
 PATH_KEY_PARTS = ("path", "dir", "cwd")
@@ -131,6 +143,14 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
         )
     line = line.strip()
     words = line.split()
+    if any(w.startswith(STOP_PARSING) for w in words):
+        return "revali policy: a command may not use %s" % STOP_PARSING
+    held = sorted({c for c in line if c in BATCH_CHARS})
+    if held and words and _batch_file(words[0]):
+        return (
+            "revali policy: %s is a batch file, which cmd.exe runs, so a command line may not "
+            "hold %s" % (words[0], " ".join(held))
+        )
     for bad in SHELL_BANNED_WORDS:
         if any(w == bad or w.startswith(bad + "=") for w in words):
             return "revali policy: a command may not use %s" % bad
@@ -150,6 +170,30 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
         if not _in_any(target, [workspace], False) or _in_any(target, hidden, True):
             return "revali policy: a command may name only paths inside the repository: %s" % word
     return ""
+
+
+def _batch_file(program: str) -> bool:
+    """Whether `program` resolves on PATH to a batch file (Windows), as PowerShell would find
+    it: PATH and PATHEXT only, never the current directory (round 2 F4). Python 3.12+ skips
+    the current directory with NO_CWD set; 3.11 searches it first whatever, so a program found
+    there counts as a batch file, as does a lookup that fails: the check fails closed. A
+    program not found at all is not one (PowerShell cannot run it either)."""
+    saved = os.environ.get(NO_CWD)
+    os.environ[NO_CWD] = "1"
+    try:
+        found = shutil.which(program)
+    except (OSError, ValueError):
+        return True
+    finally:
+        if saved is None:
+            os.environ.pop(NO_CWD, None)
+        else:
+            os.environ[NO_CWD] = saved
+    if not found:
+        return False
+    if os.path.dirname(found) in ("", os.curdir):
+        return True
+    return found.lower().endswith(BATCH_SUFFIXES)
 
 
 def _same_dir(path: str, workspace: str) -> bool:

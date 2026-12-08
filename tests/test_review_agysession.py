@@ -76,8 +76,11 @@ def print_timeout(call):
 
 
 def says_refused(text, char):
-    """Whether the policy names `char` in a sentence that ends on it being refused."""
-    return re.search(r"`%s`[^.]*\brefused\b" % re.escape(char), text) is not None
+    """Whether the policy names `char` in its list of refused characters, "(`HEAD~1` works;
+    `@`, `,` are refused)". feature/agy-windows-login: the list is read on its own, since the
+    allowed characters just before it now include ^ and % on Windows too."""
+    found = re.search(r"works; ([^)]*) are refused\)", text)
+    return found is not None and ("`%s`" % char) in found.group(1)
 
 
 def rules(call, kind):
@@ -103,6 +106,11 @@ class AgyCase(RepoCase):
         self.temp = os.path.join(self.tmp, "temp dir")
         os.makedirs(self.temp)
         patcher = mock.patch.object(tempfile, "tempdir", self.temp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        # the token file is the login: a Windows host where agy is logged in has the
+        # Credential Manager entry, which would win over it (feature/agy-windows-login)
+        patcher = mock.patch("revali.engines.agy.windows_login", lambda: False)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.raw_path = os.path.join(self.tmp, "review.raw.json")
@@ -249,7 +257,8 @@ class ToolPolicy(AgyCase):
         with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS):
             windows = self.policy()
         self.assertIn("HEAD~1", windows)
-        self.assertEqual([c for c in "^@,%" if says_refused(windows, c)], list("^@,%"))
+        # feature/agy-windows-login AC-5: ^ and % pass on Windows now, @ and , do not
+        self.assertEqual([c for c in "^@,%" if says_refused(windows, c)], list("@,"))
         with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.POSIX_CHARS):
             posix = self.policy()
         self.assertIn("HEAD~1", posix)

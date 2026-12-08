@@ -36,6 +36,11 @@ from revali.state import RunLog, write_text
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # what `agy --effort` takes
 TOKEN_PATH = (".gemini", "antigravity-cli", "antigravity-oauth-token")  # the login
+# on Windows agy keeps its login in the Credential Manager under this generic target instead,
+# and a session with its own HOME and USERPROFILE still logs in through it (M3.28.4)
+CREDENTIAL_TARGET = "gemini:antigravity"
+CRED_TYPE_GENERIC = 1
+ON_WINDOWS = os.name == "nt"
 INSTRUCTIONS_PATH = (".gemini", "GEMINI.md")  # the user's own instructions
 HOOKS_PATH = (".gemini", "config", "hooks.json")
 HOOK_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agy_hook.py")
@@ -65,6 +70,65 @@ SECRET_MIN_LEN = 16  # a run of token characters this long in the token file is 
 def user_home() -> str:
     """The user's own home directory, where agy keeps its login."""
     return os.path.expanduser("~")
+
+
+def has_credential(target: str) -> bool:
+    """Whether the Windows Credential Manager holds a generic credential named `target`.
+    Only its existence is asked: the record Windows hands back is freed unread. False off
+    Windows and whenever the question cannot be asked."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        advapi32.CredReadW.argtypes = [
+            ctypes.c_wchar_p,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        advapi32.CredReadW.restype = ctypes.c_int
+        advapi32.CredFree.argtypes = [ctypes.c_void_p]
+        advapi32.CredFree.restype = None
+        record = ctypes.c_void_p()
+        if not advapi32.CredReadW(target, CRED_TYPE_GENERIC, 0, ctypes.byref(record)):
+            return False
+        advapi32.CredFree(record)
+        return True
+    except (OSError, AttributeError, ValueError):
+        return False
+
+
+def windows_login() -> bool:
+    """Whether agy's login is in the Windows Credential Manager."""
+    return has_credential(CREDENTIAL_TARGET)
+
+
+def login_source() -> str:
+    """Where agy's login is: "credential" (the Windows Credential Manager, asked on Windows
+    only, nothing to copy), "file" (the token file, copied into each session home), or ""."""
+    if ON_WINDOWS and windows_login():
+        return "credential"
+    if os.path.isfile(os.path.join(user_home(), *TOKEN_PATH)):
+        return "file"
+    return ""
+
+
+def _also_no_credential() -> str:
+    """What a missing login adds on Windows: the Credential Manager entry is missing too."""
+    if not ON_WINDOWS:
+        return ""
+    return " and the Windows Credential Manager holds no %s" % CREDENTIAL_TARGET
+
+
+def not_logged_in(detail: str) -> str:
+    """Preflight's message for a missing login; on Windows it names the Credential Manager
+    too."""
+    return "agy is not logged in (%s%s); run `agy` once and log in" % (
+        detail,
+        _also_no_credential(),
+    )
 
 
 def tool_policy(request: EngineRequest) -> str:
@@ -136,20 +200,22 @@ def _write_json(path: str, data) -> None:
 
 
 def fill_home(home: str, request: EngineRequest) -> None:
-    """The session's home directory: the login token, the hook, the settings, the policy
-    and the schema; the user's GEMINI.md only with `user_context`. Made and removed by
-    the caller, so a home left behind is reported on every way out."""
-    token = os.path.join(user_home(), *TOKEN_PATH)
-    try:
-        with open(token, "rb") as fh:
-            secret = fh.read()
-    except OSError as exc:
-        raise Stop(
-            EXIT_ERROR,
-            "agy is not logged in: %s cannot be read (%s); run `agy` once and log in"
-            % (token, exc.strerror or exc),
-        ) from exc
-    _write_private(os.path.join(home, *TOKEN_PATH), secret)
+    """The session's home directory: the login token (unless the login is in the Windows
+    Credential Manager), the hook, the settings, the policy and the schema, and
+    the user's GEMINI.md only with `user_context`. Made and removed by the caller, so a
+    home left behind is reported on every way out."""
+    if login_source() != "credential":
+        token = os.path.join(user_home(), *TOKEN_PATH)
+        try:
+            with open(token, "rb") as fh:
+                secret = fh.read()
+        except OSError as exc:
+            raise Stop(
+                EXIT_ERROR,
+                "agy is not logged in: %s cannot be read (%s)%s; run `agy` once and log in"
+                % (token, exc.strerror or exc, _also_no_credential()),
+            ) from exc
+        _write_private(os.path.join(home, *TOKEN_PATH), secret)
     if request.user_context:
         own = os.path.join(user_home(), *INSTRUCTIONS_PATH)
         if os.path.isfile(own):
@@ -376,11 +442,9 @@ class AgyEngine(Engine):
         except ExeNotFound as exc:
             return ["the agy engine needs the Antigravity CLI: %s" % exc], []
         problems: List[str] = []
-        token = os.path.join(user_home(), *TOKEN_PATH)
-        if not os.path.isfile(token):
-            problems.append(
-                "agy is not logged in (%s not found); run `agy` once and log in" % token
-            )
+        if not login_source():
+            token = os.path.join(user_home(), *TOKEN_PATH)
+            problems.append(not_logged_in("%s not found" % token))
         try:
             res = run(exe + ["--version"], timeout=QUERY_TIMEOUT_S)
             lines = (res.stdout.strip() or res.stderr.strip()).splitlines()
