@@ -44,6 +44,9 @@ STOP_PARSING = "--%"
 # escape, so with one of these the two characters are refused, whatever the shell agy uses
 BATCH_SUFFIXES = (".bat", ".cmd")
 BATCH_CHARS = "%^"
+# what tells Windows's program lookup (and so Python 3.12+'s shutil.which) to leave the
+# current directory out, as PowerShell does for a bare command name
+NO_CWD = "NoDefaultCurrentDirectoryInExePath"
 # what in an argument's name says it names a location. agy sends `Path` (M3.28.1); every
 # argument named like a location is checked, so a renamed or a second one is not missed
 PATH_KEY_PARTS = ("path", "dir", "cwd")
@@ -170,13 +173,27 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
 
 
 def _batch_file(program: str) -> bool:
-    """Whether `program` resolves on PATH to a batch file (Windows), as the shell would find
-    it; True when the lookup fails, so the check fails closed."""
+    """Whether `program` resolves on PATH to a batch file (Windows), as PowerShell would find
+    it: PATH and PATHEXT only, never the current directory (round 2 F4). Python 3.12+ skips
+    the current directory with NO_CWD set; 3.11 searches it first whatever, so a program found
+    there counts as a batch file, as does a lookup that fails: the check fails closed. A
+    program not found at all is not one (PowerShell cannot run it either)."""
+    saved = os.environ.get(NO_CWD)
+    os.environ[NO_CWD] = "1"
     try:
         found = shutil.which(program)
     except (OSError, ValueError):
         return True
-    return bool(found) and found.lower().endswith(BATCH_SUFFIXES)
+    finally:
+        if saved is None:
+            os.environ.pop(NO_CWD, None)
+        else:
+            os.environ[NO_CWD] = saved
+    if not found:
+        return False
+    if os.path.dirname(found) in ("", os.curdir):
+        return True
+    return found.lower().endswith(BATCH_SUFFIXES)
 
 
 def _same_dir(path: str, workspace: str) -> bool:

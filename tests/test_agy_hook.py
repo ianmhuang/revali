@@ -346,6 +346,72 @@ class Decide(HookCase):
                 line = "git log --format=%h -3 HEAD^"
                 self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", found)
 
+    def test_a_git_found_in_the_current_directory_counts_as_a_batch_file(self):
+        """round 2 F4: PowerShell never runs a bare `git` from the current directory, so a
+        lookup that answers with one there (Python 3.11 searches it first) is not trusted;
+        the lookup's environment is left as it was"""
+        line = "git log --format=%h -3 HEAD^"
+        for found in ("." + os.sep + "git.exe", "git.exe"):
+            with (
+                mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS),
+                mock.patch.object(agy_hook.shutil, "which", return_value=found),
+            ):
+                reason = self.decide("run_command", {"CommandLine": line})
+            self.assertIn("is a batch file", reason, found)
+        for before in (None, "0"):
+            with mock.patch.dict(os.environ, clear=False):
+                os.environ.pop(agy_hook.NO_CWD, None)
+                if before is not None:
+                    os.environ[agy_hook.NO_CWD] = before
+                seen = []
+
+                def which(program, seen=seen):
+                    seen.append(os.environ.get(agy_hook.NO_CWD))
+                    return None
+
+                with mock.patch.object(agy_hook.shutil, "which", which):
+                    self.decide("run_command", {"CommandLine": line})
+                self.assertEqual(seen, ["1"])
+                self.assertEqual(os.environ.get(agy_hook.NO_CWD), before)
+
+    @unittest.skipUnless(os.name == "nt", "the Windows program lookup")
+    def test_the_script_looks_on_path_only(self):
+        """round 2 F4, the script as agy starts it: an empty git.exe in the hook's current
+        directory does not hide a git.cmd on PATH, and a git.cmd there does not count when
+        PATH has a git.exe (Python 3.11 searches the current directory, so there it is
+        refused instead)"""
+
+        def hook(cwd_file, path_file):
+            here = os.path.join(self.tmp, "cwd %s %s" % (cwd_file, path_file))
+            bin_dir = os.path.join(here, "bin")
+            os.makedirs(bin_dir)
+            for folder, name in ((here, cwd_file), (bin_dir, path_file)):
+                with open(os.path.join(folder, name), "wb"):
+                    pass
+            policy_path = os.path.join(self.home, "policy.json")
+            with open(policy_path, "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(self.policy, fh)
+            env = dict(os.environ, PATH=bin_dir, PATHEXT=".COM;.EXE;.BAT;.CMD")
+            env.pop(agy_hook.NO_CWD, None)
+            call = {"toolCall": {"name": "run_command", "args": {"CommandLine": "git log HEAD^"}}}
+            res = subprocess.run(
+                [sys.executable, "-I", HOOK, policy_path],
+                input=json.dumps(call),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                cwd=here,
+                env=env,
+                timeout=120,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            return json.loads(res.stdout).get("decision")
+
+        self.assertEqual(hook("git.exe", "git.cmd"), "deny")
+        expected = "allow" if sys.version_info >= (3, 12) else "deny"
+        self.assertEqual(hook("git.cmd", "git.exe"), expected)
+
     def test_the_reason_names_what_may_run(self):
         reason = self.decide("run_command", {"CommandLine": "ls"})
         self.assertIn("git diff, git log, git show", reason)
