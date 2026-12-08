@@ -6,8 +6,8 @@ acceptance criteria and writes the acceptance tests, a sandbox runs them with
 the existing suite, and the merge waits for the result. Three roles take part.
 
 - **Developer**: the authoring session (Claude Code, agy, or you). Writes the
-  acceptance criteria before the code, gets them approved, implements, and
-  the user asks for the review (`/revali`).
+  acceptance criteria before the code, gets them approved and implements; the
+  user then asks for the review (`/revali`).
 - **Reviewer**: an independent headless session revali spawns. Reviews the
   diff against the acceptance criteria and writes the acceptance tests. It
   does not run them.

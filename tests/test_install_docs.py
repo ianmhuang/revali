@@ -110,7 +110,31 @@ class Installing(unittest.TestCase):
         )
 
     def test_agy_skill_link(self):
-        self.assertIn('ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali', self.section)
+        # M3.55.2 (round 1 F1): one labelled block per shell, as for Claude Code
+        by_shell = {before: body.splitlines() for before, body in self.blocks()}
+        self.assertEqual(
+            by_shell["For agy, in PowerShell:"],
+            [
+                'New-Item -ItemType Directory -Force "$HOME\\.gemini\\config\\skills"',
+                'New-Item -ItemType Junction -Path "$HOME\\.gemini\\config\\skills\\revali" '
+                '-Target "<revali dir>\\skill"',
+            ],
+        )
+        self.assertEqual(
+            by_shell["For agy, in cmd:"],
+            [
+                'if not exist "%USERPROFILE%\\.gemini\\config\\skills" mkdir '
+                '"%USERPROFILE%\\.gemini\\config\\skills"',
+                'mklink /J "%USERPROFILE%\\.gemini\\config\\skills\\revali" "<revali dir>\\skill"',
+            ],
+        )
+        self.assertEqual(
+            by_shell["For agy, on Linux or macOS:"],
+            [
+                "mkdir -p ~/.gemini/config/skills",
+                'ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali',
+            ],
+        )
         self.assertIn("read_file(<revali dir>)", " ".join(self.section.split()))
 
     def test_updating(self):

@@ -412,10 +412,21 @@ expands `/revali` without reading the file, but the skill sends it to files in
 asks before reading them, and a headless agy session refuses unless its settings allow
 `read_file(<revali dir>)`.
 
+For agy, in PowerShell:
+
 ```
 New-Item -ItemType Directory -Force "$HOME\.gemini\config\skills"
 New-Item -ItemType Junction -Path "$HOME\.gemini\config\skills\revali" -Target "<revali dir>\skill"
 ```
+
+For agy, in cmd:
+
+```
+if not exist "%USERPROFILE%\.gemini\config\skills" mkdir "%USERPROFILE%\.gemini\config\skills"
+mklink /J "%USERPROFILE%\.gemini\config\skills\revali" "<revali dir>\skill"
+```
+
+For agy, on Linux or macOS:
 
 ```
 mkdir -p ~/.gemini/config/skills
@@ -445,7 +456,9 @@ of the files below that the project does not have yet, never overwrites one, com
 nothing, and lists what it wrote and kept; then edit the commands in `revali.toml` and
 commit. `--author <tool>` names the author tool whose entry file init writes, `claude`
 (the default, `CLAUDE.md`) or `agy` (`GEMINI.md`); give it once per tool. An unknown name
-stops init with exit 1 before anything is written.
+stops init with exit 1 before anything is written. The `next:` text init prints names the
+author tools it set up; to add one later, run init again with its `--author`, which writes
+only what is missing.
 
 What init does, which is also how to do it by hand:
 copy [templates/revali.toml](../templates/revali.toml) to the repo root and edit the commands; copy
@@ -467,7 +480,9 @@ A project set up by an earlier init has the whole workflow in `CLAUDE.md` under 
 heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as
 `kept CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place:
 until you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which
-other tools read) repeats it.
+other tools read) repeats it. The same holds for a `CLAUDE.md` with that heading in your
+own wording. A `CLAUDE.md` that has an `@AGENTS.md` line, with or without the heading, is
+kept with no note.
 
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.

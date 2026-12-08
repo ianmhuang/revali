@@ -143,7 +143,7 @@ class OldBlock(InitCase):
                     self.assertEqual(fh.read(), text.encode("utf-8"))
                 self.assertIn("kept CLAUDE.md (old block)", out.splitlines())
                 steps = out[out.index("next:") :]
-                self.assertIn("CLAUDE.md still holds the block of an earlier revali init", steps)
+                self.assertIn("CLAUDE.md has revali's heading but not the line `@AGENTS.md`", steps)
                 # the replacement, line for line, indented under the note
                 for line in snippet_block().splitlines():
                     if line.strip():
@@ -162,6 +162,56 @@ class OldBlock(InitCase):
         self.assertEqual(code, EXIT_OK, out)
         self.assertIn("kept CLAUDE.md", out.splitlines())
         self.assertNotIn("earlier revali init", out)
+
+
+class FollowUps(InitCase):
+    """Round 1 F5 and follow-ups: the import alone counts, templates are read once."""
+
+    def test_a_claude_md_that_imports_agents_md_without_the_heading_is_kept(self):
+        text = "# proj\n\nOur rules.\n\n@AGENTS.md\n"
+        self.write("CLAUDE.md", text)
+        code, out = run_cli(["init"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertEqual(self.read("CLAUDE.md"), text)  # not a second @AGENTS.md
+        self.assertIn("kept CLAUDE.md", out.splitlines())
+        self.assertNotIn("old block", out)
+
+    def test_own_wording_under_the_heading_gets_a_true_note(self):
+        self.write("CLAUDE.md", "# proj\n\n%s\n\nOur own wording.\n" % HEADING)
+        _, out = run_cli(["init"])
+        steps = out[out.index("next:") :]
+        self.assertIn("(the block of an earlier init, or\n    your own wording)", steps)
+
+    def test_templates_are_read_once(self):
+        self.write("CLAUDE.md", OLD_CLAUDE_BLOCK)
+        real = project_init._read_template
+        with mock.patch.object(project_init, "_read_template", side_effect=real) as read:
+            code, out = run_cli(["init", "--author", "claude", "--author", "agy"])
+        self.assertEqual(code, EXIT_OK, out)
+        names = [c.args[0] for c in read.call_args_list]
+        self.assertEqual(sorted(names), sorted(set(names)), names)  # none read twice
+        self.assertIn("kept CLAUDE.md (old block)", out.splitlines())
+
+
+class ToolsInNextSteps(InitCase):
+    """AC-11."""
+
+    def steps(self, argv):
+        code, out = run_cli(argv)
+        self.assertEqual(code, EXIT_OK, out)
+        return " ".join(out[out.index("next:") :].split())
+
+    def test_the_default(self):
+        steps = self.steps(["init"])
+        self.assertIn("author tools set up: claude (CLAUDE.md);", steps)
+        self.assertIn("run init again with --author <tool> (known: claude, agy)", steps)
+
+    def test_chosen_tools(self):
+        self.assertIn(
+            "author tools set up: agy (GEMINI.md);", self.steps(["init", "--author", "agy"])
+        )
+        both = self.steps(["init", "--author", "agy", "--author", "claude"])
+        self.assertIn("author tools set up: claude (CLAUDE.md), agy (GEMINI.md);", both)
 
 
 class OneTable(InitCase):

@@ -58,8 +58,12 @@ NEXT_STEPS = """next:
     once in your own global instructions
   - review and commit these files; then each change starts with a change.md (docs/workflow.md)"""
 
-OLD_BLOCK = """  - %s still holds the block of an earlier revali init, which repeats AGENTS.md:
-    replace that block (from its heading to the next heading) with
+TOOLS_STEP = """  - author tools set up: %s; for another, run init again with --author <tool>
+    (known: %s)"""
+
+OLD_BLOCK = """  - %s has revali's heading but not the line `%s` (the block of an earlier init, or
+    your own wording), so its tool repeats or misses AGENTS.md: replace that block (from
+    its heading to the next heading) with
 %s"""
 
 
@@ -108,8 +112,10 @@ def _create(path: str, text: str) -> None:
 
 def _add_block(path: str, block: str, current: Optional[str] = None) -> str:
     """Write the file holding `block`, or append the block to an existing file without its
-    heading; returns the action. "old" when the file has the heading but not the line
-    `current` (the block of an earlier init): kept, like any file with the heading."""
+    heading; returns the action. A file holding the line `current` is kept even without
+    the heading (it already reads AGENTS.md; appending would import it twice). "old" when
+    the file has the heading but not `current` (an earlier init's block, or the user's own
+    wording): kept, like any file with the heading."""
     if not os.path.exists(path):
         _create(path, block)
         return "wrote"
@@ -121,8 +127,10 @@ def _add_block(path: str, block: str, current: Optional[str] = None) -> str:
     heading = snippet_heading(block)
     # an editor may have saved the file with a BOM, which strip() keeps on the first line
     lines = [line.strip() for line in text.lstrip("\ufeff").splitlines()]
+    if current and current in lines:
+        return "kept"
     if heading and heading in lines:
-        return "old" if current and current not in lines else "kept"
+        return "old" if current else "kept"
     # the file's own line ending (CRLF in a Windows checkout with core.autocrlf), so the
     # appended block does not leave it with mixed endings
     prefix = ""
@@ -197,18 +205,24 @@ def _blocks(authors: Sequence[str]) -> List[Tuple[str, str, Optional[str]]]:
     return blocks
 
 
+class InitResult(NamedTuple):
+    done: List[Tuple[str, str]]  # (action, path relative to the root), as reported
+    old: List[Tuple[str, str, str]]  # (entry file, its `current` line, the block to put in)
+
+
 def init_project(
     root: str, report: Callable[[str, str], None], authors: Sequence[str] = DEFAULT_AUTHORS
-) -> List[Tuple[str, str]]:
+) -> InitResult:
     """Set up the repository at `root` for the author tools `authors` (names in
     AUTHOR_TOOLS), calling `report(action, path relative to root)` as each file is done (so
-    what was written before a failure is still reported); returns the same pairs. An entry
-    file holding an earlier init's block is reported as "kept <file> (old block)". Every
-    template is read before anything is written, so a missing one writes nothing. Raises
-    InitError."""
+    what was written before a failure is still reported). An entry file with the heading
+    but without its `current` line is reported as "kept <file> (old block)" and listed in
+    the result's `old`. Every template is read before anything is written, so a missing one
+    writes nothing, and none is read after. Raises InitError."""
     texts = {name: _read_template(name) for _, name in COPIES}
     blocks = _blocks(authors)
     done: List[Tuple[str, str]] = []
+    old: List[Tuple[str, str, str]] = []
 
     def record(action: str, rel: str) -> None:
         done.append((action, rel))
@@ -224,22 +238,23 @@ def init_project(
     for rel, block, current in blocks:
         action = _add_block(os.path.join(root, rel), block, current)
         if action == "old":
+            old.append((rel, current or "", block))
             record("kept", rel + OLD_MARK)
         else:
             record(action, rel)
     record(*_ignore(root))
-    return done
+    return InitResult(done, old)
 
 
-def next_steps(done: Sequence[Tuple[str, str]], authors: Sequence[str]) -> str:
-    """NEXT_STEPS, and for each entry file kept with an earlier init's block, the block that
-    replaces it."""
-    text = NEXT_STEPS
-    old = {rel[: -len(OLD_MARK)] for _, rel in done if rel.endswith(OLD_MARK)}
-    for rel, block, _ in _blocks(authors):
-        if rel in old:
-            indented = "\n".join(("      " + line).rstrip() for line in block.splitlines())
-            text += "\n" + OLD_BLOCK % (rel, indented)
+def next_steps(result: InitResult, authors: Sequence[str]) -> str:
+    """NEXT_STEPS, the author tools set up and how to add one, and for each entry file kept
+    with an old block the block that replaces it."""
+    names = check_authors(authors)
+    chosen = ", ".join("%s (%s)" % (name, AUTHOR_TOOLS[name].entry) for name in names)
+    text = NEXT_STEPS + "\n" + TOOLS_STEP % (chosen, ", ".join(AUTHOR_TOOLS))
+    for rel, current, block in result.old:
+        indented = "\n".join(("      " + line).rstrip() for line in block.splitlines())
+        text += "\n" + OLD_BLOCK % (rel, current, indented)
     return text
 
 
@@ -251,8 +266,8 @@ def cmd_init(args) -> int:
     print("repo: %s" % root)
     authors = getattr(args, "author", None) or DEFAULT_AUTHORS
     try:
-        done = init_project(root, lambda action, rel: print("%s %s" % (action, rel)), authors)
-        steps = next_steps(done, authors)
+        result = init_project(root, lambda action, rel: print("%s %s" % (action, rel)), authors)
+        steps = next_steps(result, authors)
     except InitError as exc:
         print("ERROR: %s" % exc)
         return EXIT_ERROR

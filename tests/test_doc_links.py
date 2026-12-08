@@ -10,7 +10,7 @@ import unittest
 
 from tests.helpers import ROOT
 
-PAGES = ["README.md", "CONVENTIONS.md", "CLAUDE.md"] + sorted(
+PAGES = ["README.md", "CONVENTIONS.md", "AGENTS.md", "CLAUDE.md"] + sorted(
     os.path.relpath(p, ROOT).replace(os.sep, "/")
     for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))
 )
