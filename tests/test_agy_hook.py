@@ -302,6 +302,50 @@ class Decide(HookCase):
             for line in ("git log --format=%h -3 HEAD^", "git diff %USERPROFILE%", "git show C^"):
                 self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", line)
 
+    def test_the_stop_parsing_token_is_refused(self):
+        """round 1 F1: after PowerShell's --% a %NAME% word is expanded (measured: pwsh 7.6 and
+        Windows PowerShell 5.1 hand git C:\\Users\\...\\Roaming for %APPDATA%), so the word
+        the hook checked is not the one git gets. Only a word that is --% acts (--%x, a--% and
+        --format=--% reach git as written), but any word starting with it is refused"""
+        for chars in (agy_hook.WINDOWS_CHARS, agy_hook.POSIX_CHARS):
+            with mock.patch.object(agy_hook, "SHELL_CHARS", chars):
+                for line in (
+                    "git diff --% %APPDATA%/x README.md",
+                    "git log --% %USERPROFILE%",
+                    "git log --%",
+                    "git show --%x",
+                ):
+                    reason = self.decide("run_command", {"CommandLine": line})
+                    self.assertIn("may not use --%", reason, (chars, line))
+                for line in ("git log --format=%h -3 HEAD^", "git log a--%"):
+                    self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", line)
+
+    def test_a_git_that_is_a_batch_file_refuses_percent_and_caret(self):
+        """round 1 F3: cmd.exe runs a batch file, expanding %NAME% and reading ^ as its escape;
+        a lookup that fails counts as a batch file"""
+        for found in ("C:\\tools\\git.cmd", "C:\\tools\\GIT.BAT"):
+            with (
+                mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS),
+                mock.patch.object(agy_hook.shutil, "which", return_value=found),
+            ):
+                for line in ("git diff %APPDATA%", "git log HEAD^", "git log --format=%h"):
+                    reason = self.decide("run_command", {"CommandLine": line})
+                    self.assertIn("is a batch file", reason, (found, line))
+                self.assertEqual(self.decide("run_command", {"CommandLine": "git log HEAD~1"}), "")
+        with (
+            mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS),
+            mock.patch.object(agy_hook.shutil, "which", side_effect=OSError("no PATH")),
+        ):
+            reason = self.decide("run_command", {"CommandLine": "git log HEAD^"})
+            self.assertIn("is a batch file", reason)
+        for found in ("C:\\Program Files\\Git\\cmd\\git.exe", "/usr/bin/git", None):
+            with (
+                mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS),
+                mock.patch.object(agy_hook.shutil, "which", return_value=found),
+            ):
+                line = "git log --format=%h -3 HEAD^"
+                self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", found)
+
     def test_the_reason_names_what_may_run(self):
         reason = self.decide("run_command", {"CommandLine": "ls"})
         self.assertIn("git diff, git log, git show", reason)

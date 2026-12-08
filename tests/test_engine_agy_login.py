@@ -8,6 +8,7 @@ for a target that does not exist. AC-5 (the characters) is in tests/test_agy_hoo
 tests/test_engine_agy.py and tests/test_review_agysession.py."""
 
 import os
+import re
 import unittest
 import uuid
 from unittest import mock
@@ -117,10 +118,11 @@ class WindowsWithoutCredential(LoginCase):
         with self.assertRaises(Stop) as cm:
             self.engine().run(self.request())
         self.assertEqual(cm.exception.exit_code, EXIT_ERROR)
-        self.assertIn(
-            "agy is not logged in (%s cannot be read: " % self.token(), cm.exception.message
+        self.assertRegex(
+            cm.exception.message,
+            r"^agy is not logged in: %s cannot be read \([^)]*\) %s; run `agy` once and log in$"
+            % (re.escape(self.token()), re.escape(NO_ENTRY)),
         )
-        self.assertIn(NO_ENTRY, cm.exception.message)
         self.assertEqual(self.sessions(), [])
         self.assertEqual(self.homes_left(), [])
 
@@ -145,7 +147,12 @@ class Elsewhere(LoginCase):
         )
         with self.assertRaises(Stop) as cm:
             self.engine().run(self.request())
-        self.assertNotIn("Credential Manager", cm.exception.message)
+        # round 1 F2: the session's own message is the one it had before this change
+        self.assertRegex(
+            cm.exception.message,
+            r"^agy is not logged in: %s cannot be read \([^)]*\); run `agy` once and log in$"
+            % re.escape(self.token()),
+        )
         self.asked.assert_not_called()
 
 

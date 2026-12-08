@@ -359,14 +359,18 @@ when its running count passes the budget. On agy:
   `^ @ , %` on Linux and macOS, and `\ ^ %` on Windows, where agy runs commands in PowerShell
   (pwsh, else Windows PowerShell 5.1), to which `^` and `%` are plain characters but `@`
   splats a variable and `,` builds an array. A word that starts with `~` is refused
-  everywhere. The refusals are counted as the session's denials. The hook
+  everywhere, and so is one that starts with `--%`, PowerShell's stop-parsing token, after
+  which `%NAME%` is replaced by an environment variable. When the command's program (`git`)
+  is found on `PATH` as a batch file (`.bat` or `.cmd`), which cmd.exe runs, `%` and `^`
+  are refused too. The refusals are counted as the session's denials. The hook
   leaves a mark in the home when it runs; the mark is cleared before each turn, and a turn
   whose stream shows a tool call while the mark is missing (an agy that looks for
   `hooks.json` elsewhere, or a hook that could not read its policy) stops the session with
   exit 1, and its answer is not used. A home that
   cannot be removed (a file still held open) is named in the run log, so it can be deleted by
   hand; the token copy is removed first. Where agy echoes the token, the raw answer and the
-  error message show `<agy login token>` instead.
+  error message show `<agy login token>` instead; this applies to the token-file login only,
+  since revali never reads the Credential Manager's secret and so cannot recognise it.
 - `user_context = false` keeps the user's own `~/.gemini/GEMINI.md` out (the home directory
   does not hold it); `true` copies it in. agy still reads the project's `AGENTS.md` and
   `GEMINI.md`. In a project set up by `revali init`, `AGENTS.md` holds the author's

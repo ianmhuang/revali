@@ -115,12 +115,20 @@ def login_source() -> str:
     return ""
 
 
+def _also_no_credential() -> str:
+    """What a missing login adds on Windows: the Credential Manager entry is missing too."""
+    if not ON_WINDOWS:
+        return ""
+    return " and the Windows Credential Manager holds no %s" % CREDENTIAL_TARGET
+
+
 def not_logged_in(detail: str) -> str:
-    """The message for a missing login; on Windows it names the Credential Manager too."""
-    where = (
-        " and the Windows Credential Manager holds no %s" % CREDENTIAL_TARGET if ON_WINDOWS else ""
+    """Preflight's message for a missing login; on Windows it names the Credential Manager
+    too."""
+    return "agy is not logged in (%s%s); run `agy` once and log in" % (
+        detail,
+        _also_no_credential(),
     )
-    return "agy is not logged in (%s%s); run `agy` once and log in" % (detail, where)
 
 
 def tool_policy(request: EngineRequest) -> str:
@@ -204,7 +212,8 @@ def fill_home(home: str, request: EngineRequest) -> None:
         except OSError as exc:
             raise Stop(
                 EXIT_ERROR,
-                not_logged_in("%s cannot be read: %s" % (token, exc.strerror or exc)),
+                "agy is not logged in: %s cannot be read (%s)%s; run `agy` once and log in"
+                % (token, exc.strerror or exc, _also_no_credential()),
             ) from exc
         _write_private(os.path.join(home, *TOKEN_PATH), secret)
     if request.user_context:

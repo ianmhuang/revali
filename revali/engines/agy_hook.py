@@ -13,6 +13,7 @@ Standard library only, and no revali import: agy starts it as a plain script.
 
 import json
 import os
+import shutil
 import sys
 
 # the tools that read or search the file system; `finish` ends the turn and reads nothing
@@ -35,6 +36,14 @@ SHELL_CHARS = WINDOWS_CHARS if os.sep == "\\" else POSIX_CHARS
 # options that make a read-only git command write a file (--output) or read files outside
 # the repository (--no-index)
 SHELL_BANNED_WORDS = ("--output", "--output-directory", "--no-index")
+# PowerShell's stop-parsing token: after it, %NAME% is replaced by the environment variable,
+# so a word checked as a path inside the repository reaches git as one outside it. Refused
+# as the start of any word, on every platform (it means nothing to a POSIX shell)
+STOP_PARSING = "--%"
+# a program that is a batch file runs under cmd.exe, which expands %NAME% and reads ^ as its
+# escape, so with one of these the two characters are refused, whatever the shell agy uses
+BATCH_SUFFIXES = (".bat", ".cmd")
+BATCH_CHARS = "%^"
 # what in an argument's name says it names a location. agy sends `Path` (M3.28.1); every
 # argument named like a location is checked, so a renamed or a second one is not missed
 PATH_KEY_PARTS = ("path", "dir", "cwd")
@@ -131,6 +140,14 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
         )
     line = line.strip()
     words = line.split()
+    if any(w.startswith(STOP_PARSING) for w in words):
+        return "revali policy: a command may not use %s" % STOP_PARSING
+    held = sorted({c for c in line if c in BATCH_CHARS})
+    if held and words and _batch_file(words[0]):
+        return (
+            "revali policy: %s is a batch file, which cmd.exe runs, so a command line may not "
+            "hold %s" % (words[0], " ".join(held))
+        )
     for bad in SHELL_BANNED_WORDS:
         if any(w == bad or w.startswith(bad + "=") for w in words):
             return "revali policy: a command may not use %s" % bad
@@ -150,6 +167,16 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
         if not _in_any(target, [workspace], False) or _in_any(target, hidden, True):
             return "revali policy: a command may name only paths inside the repository: %s" % word
     return ""
+
+
+def _batch_file(program: str) -> bool:
+    """Whether `program` resolves on PATH to a batch file (Windows), as the shell would find
+    it; True when the lookup fails, so the check fails closed."""
+    try:
+        found = shutil.which(program)
+    except (OSError, ValueError):
+        return True
+    return bool(found) and found.lower().endswith(BATCH_SUFFIXES)
 
 
 def _same_dir(path: str, workspace: str) -> bool:
