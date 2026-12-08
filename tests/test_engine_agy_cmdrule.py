@@ -158,6 +158,16 @@ class HookAscii(HookCase):
         for line in ("\tgit log", "git log\t", "git log　"):
             self.assert_refused(decide(line, self.policy, agy_hook.WINDOWS_CHARS), repr(line))
 
+    def test_a_character_that_does_not_print_is_named_by_code_point(self):  # r1 F1
+        for line, name in (
+            ("git log\t", "U+0009"),
+            (" git log", "U+00A0"),
+            ("git log　", "U+3000"),
+        ):
+            reason = decide(line, self.policy, agy_hook.WINDOWS_CHARS)
+            self.assertIn("hold %s;" % name, reason)
+        self.assertIn("hold é;", decide("git log é", self.policy, agy_hook.WINDOWS_CHARS))
+
     def test_every_line_the_hook_allows_the_windows_rule_takes(self):
         found = windows_rules()
         for line in ACCEPTED + REFUSED:

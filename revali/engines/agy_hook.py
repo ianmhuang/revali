@@ -128,6 +128,12 @@ def _plain(c: str) -> bool:
     return c.isascii() and c.isalnum()
 
 
+def _char_name(c: str) -> str:
+    """A character as a refusal names it: itself when it prints, else its code point (a tab
+    or a no-break space written as itself would leave the reason blank)."""
+    return c if c.isprintable() and not c.isspace() else "U+%04X" % ord(c)
+
+
 def _command(line, policy: dict, workspace: str, hidden: list) -> str:
     """ "" to allow the command line, else the reason it is denied."""
     allowed = policy.get("shell_allow") or []
@@ -146,7 +152,8 @@ def _command(line, policy: dict, workspace: str, hidden: list) -> str:
     if odd:
         return (
             "revali policy: a command line may not hold %s; it may hold ASCII letters, "
-            "digits, spaces and %s only" % (" ".join(odd), SHELL_CHARS.strip())
+            "digits, spaces and %s only"
+            % (" ".join(_char_name(c) for c in odd), SHELL_CHARS.strip())
         )
     line = line.strip()
     words = line.split()
