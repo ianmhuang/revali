@@ -17,6 +17,7 @@ with HOME and USERPROFILE set to the session's home.
 
 import hashlib
 import os
+import re
 import unittest
 from unittest import mock
 
@@ -257,7 +258,12 @@ class OffWindows(LoginCase):
         with self.assertRaises(Stop) as cm:
             self.engine().run(self.request())
         self.assertEqual(cm.exception.exit_code, EXIT_ERROR)
-        self.assertIn(self.token, cm.exception.message)
+        # the session's own message is also the one from before the change (round 1 F2)
+        self.assertRegex(
+            cm.exception.message,
+            r"^agy is not logged in: %s cannot be read \(.*\); run `agy` once and log in$"
+            % re.escape(self.token),
+        )
         self.assertNotIn("Credential Manager", cm.exception.message)
         self.assertEqual(self.sessions(), [], "agy did not run")
         self.assertEqual(self.asked, [], "the Credential Manager is never asked")
