@@ -3,6 +3,7 @@
 Tiers are an engine's ladder, weakest first (defaults.toml [engines.<name>] tiers).
 """
 
+import re
 from dataclasses import dataclass
 from typing import Iterable, List, Optional
 
@@ -17,13 +18,20 @@ class Resolved:
     reason: str  # "" when the model was set explicitly
 
 
+def _normal(name: str) -> str:
+    """A model name for ladder matching: lower case, each run of spaces, underscores and
+    hyphens one hyphen, so a display name ("Gemini 4 Neon (Medium)") reads like an id."""
+    return re.sub(r"[\s_-]+", "-", (name or "").strip().lower())
+
+
 def tier_index(model: str, tiers: List[str]) -> Optional[int]:
-    """Index of the tier whose name appears in the model id; None when no tier matches."""
-    m = (model or "").strip().lower()
+    """Index of the tier whose name appears in the model id or display name; None when no
+    tier matches. Case, spaces and underscores do not count (`_normal`)."""
+    m = _normal(model)
     if not m:
         return None
     for i, tier in enumerate(tiers):
-        t = tier.lower()
+        t = _normal(tier)
         if m == t or t in m:
             return i
     return None

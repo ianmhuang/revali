@@ -249,7 +249,10 @@ logged and noted in the prompt without stopping the review.
 Models: `model = "auto"` (the default) picks the Reviewer one tier above
 the Developer's model (`author_model` in `change.md`) and the diagnosis
 session one tier below, on the ladder of the configured engine
-(`[engines.claude] tiers = ["haiku", "sonnet", "opus", "fable"]`); an
+(`[engines.claude] tiers = ["haiku", "sonnet", "opus", "fable"]`). A model
+is on the tier whose name it contains, with case ignored and spaces and
+underscores read as hyphens, so a display name an author tool writes
+(`Gemini 4 Neon (Medium)`) matches the tier `gemini-4-neon` as its id does. An
 unknown or missing `author_model` means the top tier for the Reviewer and
 one below the top for diagnosis. `fallback_model = "auto"` is the tiers
 below the chosen one, strongest first. For the Reviewer `auto` means no
