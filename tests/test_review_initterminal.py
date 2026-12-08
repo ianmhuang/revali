@@ -9,16 +9,22 @@ AC-5 outside a git working tree init ends in a terminal without waiting for an a
 AC-6 the suite's standard input is not the terminal it was started from, so a test that
      runs init without `--author` ends without an answer
 
-The pseudo-terminal tests need POSIX; they are skipped elsewhere.
+The pseudo-terminal tests need POSIX; they are skipped elsewhere. On Windows the same
+commands run with a console of their own (hidden) as standard input: nothing is typed on
+it, so those tests tell a command that waits at the question from one that ends by itself.
 """
 
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
-from revali import EXIT_ERROR, EXIT_OK
+from revali import EXIT_ERROR, EXIT_OK, project_init
 from tests.helpers import ROOT
 from tests.test_init import InitCase
 
@@ -27,6 +33,58 @@ LIMIT = 180  # seconds: a child that waits for an answer nobody types is killed 
 # a test of the suite that runs `init` without --author
 PLAIN_INIT = "tests.test_init.WritesWhatIsMissing.test_an_empty_repository_gets_every_file"
 POSIX = os.name == "posix"
+WINDOWS = os.name == "nt"
+CONSOLE_LIMIT = 120  # seconds a command on the Windows console may take to end by itself
+ASKED_GRACE = 3  # seconds a command stays alive after its question to count as waiting
+
+# Run by `run_on_console` in a console of its own: starts the command with that console as
+# its standard input and reports, as one JSON line, whether the command ended (its exit
+# code) or was still waiting. Arguments: the file the command's output goes to, the seconds
+# it may take, the seconds it may stay alive after printing past its first line, the command.
+CONSOLE_DRIVER = r"""
+import json
+import subprocess
+import sys
+import time
+
+
+def printed_past_the_first_line(path):
+    try:
+        with open(path, "rb") as fh:
+            return bool(fh.read().partition(b"\n")[2].strip())
+    except OSError:
+        return False
+
+
+def main():
+    out_path, limit, grace = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+    result = {"setup": "", "code": None, "waiting": False}
+    try:
+        conin = open("CONIN$", "rb", buffering=0)
+    except OSError as exc:
+        result["setup"] = "no console input here (%s)" % exc
+        print(json.dumps(result))
+        return
+    with conin, open(out_path, "wb") as out:
+        proc = subprocess.Popen(sys.argv[4:], stdin=conin, stdout=out, stderr=subprocess.STDOUT)
+        end = time.monotonic() + limit
+        seen = False
+        while proc.poll() is None and time.monotonic() < end:
+            time.sleep(0.05)
+            if not seen and printed_past_the_first_line(out_path):
+                seen = True
+                end = min(end, time.monotonic() + grace)
+        if proc.poll() is None:
+            result["waiting"] = True
+            proc.kill()
+            proc.wait()
+        else:
+            result["code"] = proc.returncode
+    print(json.dumps(result))
+
+
+main()
+"""
 
 
 def child_env():
@@ -87,6 +145,50 @@ def run_in_terminal(argv, cwd, typed=b""):
         return finish(proc)
     finally:
         os.close(master)
+
+
+def run_on_console(argv, cwd, grace=None):
+    """Windows: run `argv` with a hidden console of its own as its standard input, on which
+    nobody types. (exit code, output, waiting): `waiting` says the command had not ended
+    after CONSOLE_LIMIT seconds, or `grace` seconds after it printed past its first line,
+    and was killed; the exit code is None then. Skips where no such console can be had."""
+    limit = float(CONSOLE_LIMIT)
+    tmp = tempfile.mkdtemp(prefix="revali console ")
+    try:
+        driver = os.path.join(tmp, "console_driver.py")
+        with open(driver, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(CONSOLE_DRIVER)
+        out_path = os.path.join(tmp, "console.out")
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
+        alive = limit if grace is None else float(grace)
+        head = [sys.executable, driver, out_path, str(limit), str(alive)]
+        try:
+            proc = subprocess.Popen(
+                head + list(argv),
+                cwd=cwd,
+                env=child_env(),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NEW_CONSOLE,
+                startupinfo=startup,
+            )
+        except OSError as exc:
+            raise unittest.SkipTest("no console of its own here (%s)" % exc) from exc
+        status, report = finish(proc)
+        lines = report.strip().splitlines()
+        if status != 0 or not lines:
+            raise AssertionError("the console driver ended with %r: %s" % (status, report))
+        result = json.loads(lines[-1])
+        if result["setup"]:
+            raise unittest.SkipTest(result["setup"])
+        with open(out_path, "r", encoding="utf-8", errors="replace") as fh:
+            out = fh.read()
+        return result["code"], out, result["waiting"]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 class RealInit(InitCase):
@@ -176,6 +278,37 @@ class InATerminal(RealInit):
         self.assertEqual(os.listdir(plain), [])
 
 
+@unittest.skipUnless(WINDOWS, "a console needs Windows")
+class OnAWindowsConsole(RealInit):
+    """AC-1, AC-4, AC-5 with a real console as standard input."""
+
+    def test_it_asks_before_any_file_and_waits_for_the_answer(self):
+        code, out, waiting = run_on_console(self.init_argv(), self.repo, grace=ASKED_GRACE)
+        self.assertTrue(waiting, "init ended (exit %r) without an answer: %s" % (code, out))
+        # less the `repo: <path>` line: the path may hold any word
+        question = "\n".join(ln for ln in out.splitlines() if not ln.startswith("repo: "))
+        for name in project_init.AUTHOR_TOOLS:
+            self.assertRegex(question, r"\b%s\b" % re.escape(name))
+        self.assertNotIn("wrote ", question)
+        self.assertEqual(self.entries(), [".git", "README.md"])
+
+    def test_the_flag_ends_without_an_answer(self):
+        code, out, waiting = run_on_console(self.init_argv("--author", "agy"), self.repo)
+        self.assertFalse(waiting, out)
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertTrue(self.exists("GEMINI.md"), out)
+        self.assertFalse(self.exists("CLAUDE.md"), out)
+
+    def test_outside_a_repository_it_ends_without_an_answer(self):
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": self.tmp}):
+            code, out, waiting = run_on_console(self.init_argv(), plain)
+        self.assertFalse(waiting, out)
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertEqual(os.listdir(plain), [])
+
+
 class SuiteInput(unittest.TestCase):
     """AC-6."""
 
@@ -206,3 +339,11 @@ class SuiteInput(unittest.TestCase):
         self.assertEqual(status, 0, "killed while waiting" if status is None else out)
         self.assertRegex(out, r"Ran 1 tests? in")
         self.assertIn("OK", out)
+
+    @unittest.skipUnless(WINDOWS, "a console needs Windows")
+    def test_unittest_started_from_a_windows_console_does_not_wait(self):
+        argv = [sys.executable, "-m", "unittest", PLAIN_INIT]
+        status, out, waiting = run_on_console(argv, ROOT)
+        self.assertFalse(waiting, out)
+        self.assertEqual(status, 0, out)
+        self.assertRegex(out, r"Ran 1 tests? in")

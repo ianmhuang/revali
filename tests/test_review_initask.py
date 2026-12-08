@@ -310,6 +310,27 @@ class NoQuestion(AskCase):
                 self.assertEqual(self.files(), files)
         self.assertEqual(piped.tell(), 0, "the answer waiting in the pipe is not read")
 
+    def test_a_file_and_the_null_device_opened_as_standard_input(self):
+        # streams with a descriptor of their own; the null device is a character device,
+        # which Windows reports as a terminal though nobody can type on it
+        code, plain = run_cli(["init", "--author", "claude"])
+        self.assertEqual(code, EXIT_OK, plain)
+        files = self.files()
+        answer = os.path.join(self.tmp, "answer.txt")
+        with open(answer, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("agy\n")
+        for name, path in (("a file", answer), ("the null device", os.devnull)):
+            with self.subTest(name):
+                self.wipe()
+                with open(path, "r", encoding="utf-8") as stdin:
+                    with mock.patch.object(sys, "stdin", stdin):
+                        code, out = run_cli(["init"])
+                    if path == answer:
+                        self.assertEqual(stdin.tell(), 0, "the answer in the file is not read")
+                self.assertEqual(code, EXIT_OK, out)
+                self.assertEqual(out, plain)
+                self.assertEqual(self.files(), files)
+
 
 class OutsideARepository(AskCase):
     """AC-5."""
