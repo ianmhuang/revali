@@ -5,7 +5,9 @@ AC-1 a fresh repository gets AGENTS.md (the flow) and CLAUDE.md (heading and two
 AC-2 `--author agy` writes GEMINI.md instead, both names write both, an unknown name exits 1
      naming the known tools and writes nothing
 AC-3 an existing AGENTS.md or entry file gets the block appended in its own line ending
-     unless it has the heading, and is then kept byte for byte
+     unless it has the heading, and is then kept byte for byte; a CLAUDE.md with an
+     `@AGENTS.md` line is kept with or without the heading, and `next:` names the line of
+     the block it lacks
 AC-4 a CLAUDE.md with the heading and no `@AGENTS.md` line is kept and reported as
      `kept CLAUDE.md (old block)`, with the replacement under `next:`
 AC-5 the author tools are one table: without the agy row init works for claude, and a new
@@ -241,6 +243,88 @@ class ExistingFiles(InitRepo):
             self.assertEqual(self.raw(rel), data, rel)
             self.assertEqual(seen.get(rel), "kept", out)
         self.assertNotIn("old block", out)
+
+
+class ClaudeMdThatImportsAgentsMd(InitRepo):
+    """AC-3 as amended after round 2: a CLAUDE.md with an `@AGENTS.md` line is kept byte for
+    byte with or without the heading, and the `next:` text names the line of the block it
+    lacks (`@CONVENTIONS.md`) and says init does not add it."""
+
+    def kept(self, data):
+        """Run init on a CLAUDE.md holding `data`, which must stay as it is; the output."""
+        if self.exists("AGENTS.md"):
+            os.remove(self.path("AGENTS.md"))
+        with open(self.path("CLAUDE.md"), "wb") as fh:
+            fh.write(data)
+        code, out = run_cli(["init"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertEqual(self.raw("CLAUDE.md"), data)
+        self.assertIn("kept CLAUDE.md", out.splitlines())
+        self.assertNotIn("old block", out)
+        self.assertEqual(reported(out).get("AGENTS.md"), "wrote", out)
+        return out
+
+    def named(self, out):
+        """The lines under `next:`, stripped."""
+        return [line.strip() for line in next_steps(out).splitlines()]
+
+    def test_without_the_heading_it_is_kept_byte_for_byte(self):
+        for data in (
+            b"# proj\n\nOur rules.\n\n@AGENTS.md\n",
+            b"# proj\r\n\r\nOur rules.\r\n\r\n@AGENTS.md\r\n",
+            b"@AGENTS.md",  # no final newline
+        ):
+            with self.subTest(data=data):
+                self.kept(data)
+
+    def test_the_next_text_names_the_line_it_lacks_and_that_init_does_not_add_it(self):
+        for data in (
+            b"# proj\n\nOur rules.\n\n@AGENTS.md\n",
+            ("# proj\n\n%s\n\n@AGENTS.md\n" % HEADING).encode("utf-8"),
+        ):
+            with self.subTest(heading=HEADING.encode("utf-8") in data):
+                out = self.kept(data)
+                self.assertIn("@CONVENTIONS.md", self.named(out))
+                steps = flat_steps(out)
+                self.assertIn("CLAUDE.md", steps)
+                self.assertIn("not add", steps)
+                # the line it has is not asked for
+                self.assertNotIn("@AGENTS.md", self.named(out))
+
+    def test_nothing_is_named_when_it_has_both_imports(self):
+        for data in (
+            b"# proj\n\n@CONVENTIONS.md\n@AGENTS.md\n",
+            b"# proj\r\n\r\n@AGENTS.md\r\n\r\n@CONVENTIONS.md\r\n",
+            ("# proj\n\n%s\n\n@AGENTS.md\n\n@CONVENTIONS.md\n" % HEADING).encode("utf-8"),
+        ):
+            with self.subTest(data=data):
+                out = self.kept(data)
+                self.assertNotIn("@CONVENTIONS.md", self.named(out))
+
+    def test_a_claude_md_without_the_import_still_gets_the_whole_block(self):
+        # the exception is the import line, not the checklist's: this file gets both
+        original = b"# proj\n\n@CONVENTIONS.md\n"
+        with open(self.path("CLAUDE.md"), "wb") as fh:
+            fh.write(original)
+        code, out = run_cli(["init"])
+        self.assertEqual(code, EXIT_OK, out)
+        data = self.raw("CLAUDE.md")
+        self.assertTrue(data.startswith(original), data)
+        self.assertEqual(solid(data[len(original) :].decode("utf-8")), CLAUDE_LINES)
+        self.assertEqual(reported(out).get("CLAUDE.md"), "appended", out)
+        self.assertNotIn("@CONVENTIONS.md", self.named(out))
+
+    def test_the_exception_is_claude_mds_alone(self):
+        # a GEMINI.md without the heading gets its block whatever else it holds
+        original = b"# proj\n\n@AGENTS.md\n"
+        with open(self.path("GEMINI.md"), "wb") as fh:
+            fh.write(original)
+        code, out = run_cli(["init", "--author", "agy"])
+        self.assertEqual(code, EXIT_OK, out)
+        data = self.raw("GEMINI.md")
+        self.assertTrue(data.startswith(original), data)
+        self.assertEqual(solid(data[len(original) :].decode("utf-8")), GEMINI_LINES)
+        self.assertEqual(reported(out).get("GEMINI.md"), "appended", out)
 
 
 class OldBlock(InitRepo):
