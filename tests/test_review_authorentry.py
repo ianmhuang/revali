@@ -12,6 +12,8 @@ AC-5 the author tools are one table: without the agy row init works for claude, 
      row is all a new tool needs
 AC-6 the AGENTS.md block and skill/SKILL.md name no author tool
 AC-9 revali's own AGENTS.md and CLAUDE.md are what init keeps as the current layout
+AC-11 the `next:` text names the author tools init set up, each with its entry file, and how
+      to add another: `--author` and the known names
 
 Everything but AC-5 goes through the command line. On the base branch init writes no
 AGENTS.md and has no `--author`, so every test fails there.
@@ -66,6 +68,11 @@ def repo_text(*parts):
 
 def next_steps(out):
     return out[out.index("next:") :]
+
+
+def flat_steps(out):
+    """The `next:` text with its whitespace folded, so a rewrap does not matter."""
+    return " ".join(next_steps(out).split())
 
 
 class FreshRepository(InitRepo):
@@ -323,6 +330,80 @@ class OneTable(InitRepo):
             code, out = run_cli(["init", "--author", "vim"])
             self.assertEqual(code, EXIT_ERROR, out)
             self.assertIn("other", error_lines(out)[0])
+
+    def test_a_new_row_is_named_in_the_next_steps(self):
+        # AC-11 through AC-5's table: the tool set up with its entry file, and the known names
+        row = project_init.AUTHOR_TOOLS["agy"]
+        other = type(row)(*["OTHER.md" if value == "GEMINI.md" else value for value in row])
+        with mock.patch.dict(project_init.AUTHOR_TOOLS, {"other": other}):
+            code, out = run_cli(["init", "--author", "other"])
+            self.assertEqual(code, EXIT_OK, out)
+            steps = flat_steps(out)
+            self.assertRegex(steps, r"\bother\b")
+            self.assertIn("OTHER.md", steps)
+            os.remove(self.path("OTHER.md"))
+            # set up for another tool, `other` is still one of the names `--author` takes
+            code, out = run_cli(["init"])
+            self.assertEqual(code, EXIT_OK, out)
+            self.assertRegex(flat_steps(out), r"\bother\b")
+
+
+class ToolsInNextSteps(InitRepo):
+    """AC-11: the tools set up, each with its entry file, and how to add another."""
+
+    def steps(self, argv):
+        code, out = run_cli(["init"] + argv)
+        self.assertEqual(code, EXIT_OK, out)
+        return flat_steps(out)
+
+    def test_the_default_names_claude_its_entry_file_and_the_flag(self):
+        steps = self.steps([])
+        self.assertRegex(steps, r"\bclaude\b")
+        self.assertIn("CLAUDE.md", steps)
+        self.assertIn("--author", steps)
+        # the known names: the other tool the flag takes
+        self.assertRegex(steps, r"\bagy\b")
+
+    def test_author_agy_names_agy_and_its_entry_file(self):
+        steps = self.steps(["--author", "agy"])
+        self.assertRegex(steps, r"\bagy\b")
+        self.assertIn("GEMINI.md", steps)
+        self.assertIn("--author", steps)
+        self.assertRegex(steps, r"\bclaude\b")
+
+    def test_both_authors_are_named_with_their_entry_files(self):
+        steps = self.steps(["--author", "agy", "--author", "claude"])
+        for word in ("claude", "agy"):
+            self.assertRegex(steps, r"\b%s\b" % word)
+        for rel in ("CLAUDE.md", "GEMINI.md"):
+            self.assertIn(rel, steps)
+        self.assertIn("--author", steps)
+
+    def test_an_old_block_keeps_both_the_tools_and_the_replacement(self):
+        self.write("CLAUDE.md", "# proj\n\n" + OLD_CLAUDE_BLOCK)
+        code, out = run_cli(["init"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("kept CLAUDE.md (old block)", out.splitlines())
+        steps = flat_steps(out)
+        self.assertRegex(steps, r"\bclaude\b")
+        self.assertIn("--author", steps)
+        self.assertRegex(steps, r"\bagy\b")
+        self.assertIn("@AGENTS.md", [line.strip() for line in next_steps(out).splitlines()])
+
+    def test_adding_a_tool_later_writes_only_its_entry_file(self):
+        # what the hint tells the user to do: run init again with --author <tool>
+        code, out = run_cli(["init"])
+        self.assertEqual(code, EXIT_OK, out)
+        before = {rel: self.raw(rel) for rel in ("AGENTS.md", "CLAUDE.md", "revali.toml")}
+        code, out = run_cli(["init", "--author", "agy"])
+        self.assertEqual(code, EXIT_OK, out)
+        seen = reported(out)
+        self.assertEqual(seen.get("GEMINI.md"), "wrote", out)
+        self.assertEqual(solid(self.read("GEMINI.md")), GEMINI_LINES)
+        self.assertEqual(seen.get("AGENTS.md"), "kept", out)
+        for rel, data in before.items():
+            self.assertEqual(self.raw(rel), data, rel)
+        self.assertIn("GEMINI.md", flat_steps(out))
 
 
 class OwnRepository(InitRepo):
