@@ -60,6 +60,11 @@ def use_fake_agy(case):
     patcher = mock.patch.object(agy, "user_home", lambda: case.user)
     patcher.start()
     case.addCleanup(patcher.stop)
+    # the token file is the login unless a test says otherwise: a Windows host where agy is
+    # logged in has the Credential Manager entry, which would win over it
+    patcher = mock.patch.object(agy, "windows_login", lambda: False)
+    patcher.start()
+    case.addCleanup(patcher.stop)
     # the session homes land here, so a test can see that every one was removed
     case.temp = os.path.join(case.tmp, "temp dir")
     os.makedirs(case.temp)
@@ -196,7 +201,10 @@ class Session(StubCase):
         self.assertIn("inside the repository", line)
         with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS):
             windows = self.first_line()
-        self.assertIn("`HEAD~1` works; `^`, `@`, `,`, `%` are refused", windows)
+        # feature/agy-windows-login AC-5: ^ and % pass on Windows now
+        self.assertIn("`HEAD~1` works; `@`, `,` are refused", windows)
+        self.assertIn("`^`", windows)
+        self.assertIn("`%`", windows)
         with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.POSIX_CHARS):
             posix = self.first_line()
         self.assertIn("`HEAD~1` works)", posix)

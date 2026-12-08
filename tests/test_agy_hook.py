@@ -286,10 +286,8 @@ class Decide(HookCase):
             self.assertNotEqual(self.decide("run_command", {"CommandLine": line}), "", line)
         for chars, lines in (
             (agy_hook.POSIX_CHARS, ("git diff \\/etc/passwd", "git diff a\\ b")),
-            (
-                agy_hook.WINDOWS_CHARS,
-                ("git diff %USERPROFILE%", "git diff a.py,C:\\x", "git diff C^:\\x", "git diff @a"),
-            ),
+            # feature/agy-windows-login AC-5: PowerShell splats @a and makes a,b an array
+            (agy_hook.WINDOWS_CHARS, ("git diff a.py,C:\\x", "git diff @a")),
         ):
             with mock.patch.object(agy_hook, "SHELL_CHARS", chars):
                 for line in lines:
@@ -298,6 +296,11 @@ class Decide(HookCase):
         with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.POSIX_CHARS):
             line = "git log --format=%h,%an@%s -3 HEAD^"
             self.assertEqual(self.decide("run_command", {"CommandLine": line}), "")
+        # AC-5: % and ^ are plain characters to PowerShell, the only shell agy uses on Windows
+        # (M3.28.4), so they pass there; %USERPROFILE% reaches git as written, a relative path
+        with mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS):
+            for line in ("git log --format=%h -3 HEAD^", "git diff %USERPROFILE%", "git show C^"):
+                self.assertEqual(self.decide("run_command", {"CommandLine": line}), "", line)
 
     def test_the_reason_names_what_may_run(self):
         reason = self.decide("run_command", {"CommandLine": "ls"})

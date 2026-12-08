@@ -49,10 +49,15 @@ class Preflight(StubCase):
             )
 
     def test_agy_not_logged_in(self):
-        """AC-1: named once, though both roles are on agy"""
+        """AC-1: named once, though both roles are on agy. The message off Windows;
+        feature/agy-windows-login pins Windows's, which names the Credential Manager too, in
+        tests/test_engine_agy_login.py"""
         self.user_config(BOTH_ON_AGY)
         token = os.path.join(self.user, *agy.TOKEN_PATH)
         os.remove(token)
+        patcher = mock.patch.object(agy, "ON_WINDOWS", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.stops_every_entry("agy is not logged in (%s not found); run `agy` once" % token)
         code, out = run_cli(["preflight"])
         self.assertEqual(out.count("agy is not logged in"), 1, out)

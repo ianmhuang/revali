@@ -26,11 +26,11 @@ NUL = chr(0)
 SHELL_BANNED = (";", "|", "&", "$", "`", "<", ">", "\n", "\r", NUL)
 # the only characters a command line may hold besides letters and digits. No quoting,
 # escaping, globbing, grouping or expansion, so each word is the path or revision that is
-# checked. On Windows, where the shell agy uses is not settled (M3.28.4), the set is
-# narrower: the backslash is a separator there, and % ^ @ , each mean something to cmd.exe
-# or PowerShell
+# checked. On Windows agy runs a command in PowerShell (pwsh, else Windows PowerShell 5.1,
+# never cmd.exe; measured in M3.28.4), where % and ^ are plain characters and the backslash
+# is a separator, but @ splats a variable and , builds an array, so those two are refused
 POSIX_CHARS = " -_./:=~+^@,%"
-WINDOWS_CHARS = " -_./:=~+\\"
+WINDOWS_CHARS = " -_./:=~+\\^%"
 SHELL_CHARS = WINDOWS_CHARS if os.sep == "\\" else POSIX_CHARS
 # options that make a read-only git command write a file (--output) or read files outside
 # the repository (--no-index)

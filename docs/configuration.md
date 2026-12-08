@@ -341,15 +341,25 @@ when its running count passes the budget. On agy:
 
 - The prompt goes to agy on standard input, so its length is not bound by the command line.
 - Each session runs with a home directory of its own (`HOME` and `USERPROFILE`), made under
-  the system temporary directory and removed when the session ends however it ends. It holds
-  a copy of agy's login token, readable by the user only, the session's settings, and a
+  the system temporary directory and removed when the session ends however it ends. agy's
+  login is looked for in two places. On Windows agy keeps it in the Windows Credential
+  Manager (the generic credential `gemini:antigravity`); revali asks only whether that entry
+  exists, copies nothing, and the session logs in through it. Elsewhere, or on Windows
+  without that entry, it is the token file `~/.gemini/antigravity-cli/antigravity-oauth-token`,
+  and the home holds a copy of it, readable by the user only. On Windows `USERPROFILE` also
+  keeps the user's own PowerShell profile out of the session's commands, which agy runs in
+  PowerShell there. The home holds the session's settings, and a
   `PreToolUse` hook ([revali/engines/agy_hook.py](../revali/engines/agy_hook.py)) that decides every tool call: the file
   reading tools only inside the repository (and not on a directory that holds the session's
   home), a shell command only when it is one of the git commands revali allows with plain
   arguments and paths inside the repository, a write only inside the writable directory;
   anything else (web search and subagents included) is refused and the session goes on. The
   prompt opens with these rules, including which characters a command may hold on the
-  platform revali runs on. The refusals are counted as the session's denials. The hook
+  platform revali runs on: besides letters and digits, a space and `- _ . / : = ~ +` everywhere,
+  `^ @ , %` on Linux and macOS, and `\ ^ %` on Windows, where agy runs commands in PowerShell
+  (pwsh, else Windows PowerShell 5.1), to which `^` and `%` are plain characters but `@`
+  splats a variable and `,` builds an array. A word that starts with `~` is refused
+  everywhere. The refusals are counted as the session's denials. The hook
   leaves a mark in the home when it runs; the mark is cleared before each turn, and a turn
   whose stream shows a tool call while the mark is missing (an agy that looks for
   `hooks.json` elsewhere, or a hook that could not read its policy) stops the session with
@@ -366,7 +376,8 @@ when its running count passes the budget. On agy:
   diagnosis whose `fallback_model` resolves to tiers below runs once on its own model (noted
   too).
 - `preflight`, `run --dry-run` and `run` stop with exit 1 before anything is pushed when
-  `agy` cannot be found, when its login token file is missing, or when `agy models` (asked
+  `agy` cannot be found, when its login is missing (the token file, and on Windows also the
+  Credential Manager entry), or when `agy models` (asked
   once per preflight) fails or does not list the session's model at its effort
   (`gemini-4-carbon` at `medium` is `gemini-4-carbon-medium`); the message names the
   efforts agy lists for that model. A model written with its effort in the id
