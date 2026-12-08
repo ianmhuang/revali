@@ -133,7 +133,7 @@ revali reviews its own changes on this public one.
 ## Usage
 
 ```
-python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (the CLAUDE.md block by default; --author agy: GEMINI.md), ignore the state directory in .gitignore
+python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (--author agy: GEMINI.md; the CLAUDE.md block for claude, which is the default when not run in a terminal; without --author init asks in a terminal), ignore the state directory in .gitignore
 python <revali dir>/revali.py preflight [--base <b>]   # checks only (no lint, no baseline); fetches the base, commits and pushes nothing
 python <revali dir>/revali.py run [--base <b>] [--reviewer-model <m>]   # detached (<m>: this run's reviewer); then:
 python <revali dir>/revali.py wait --timeout 9m        # repeat until it returns other than 4; --branch <b> for another branch's run

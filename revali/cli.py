@@ -124,7 +124,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--author",
         action="append",
         metavar="TOOL",
-        help="an author tool to write the entry file for (repeatable; default claude)",
+        help="an author tool to write the entry file for (repeatable); without it init asks "
+        "in a terminal, and sets up claude when not run in one",
     )
     p_release = _command(
         sub,

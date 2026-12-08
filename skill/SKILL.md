@@ -13,6 +13,15 @@ actions it performs (push, draft PR and its comments, test commits (none with
 `[review] tests = "archive"`), marking the PR ready, an issue for a failure the base
 already had; docs/side-effects.md lists them all).
 
+## Setting a project up
+
+When the user asks you to set a repository up for revali, first ask the user which author
+tools they use (`revali.py init --help` lists the known ones), then run
+`python <revali dir>/revali.py init` with one `--author <tool>` for each. init asks for
+them only in a terminal, so a run of yours without `--author` sets up the default tool
+alone, whatever the user uses.
+Show the user the `next:` text it prints. docs/workflow.md, Project setup, has the rest.
+
 ## Phase 1: acceptance criteria, before any code
 
 Do this when a task starts in a repository that has `revali.toml` (the
