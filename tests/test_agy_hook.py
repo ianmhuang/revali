@@ -323,7 +323,10 @@ class Decide(HookCase):
     def test_a_git_that_is_a_batch_file_refuses_percent_and_caret(self):
         """round 1 F3: cmd.exe runs a batch file, expanding %NAME% and reading ^ as its escape;
         a lookup that fails counts as a batch file"""
-        for found in ("C:\\tools\\git.cmd", "C:\\tools\\GIT.BAT"):
+        # round 3 F5: what the lookup answers is a path in this platform's own spelling, as
+        # a real lookup's is; a Windows spelling has no directory part off Windows
+        tools = os.path.join(self.tmp, "tools")
+        for found in (os.path.join(tools, "git.cmd"), os.path.join(tools, "GIT.BAT")):
             with (
                 mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS),
                 mock.patch.object(agy_hook.shutil, "which", return_value=found),
@@ -338,7 +341,7 @@ class Decide(HookCase):
         ):
             reason = self.decide("run_command", {"CommandLine": "git log HEAD^"})
             self.assertIn("is a batch file", reason)
-        for found in ("C:\\Program Files\\Git\\cmd\\git.exe", "/usr/bin/git", None):
+        for found in (os.path.join(tools, "git.exe"), "/usr/bin/git", None):
             with (
                 mock.patch.object(agy_hook, "SHELL_CHARS", agy_hook.WINDOWS_CHARS),
                 mock.patch.object(agy_hook.shutil, "which", return_value=found),
