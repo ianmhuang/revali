@@ -113,7 +113,8 @@ class Installing(unittest.TestCase):
         # M3.55.2 (round 1 F1): one labelled block per shell, as for Claude Code
         by_shell = {before: body.splitlines() for before, body in self.blocks()}
         self.assertEqual(
-            by_shell["For agy, on Linux or macOS:"],
+            # r1 F2: one lead-in, which says macOS is not tried
+            by_shell["For agy, on Linux (macOS the same way, not yet tried on a Mac):"],
             [
                 "mkdir -p ~/.gemini/config/skills",
                 'ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali',

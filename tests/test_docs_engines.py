@@ -105,7 +105,7 @@ class Readme(unittest.TestCase):
     def test_the_sequence_diagram_names_the_engine(self):
         diagram = self.text.split("```mermaid", 1)[1].split("```", 1)[0]
         self.assertIn("participant B as Reviewer (claude or agy)", diagram)
-        self.assertIn("diagnosis session on the engine", diagram)
+        self.assertIn("diagnosis session on the [validate] engine", diagram)  # r1 follow-up
 
 
 class NoSingleEngine(unittest.TestCase):

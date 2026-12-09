@@ -78,7 +78,7 @@ sequenceDiagram
                 R-->>D: READY TO MERGE, exit 0
             else FAIL
                 R->>V: new tests failed: the new tests again, on the base tip
-                V->>V: diagnosis session on the engine (code / test / env, introduced by branch or base)
+                V->>V: diagnosis session on the [validate] engine (code / test / env, introduced by branch or base)
                 opt bug the base already had
                     R->>G: issue
                 end

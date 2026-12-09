@@ -234,11 +234,12 @@ class ModelsAgyOffers(PreflightCase):
         self.assertEqual(code, EXIT_OK, out)
         self.assertEqual(self.asked("models"), 1)
         # agy has dropped the Reviewer's model since: the next preflight asks, and stops
-        self.cli(models_out=listing([m for m in LISTED if "carbon" not in m]))
+        # (feature/agy-ladder-docs r1 F1: the Reviewer's `auto` model is neon on the new ladder)
+        self.cli(models_out=listing([m for m in LISTED if "neon" not in m]))
         code, out = run_cli(["preflight"])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertEqual(self.asked("models"), 2)
-        self.assertIn("gemini-4-carbon", out)
+        self.assertIn("gemini-4-neon", out)
 
     def test_a_listing_that_fails_stops_with_its_exit_code_and_first_line(self):
         self.user_config(ON_AGY)
