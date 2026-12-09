@@ -28,7 +28,7 @@ not know stops `preflight` and `run`; `init` still completes, taking `[paths]` f
 and `stats` when the user's file sets `history_path`) with an ERROR line naming the file.
 
 Unknown keys are errors in every layer. `[review] engine` and
-`[validate] engine` name the CLI that runs the session (`claude`; the old
+`[validate] engine` name the CLI that runs the session (`claude` or `agy`; the old
 `prompt | hybrid` meaning moved to `strategy`). Keys that name a file
 (`prompt`, `schema`, `checklist_builtin`) are relative to the project
 root; empty means the file revali ships with. `[validate.platform]` in
@@ -329,10 +329,13 @@ tools charge the key session its cap on top of it.
 
 The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
 the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
-logged in once. `[engines.agy] tiers` (default `["gemini-4-hydrogen", "gemini-4-neon",
-"gemini-4-carbon"]`, weakest first; the order is a first guess until measured) is its
-ladder, so `auto` gives the Reviewer of a Claude developer `gemini-4-carbon` and the diagnosis
-`gemini-4-neon`. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
+logged in once. `[engines.agy] tiers` (default `["gemini-4-hydrogen", "gemini-4-carbon",
+"gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a Claude
+developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`. Neon is on top because, on two
+cases of revali's review benchmark, it found what Carbon found in less than half the time,
+while Carbon ran past the 20-minute session limit on the other case; the public coding
+benchmarks read for this (Artificial Analysis, BenchLM, December 2026) rank Neon above Carbon
+too. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
 `gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium` and `high`, Neon and Hydrogen also
 `xhigh`. `[engines.agy] helper_prefix` and `[engines.agy] api_key_env` are empty and unused.
 agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
@@ -395,6 +398,11 @@ when its running count passes the budget. On agy:
   which revali passes as `--effort`. A model agy lists without effort levels
   (`gemini-pro-orchestrator`) runs with the role's `effort = ""`, which passes no
   `--effort`; with a level set, preflight says so. The run log notes agy's version.
+- agy's login has been checked on Windows (the Credential Manager) and on Linux (the token
+  file) only. On macOS agy may keep it in the Keychain, and on a Linux desktop with a keyring
+  (GNOME Keyring and the like) it may not write the token file; neither is verified. Either
+  way preflight finds no login and stops with exit 1 before anything is pushed, so no session
+  runs without the hook.
 - A turn that agy itself ends on a permission refusal, with no answer, is resumed once in
   the same conversation; a second such end stops the session. The timeout is the session's:
   the resumed turn gets what is left of it.
@@ -410,8 +418,8 @@ project's settings and instructions (its `CLAUDE.md`, `.claude/settings.json` an
 user's review rules reach the Reviewer through the user checklist (`checklist` in
 `~/.revali/config.toml`), which revali puts in the prompt. Because of that, `run`,
 `preflight` and `run --dry-run` stop with exit 1 before anything is pushed when `checklist`
-names a path that is not a file; an empty or absent `checklist` is not checked. They also
-stop when the user's Claude Code `settings.json` sets something a session would lose by
+names a path that is not a file; an empty or absent `checklist` is not checked. When a role
+runs on the claude engine, they also stop when the user's Claude Code `settings.json` sets something a session would lose by
 skipping it: a top-level `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`,
 `gcpAuthRefresh`, `forceLoginGatewayUrl` or `modelOverrides`, or an `env` entry named
 `ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_CLIENT_*` or

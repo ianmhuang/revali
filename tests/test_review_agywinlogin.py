@@ -136,7 +136,7 @@ class CredentialEntry(LoginCase):
             {
                 "structured_output": approve_response(),
                 "step_tokens": [1000, 2000],
-                "model": "gemini-4-carbon-medium",
+                "model": "gemini-4-neon-high",
                 "calls": [
                     {
                         "tool": "write_file",

@@ -1,8 +1,9 @@
 """Review tests for feature/agy-engine-3: a whole `revali run` whose Reviewer and diagnosis
 both run on agy (the stub), for a change a Claude model wrote.
 
-AC-1: `auto` gives the Reviewer `gemini-4-carbon` at medium and the diagnosis
-`gemini-4-neon` at high, passed as `--model` and `--effort`. AC-7: a role on agy without a
+AC-1: `auto` gives the Reviewer `gemini-4-neon` at high and the diagnosis
+`gemini-4-carbon` at medium (the ladder of feature/agy-ladder-docs), passed as `--model`
+and `--effort`. AC-7: a role on agy without a
 token budget stops `preflight`, `run --dry-run` and `run` before any session. AC-10: the
 Reviewer's test commit carries the engine and the model and no `Co-Authored-By` line.
 """
@@ -66,7 +67,7 @@ class ReviewAndDiagnosisOnAgy(RunCase):
             {
                 "structured_output": approve_response(),
                 "step_tokens": [1000, 2345],
-                "model": "gemini-4-carbon-medium",
+                "model": "gemini-4-neon-high",
                 "calls": [
                     {
                         "tool": "write_file",
@@ -78,7 +79,7 @@ class ReviewAndDiagnosisOnAgy(RunCase):
             {
                 "structured_output": DIAGNOSIS,
                 "step_tokens": [500],
-                "model": "gemini-4-neon-high",
+                "model": "gemini-4-carbon-medium",
             },
         )
         code, out = run_cli(["run", "--foreground"])
@@ -88,10 +89,10 @@ class ReviewAndDiagnosisOnAgy(RunCase):
         self.assertEqual(len(calls), 2, out)
         reviewer, diagnoser = calls
         # AC-1: the models and levels `auto` resolves to for a Claude author
-        self.assertEqual(flag(reviewer, "--model"), "gemini-4-carbon")
-        self.assertEqual(flag(reviewer, "--effort"), "medium")
-        self.assertEqual(flag(diagnoser, "--model"), "gemini-4-neon")
-        self.assertEqual(flag(diagnoser, "--effort"), "high")
+        self.assertEqual(flag(reviewer, "--model"), "gemini-4-neon")
+        self.assertEqual(flag(reviewer, "--effort"), "high")
+        self.assertEqual(flag(diagnoser, "--model"), "gemini-4-carbon")
+        self.assertEqual(flag(diagnoser, "--effort"), "medium")
         # the Reviewer wrote its test through the hook; the diagnosis is read-only
         self.assertEqual([d["decision"] for d in reviewer["decisions"]], ["allow"])
         self.assertIn("write_file(*)", rules(diagnoser, "deny"))
@@ -105,7 +106,7 @@ class ReviewAndDiagnosisOnAgy(RunCase):
         # AC-10: the trailers of the Reviewer's test commit
         message = git(["log", "-1", "--format=%B", "--", "tests"], self.repo)
         self.assertIn("Revali-Engine: agy", message)
-        self.assertIn("Revali-Model: gemini-4-carbon-medium", message)
+        self.assertIn("Revali-Model: gemini-4-neon-high", message)
         self.assertNotIn("Co-Authored-By", message)
         # both sessions are counted in tokens, and the diagnosis is the one agy gave
         self.assertEqual(State.load(self.rdir()).tokens, 3345 + 500)
@@ -114,8 +115,8 @@ class ReviewAndDiagnosisOnAgy(RunCase):
         with open(paths[0], encoding="utf-8") as fh:
             diagnosis = json.load(fh)
         self.assertEqual(diagnosis["data"]["summary"], DIAGNOSIS["summary"])
-        self.assertEqual(diagnosis["meta"]["model_requested"], "gemini-4-neon")
-        self.assertEqual(diagnosis["meta"]["model_actual"], "gemini-4-neon-high")
+        self.assertEqual(diagnosis["meta"]["model_requested"], "gemini-4-carbon")
+        self.assertEqual(diagnosis["meta"]["model_actual"], "gemini-4-carbon-medium")
 
 
 class NoTokenBudget(RunCase):

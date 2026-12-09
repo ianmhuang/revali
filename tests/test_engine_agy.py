@@ -41,7 +41,7 @@ BUDGET = 500000
 def agy_cfg():
     return EngineCfg(
         name="agy",
-        tiers=["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"],
+        tiers=["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
         effort="high",
         tier_effort={"gemini-4-carbon": "medium"},
     )
@@ -143,7 +143,7 @@ class Registered(unittest.TestCase):
         self.assertIn("agy", engines.available())
         cfg = load_project_config(ROOT, load_user_config())
         table = cfg.engines["agy"]
-        self.assertEqual(table.tiers, ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"])
+        self.assertEqual(table.tiers, ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"])
         self.assertEqual(table.helper_prefix, "")
         engine = engines.get_engine("agy", table)
         self.assertFalse(engine.priced)
@@ -162,8 +162,8 @@ class Registered(unittest.TestCase):
         diagnoser = models.resolve(
             models.DIAGNOSER, "auto", "auto", "claude-opus-5-5", tiers, ladders
         )
-        self.assertEqual(reviewer.model, "gemini-4-carbon")
-        self.assertEqual(diagnoser.model, "gemini-4-neon")
+        self.assertEqual(reviewer.model, "gemini-4-neon")
+        self.assertEqual(diagnoser.model, "gemini-4-carbon")
 
 
 class EffortAuto(unittest.TestCase):
@@ -500,7 +500,7 @@ class WholeRun(StubCase):
             {
                 "structured_output": approve_response(),
                 "step_tokens": [1000, 2345],
-                "model": "gemini-4-carbon-medium",
+                "model": "gemini-4-neon-high",
                 "calls": [
                     {
                         "tool": "write_file",
@@ -513,13 +513,13 @@ class WholeRun(StubCase):
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         argv = self.sessions()[0]["argv"]
-        self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-carbon")  # AC-1
-        self.assertEqual(argv[argv.index("--effort") + 1], "medium")  # AC-1
+        self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-neon")  # AC-1
+        self.assertEqual(argv[argv.index("--effort") + 1], "high")  # AC-1
         log = self.logged(out)
-        self.assertIn("via agy (effort medium, budget 500,000 tokens, timeout 20 min)", log)
+        self.assertIn("via agy (effort high, budget 500,000 tokens, timeout 20 min)", log)
         message = git(["log", "-1", "--format=%B", "--", "tests"], self.repo)  # AC-10
         self.assertIn("Revali-Engine: agy", message)
-        self.assertIn("Revali-Model: gemini-4-carbon-medium", message)
+        self.assertIn("Revali-Model: gemini-4-neon-high", message)
         self.assertNotIn("Co-Authored-By", message)
         state = State.load(self.rdir())
         self.assertEqual(state.tokens, 3345)
@@ -546,7 +546,7 @@ class BenchTokens(AgyMixin, BenchCase):
         r = cases["a-agy"]
         self.assertEqual(r["outcome"], "caught-strict")
         self.assertEqual((r["tokens"], r["charged_tokens"], r["cost"]), (2500, 2500, 0.0))
-        self.assertEqual(r["effort"], "medium")  # AC-1: resolved, never "auto"
+        self.assertEqual(r["effort"], "high")  # AC-1: resolved, never "auto"
         self.assertEqual(results["budget_tokens"], 10000)
         self.assertIn("; tokens 2,500;", out)
 

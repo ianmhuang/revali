@@ -113,29 +113,40 @@ class Installing(unittest.TestCase):
         # M3.55.2 (round 1 F1): one labelled block per shell, as for Claude Code
         by_shell = {before: body.splitlines() for before, body in self.blocks()}
         self.assertEqual(
-            by_shell["For agy, in PowerShell:"],
-            [
-                'New-Item -ItemType Directory -Force "$HOME\\.gemini\\config\\skills"',
-                'New-Item -ItemType Junction -Path "$HOME\\.gemini\\config\\skills\\revali" '
-                '-Target "<revali dir>\\skill"',
-            ],
-        )
-        self.assertEqual(
-            by_shell["For agy, in cmd:"],
-            [
-                'if not exist "%USERPROFILE%\\.gemini\\config\\skills" mkdir '
-                '"%USERPROFILE%\\.gemini\\config\\skills"',
-                'mklink /J "%USERPROFILE%\\.gemini\\config\\skills\\revali" "<revali dir>\\skill"',
-            ],
-        )
-        self.assertEqual(
-            by_shell["For agy, on Linux or macOS:"],
+            # r1 F2: one lead-in, which says macOS is not tried
+            by_shell["For agy, on Linux (macOS the same way, not yet tried on a Mac):"],
             [
                 "mkdir -p ~/.gemini/config/skills",
                 'ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali',
             ],
         )
-        self.assertIn("read_file(<revali dir>)", " ".join(self.section.split()))
+        self.assertIn("macOS the same way, not yet tried on a Mac", self.section)
+        self.assertIn("read_file(<revali dir>)", self.section)
+
+    def test_agy_on_windows_is_an_entry_in_skills_json(self):
+        # feature/agy-ladder-docs AC-4: agy's skill scan does not follow a junction on Windows
+        # (M3.28.4b), so no junction or mklink line for agy is left in the section
+        by_shell = {before: body.splitlines() for before, body in self.blocks()}
+        self.assertNotIn("For agy, in PowerShell:", by_shell)
+        self.assertNotIn("For agy, in cmd:", by_shell)
+        for _, body in self.blocks():
+            if ".gemini" in body:
+                self.assertNotIn("Junction", body)
+                self.assertNotIn("mklink", body)
+        self.assertEqual(
+            by_shell[
+                "For agy on Windows, a `~/.gemini/config/skills.json` that does not exist yet:"
+            ],
+            ['{"entries": [{"path": "<revali dir>"}]}'],
+        )
+        self.assertIn("On Windows agy's skill scan does not follow a junction", self.section)
+        # an existing file is added to, never replaced
+        self.assertIn(
+            'add `{"path": "<revali dir>"}` as one more item of its `entries` list and leave '
+            "the rest of the file as it is; do not replace the file",
+            self.section,
+        )
+        self.assertIn("JSON writes each backslash in `<revali dir>` twice", self.section)
 
     def test_updating(self):
         self.assertIn("git -C <revali dir> fetch --tags", self.section)
