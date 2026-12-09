@@ -127,7 +127,7 @@ class AgyCase(RepoCase):
     def engine(self):
         cfg = EngineCfg(
             name="agy",
-            tiers=["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"],
+            tiers=["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
             effort="high",
             tier_effort={"gemini-4-carbon": "medium"},
         )

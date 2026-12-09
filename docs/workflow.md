@@ -18,12 +18,12 @@ Reviewer's test files, the `[validate] guard_tests` files that ran with them, th
 step's command and output, the rerun on the base
 tip and the other platforms' outcomes, and reads the repository read-only, but gets
 neither the Developer's session nor the Reviewer's. None of these sessions loads the
-user's own Claude Code settings or instructions unless `[review] user_context` says so
-([configuration.md](configuration.md)); the user's review rules reach the Reviewer as the
-user checklist. The
+user's own settings or instructions (Claude Code's, or agy's `~/.gemini/GEMINI.md`) unless
+`[review] user_context` says so ([configuration.md](configuration.md)); the user's review
+rules reach the Reviewer as the user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
-Developer); the engine seam is where a second vendor would plug in
-(`claude` and `agy` exist today). Fresh context removes the author's bias toward
+Developer) and by vendor: the engine seam lets the Reviewer and the diagnosis run on
+another vendor's models (`claude` and `agy` exist today). Fresh context removes the author's bias toward
 its own change; it does not remove blind spots the models share, which is
 why `revali stats` tracks the first-try pass rate (branches that reached
 `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last recorded
@@ -405,26 +405,8 @@ mkdir -p ~/.claude/skills
 ln -s "<revali dir>/skill" ~/.claude/skills/revali
 ```
 
-For agy as the author, link the same directory as `~/.gemini/config/skills/revali`, the
-same way (the Windows lines are by analogy and not yet tried on a Windows host). agy
-expands `/revali` without reading the file, but the skill sends it to files in
-`<revali dir>` ([templates/change.md](../templates/change.md)), outside the project: agy
-asks before reading them, and a headless agy session refuses unless its settings allow
-`read_file(<revali dir>)`.
-
-For agy, in PowerShell:
-
-```
-New-Item -ItemType Directory -Force "$HOME\.gemini\config\skills"
-New-Item -ItemType Junction -Path "$HOME\.gemini\config\skills\revali" -Target "<revali dir>\skill"
-```
-
-For agy, in cmd:
-
-```
-if not exist "%USERPROFILE%\.gemini\config\skills" mkdir "%USERPROFILE%\.gemini\config\skills"
-mklink /J "%USERPROFILE%\.gemini\config\skills\revali" "<revali dir>\skill"
-```
+For agy as the author, agy needs the same directory. On Linux, link it as
+`~/.gemini/config/skills/revali` (macOS the same way, not yet tried on a Mac):
 
 For agy, on Linux or macOS:
 
@@ -432,6 +414,25 @@ For agy, on Linux or macOS:
 mkdir -p ~/.gemini/config/skills
 ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali
 ```
+
+On Windows agy's skill scan does not follow a junction, so a link made the way above is
+not found there. Name the checkout in `~/.gemini/config/skills.json` instead: agy looks for
+skills in the directories under each entry's `path`.
+
+For agy on Windows, a `~/.gemini/config/skills.json` that does not exist yet:
+
+```
+{"entries": [{"path": "<revali dir>"}]}
+```
+
+A `skills.json` that exists already may name other skills: add `{"path": "<revali dir>"}`
+as one more item of its `entries` list and leave the rest of the file as it is; do not
+replace the file. JSON writes each backslash in `<revali dir>` twice (`\` becomes `\\`).
+
+agy expands `/revali` without reading the file, but the skill sends it to files in
+`<revali dir>` ([templates/change.md](../templates/change.md)), outside the project: agy
+asks before reading them, and a headless agy session refuses unless its settings allow
+`read_file(<revali dir>)`.
 
 The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
 below): write the path in, or name it once in your own global instructions.

@@ -27,10 +27,11 @@ api_key_env = ""                 # the name of an environment variable holding a
 effort = "high"                  # the level a role's effort "auto" runs at
 tier_effort = {}                 # tier = level, for the tiers whose "auto" level differs
 
-# The Antigravity CLI (agy), Gemini models. The order is a first guess, to be measured
-# (M3.28.4); an agy session needs a token budget ([review] / [validate] budget_tokens).
+# The Antigravity CLI (agy), Gemini models. Neon on top: it beat Carbon on a review benchmark
+# and on public coding benchmarks, and Carbon was the slower of the two; an agy session needs
+# a token budget ([review] / [validate] budget_tokens).
 [engines.agy]
-tiers = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]
+tiers = ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"]
 helper_prefix = ""
 api_key_env = ""                 # not used by agy: it runs on the login's own quota
 effort = "high"

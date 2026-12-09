@@ -81,11 +81,11 @@ class Preflight(StubCase):
         self.assertIn("agy version unknown: version broke", self.logged(out))
 
     def test_an_effort_agy_does_not_offer(self):
-        """AC-3: auto gives the Reviewer gemini-4-carbon, which has no xhigh"""
-        self.user_config(ON_AGY + 'effort = "xhigh"\n')
+        """AC-3: auto gives the Reviewer gemini-4-neon, which has no max"""
+        self.user_config(ON_AGY + 'effort = "max"\n')
         self.stops_every_entry(
-            "the reviewer would run on gemini-4-carbon at effort xhigh, which agy does not "
-            "offer (it takes high, low, medium); set effort or model for that role"
+            "the reviewer would run on gemini-4-neon at effort max, which agy does not "
+            "offer (it takes high, low, medium, xhigh); set effort or model for that role"
         )
 
     def test_a_model_agy_does_not_list(self):
@@ -151,16 +151,16 @@ class Preflight(StubCase):
         self.assertEqual(out.count('[review] cache_ttl = "5m" has no effect on agy sessions'), 1)
         self.assertIn('[review] cache_ttl = "5m" has no effect on agy sessions', log)
         self.assertIn(
-            "agy has no fallback model: the diagnoser runs once on gemini-4-neon, not on "
+            "agy has no fallback model: the diagnoser runs once on gemini-4-carbon, not on "
             "gemini-4-hydrogen",
             log,
         )
         # the next preflight asks again: a model agy dropped since is not taken from a cache
-        self.scenario({"agy_models": ["gemini-4-neon-high"]})
+        self.scenario({"agy_models": ["gemini-4-carbon-medium"]})
         code, out = run_cli(["preflight"])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertEqual(len(self.models_asked()), 2)
-        self.assertIn("the reviewer would run on gemini-4-carbon at effort medium", out)
+        self.assertIn("the reviewer would run on gemini-4-neon at effort high", out)
 
     def test_no_notes_without_their_settings(self):
         """AC-5: a Reviewer has no fallback; the 1-hour cache has nothing to note"""

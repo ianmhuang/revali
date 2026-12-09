@@ -32,6 +32,8 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | Several agent sessions on one repository, one worktree each | [docs/workflow.md](docs/workflow.md#several-agents-on-one-repository) |
 | Every round, validation and cost on record: `review-<n>.md`, `tests.md`, logs, a history row, `revali stats` | [docs/files.md](docs/files.md) |
 | Configuration in three layers: revali's defaults, your user file, the project's `revali.toml` | [docs/configuration.md](docs/configuration.md) |
+| A second engine: the Reviewer and the diagnosis can run on agy (Gemini models) instead of Claude, held to a token budget and counted in tokens | [docs/configuration.md](docs/configuration.md) |
+| An API key fallback, claude engine only and off by default (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration.md](docs/configuration.md) |
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](bench/README.md) |
 | An audit of every document against the code every third release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
 
@@ -53,7 +55,7 @@ sequenceDiagram
     actor U as User
     participant D as Developer
     participant R as revali
-    participant B as Reviewer
+    participant B as Reviewer (claude or agy)
     participant V as Validator
     participant G as GitHub
 
@@ -76,7 +78,7 @@ sequenceDiagram
                 R-->>D: READY TO MERGE, exit 0
             else FAIL
                 R->>V: new tests failed: the new tests again, on the base tip
-                V->>V: diagnosis session (code / test / env, introduced by branch or base)
+                V->>V: diagnosis session on the engine (code / test / env, introduced by branch or base)
                 opt bug the base already had
                     R->>G: issue
                 end
@@ -120,7 +122,7 @@ revali reviews its own changes on this public one.
 
 - CI runs the suite on Linux, Windows and macOS hosts; no real review has run on macOS yet
 - Python 3.11+ (stdlib only), git, GitHub CLI (`gh auth login` done)
-- Claude Code CLI on PATH (`claude`), for the reviewer / diagnoser sessions
+- For the reviewer / diagnoser sessions, the CLI for the engine the project configures, on PATH: Claude Code (`claude`, the default) or the Antigravity CLI (`agy`, logged in once; a role on it needs `budget_tokens`)
 - A place to run the sandbox, one of three runners (`[validate.<platform>] runner`); a
   project validates on `linux`, `windows` or both (`[project] platforms`):
 
@@ -152,13 +154,11 @@ python <revali dir>/revali.py --verbose <command>      # echo every command reva
 
 What a run does, in order: preflight (ending with the existing suite in the sandbox
 as a baseline, by default running on alongside the next two steps), push + draft PR (its title and release label from change.md),
-reviewer round (`claude -p` with the diff, change.md, the checklist, the documents related to the diff and the earlier reviewer tests it changes; writes tests into `test_dir`; the script
+reviewer round (a headless session on the configured engine with the diff, change.md, the checklist, the documents related to the diff and the earlier reviewer tests it changes; writes tests into `test_dir`; the script
 checks AC coverage, runs the project's `format` and `lint` lines over them, smoke-runs them, commits or archives them; a NEEDS_INFO round neither smoke-runs nor commits them), validation
 (the new tests in the sandbox, plus the existing suite unless nothing but
-the reviewer's test commits changed since the baseline ran it; when the new
-tests fail they run once more on the base tip; on any failure a diagnoser session says whether
-code, test or environment is at fault and whether the branch or the base
-introduced it, and a bug the base already had gets a GitHub issue), then
+the reviewer's test commits changed since the baseline ran it; failing new tests rerun on the base tip;
+any failure gets a diagnosis (code, test or environment; the branch or the base), a base bug an issue), then
 READY TO MERGE. Each stage's and each sandbox session's seconds go to the log and the history row. Every result lands in
 `.revali/<branch>/` (`review-<n>.md`, `tests.md`, `diagnose-<n>.json` on a FAIL, or `diagnose-<n>-<platform>.json` per
 failing platform when several are listed, `<n>` there being the validation's number, not the round's; `logs/`) and as PR comments (summaries when the repository is not private).

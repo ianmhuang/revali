@@ -110,7 +110,8 @@ class DocsHoldTheSections(unittest.TestCase):
             self.assertIn("\n## %s\n" % title, text, title)
         why = " ".join(h2_section(text, "Why separate sessions").split())
         self.assertIn("nobody grades their own work", why)
-        self.assertIn("the engine seam is where a second vendor would", why)  # the full paragraph
+        # the full paragraph; its last sentence names the engines since feature/agy-ladder-docs
+        self.assertIn("the engine seam lets the Reviewer and the diagnosis run on", why)
         self.assertIn("status: draft", h2_section(text, "Workflow"))
         self.assertIn("templates/CLAUDE-snippet.md", h2_section(text, "Project setup"))
         running = h2_section(text, "Running")
