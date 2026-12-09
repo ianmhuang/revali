@@ -18,7 +18,12 @@ change and pass on both sides.
 Round 2: only a branch lock that `run` took is judged (it carries `cmd: run`), so the
 fixture writes that mark, and a lock `merge` or `archive` left (no mark) over a ready state
 keeps the ready result. A child that wrote its own lock and its first state before the
-parent's reservation landed is a run that started."""
+parent's reservation landed is a run that started.
+
+Round 3: a lock an earlier dead process left (a killed run nobody waited on, a killed
+`merge`) does not stand for a new run, also when the new child is given that process's pid:
+`run` over such a lock, its child gone at once, is still reported as ended before it recorded
+anything, never as the state that lock belonged to."""
 
 import json
 import os
@@ -168,6 +173,52 @@ class WaitEarlierRunsState(KilledRunCase):
         self.assert_ended_error(code, out)
         self.assertNotIn("fix F1 first", out)
         self.assert_locks_gone()
+
+
+class RunOverALeftoverLock(KilledRunCase):
+    """AC-1, AC-2 and AC-4 when an earlier dead process left its lock behind: the leftover
+    record is older than the state on disk, so if it stood for the new run, that state
+    would read as this run's."""
+
+    LOCKED = "2020-01-01T00:00:00+0000"  # when the leftover lock was taken
+    RECORDED = "2021-01-01T00:00:00+0000"  # the state written under it, long before this run
+
+    def run_with_a_child_gone_at_once(self):
+        with mock.patch("revali.pipeline.spawn_detached", return_value=DEAD_PID):
+            code, out = run_cli(["run"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("started revali run (pid %d)" % DEAD_PID, out)
+
+    def assert_wait_reports_this_run(self):
+        code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assert_ended_error(code, out)  # exit 1, not the earlier run's 2
+        self.assertNotIn("needs_action", out)
+        self.assertNotIn("fix F1 first", out)
+        self.assert_locks_gone()
+
+    def test_a_killed_runs_lock_under_the_new_childs_pid(self):
+        self.state(self.RECORDED)
+        self.locks(self.LOCKED)  # a run killed long ago, nobody called `wait` since
+        self.run_with_a_child_gone_at_once()
+        self.assert_wait_reports_this_run()
+
+    def test_a_killed_merges_lock_under_the_new_childs_pid(self):
+        self.state(self.RECORDED)
+        self.unmarked_locks(self.LOCKED)
+        self.run_with_a_child_gone_at_once()
+        code, out = run_cli(["status"])
+        self.assertEqual(code, EXIT_OK, out)
+        lines = [line for line in out.splitlines() if line.startswith("running: no")]
+        self.assertEqual(len(lines), 1, out)
+        self.assertIn(ENDED, lines[0])
+        self.assertIn("pid %d" % DEAD_PID, lines[0])
+        self.assert_wait_reports_this_run()
+
+    def test_a_leftover_lock_under_another_dead_pid(self):
+        self.state(self.RECORDED)
+        self.locks(self.LOCKED, pid=DEAD_PID - 1)
+        self.run_with_a_child_gone_at_once()
+        self.assert_wait_reports_this_run()  # names the new child's pid, not the leftover's
 
 
 class WaitUnchanged(KilledRunCase):
