@@ -13,7 +13,12 @@ with a pid nobody has and gives the earlier state a time years in the past.
 On the base branch `wait` prints `no revali run recorded for this branch` (AC-1), or the
 earlier run's stage, message and exit code (AC-2), and `status` prints no `running: no`
 line for such a run (AC-4), so those tests fail there. The AC-3 tests hold what must not
-change and pass on both sides."""
+change and pass on both sides.
+
+Round 2: only a branch lock that `run` took is judged (it carries `cmd: run`), so the
+fixture writes that mark, and a lock `merge` or `archive` left (no mark) over a ready state
+keeps the ready result. A child that wrote its own lock and its first state before the
+parent's reservation landed is a run that started."""
 
 import json
 import os
@@ -40,10 +45,15 @@ class KilledRunCase(RepoCase):
         return os.path.join(self.repo, ".revali", "tree.lock")
 
     def locks(self, since, pid=DEAD_PID):
-        """What `revali run` leaves behind for its detached child: both locks under its pid.
-        The branch lock carries `cmd: run`, as `run` writes it since round 1 F1 (author's
-        change to this fixture: only a lock `run` took is judged)."""
+        """What `revali run` leaves behind for its detached child: both locks under its pid,
+        the branch lock marked `cmd: run` (only a lock `run` took is judged)."""
         write_json_atomic(lock_path(self.rdir()), {"pid": pid, "since": since, "cmd": "run"})
+        write_json_atomic(self.tree_lock(), {"pid": pid, "branch": "feature/mul", "since": since})
+
+    def unmarked_locks(self, since, pid=DEAD_PID):
+        """What `revali merge` or `revali archive` holds: the same two files, the branch lock
+        without the mark."""
+        write_json_atomic(lock_path(self.rdir()), {"pid": pid, "since": since})
         write_json_atomic(self.tree_lock(), {"pid": pid, "branch": "feature/mul", "since": since})
 
     def state(
@@ -95,9 +105,7 @@ class WaitNothingRecorded(KilledRunCase):
         self.assert_locks_gone()
 
     def test_only_the_branch_lock_was_left(self):
-        write_json_atomic(
-            lock_path(self.rdir()), {"pid": DEAD_PID, "since": AT, "cmd": "run"}
-        )  # `cmd` added by the author for round 1 F1
+        write_json_atomic(lock_path(self.rdir()), {"pid": DEAD_PID, "since": AT, "cmd": "run"})
         code, out = run_cli(["wait", "--timeout", "1s"])
         self.assert_ended_error(code, out)
         self.assert_locks_gone()
@@ -219,6 +227,36 @@ class WaitUnchanged(KilledRunCase):
         self.assertEqual(code, EXIT_STILL_RUNNING, out)
         self.assertNotIn(ENDED, out)
 
+    def test_a_killed_merge_over_a_ready_state_is_still_ready(self):
+        # `merge` holds the branch lock through its CI wait and saves no state until late: its
+        # lock, left by a hard kill, is newer than the ready state and is no run at all
+        self.state(BEFORE, stage="ready_to_merge", message="validation 1 passed", last_exit=EXIT_OK)
+        before = self.state_bytes()
+        self.unmarked_locks(AT)
+        code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("ready_to_merge: validation 1 passed", out)
+        self.assertNotIn(ENDED, out)
+        self.assertNotIn("--foreground", out)
+        self.assertEqual(self.state_bytes(), before)
+
+    def test_a_child_that_recorded_before_the_parents_reservation_started(self):
+        # the parent reserves the lock after the spawn; here the child was faster: its own
+        # lock and its first state save are on disk when the reservation is made. The run
+        # started, so its death is the death at its stage, whatever the clock says now.
+        def child_got_there_first(*_args, **_kwargs):
+            self.locks(AT)
+            self.state(AT, stage="review", message="reviewer round 1", last_exit=-1)
+            return DEAD_PID
+
+        with mock.patch("revali.pipeline.spawn_detached", side_effect=child_got_there_first):
+            code, out = run_cli(["run"])
+        self.assertEqual(code, EXIT_OK, out)
+        code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("(pid %d) died at stage 'review' without a result" % DEAD_PID, out)
+        self.assertNotIn(ENDED, out)
+
 
 class StatusSaysIt(KilledRunCase):
     """AC-4"""
@@ -275,6 +313,15 @@ class StatusSaysIt(KilledRunCase):
         self.assertEqual(code, EXIT_OK, out)
         self.assertIn("stage: needs_action", out.splitlines())
         self.assertNotIn("running: no", out)
+
+    def test_a_killed_merge_over_a_ready_state_reads_as_before(self):  # AC-3 for status
+        self.state(BEFORE, stage="ready_to_merge", message="validation 1 passed", last_exit=EXIT_OK)
+        self.unmarked_locks(AT)
+        code, out = run_cli(["status"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("stage: ready_to_merge", out.splitlines())
+        self.assertNotIn("running: no", out)
+        self.assertNotIn(ENDED, out)
 
     def test_a_live_run_reads_as_running(self):  # AC-3 for status
         self.state(BEFORE)
