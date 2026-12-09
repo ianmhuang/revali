@@ -405,8 +405,8 @@ mkdir -p ~/.claude/skills
 ln -s "<revali dir>/skill" ~/.claude/skills/revali
 ```
 
-For agy as the author, agy needs the same directory, linked as
-`~/.gemini/config/skills/revali`.
+For agy as the author, agy needs the same directory: on Linux linked as
+`~/.gemini/config/skills/revali`, on Windows named in a file (below).
 
 For agy, on Linux (macOS the same way, not yet tried on a Mac):
 

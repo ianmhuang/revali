@@ -4,7 +4,7 @@
 its "Fetching available models..." line) and `agy --version` prints "1.5.25"; both are
 logged with exe "agy-query", so they are not sessions. Any other invocation is a session
 and consumes the next entry:
-  {"structured_output": {...}, "model": "gemini-4-carbon-medium",
+  {"structured_output": {...}, "model": "gemini-4-neon-high",
    "calls": [{"tool": "run_command", "args": {"CommandLine": "ls"}, "content": "..."}],
    "step_tokens": [1000, 2000],     # one finished agent step each, with its usage
    "total_tokens": 3000,            # the result's usage (default: the sum of step_tokens)
@@ -146,7 +146,7 @@ def session(argv):
         {
             "event": "init",
             "conversation_id": conv,
-            "init": {"model": entry.get("model", "gemini-4-carbon-medium"), "cwd": os.getcwd()},
+            "init": {"model": entry.get("model", "gemini-4-neon-high"), "cwd": os.getcwd()},
         }
     )
     calls = entry.get("calls") or []
