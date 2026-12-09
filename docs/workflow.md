@@ -147,6 +147,16 @@ ends each run's log. When any of them ran on an engine that reports tokens but n
 `status`, READY TO MERGE, the `merge` summary and a `run:` line before the timing line
 also print `tokens without a price: <n>`.
 
+Some author tools end every process a command started once the command returns (agy on
+Windows does; see Installing revali), the detached run with them. `run` has returned by
+then and cannot tell. The branch lock it reserved names a pid that is gone, and the state
+file is missing or was last written before that lock was taken, so `wait` prints
+`error: the run (pid <n>) ended before it recorded anything` with a `hint:` line, removes
+the stale locks and returns 1, instead of `no revali run recorded for this branch` or the
+earlier run's result as this run's; `status` prints the same as a `running: no` line. With
+such a tool, run `revali run --foreground` (as a background command where the tool has
+them) and read its output in place of `wait`'s.
+
 The stage in `state.json` moves like this; `wait` returns the exit code of the
 stage a run ended in, `status` prints the stage, and [docs/files.md](files.md) says
 what each one means:
@@ -314,7 +324,8 @@ recorded as stage `error` with exit 1 and the traceback in `logs/run.log`;
 when nothing could record anything, `wait` prints `died at stage '<stage>'
 without a result` and returns 1, and `status` prints `running: no; the last
 run stopped at stage '<stage>' without a result (see <path to logs/run.log>)`
-after its `stage:` line.
+after its `stage:` line. A detached run ended before it recorded anything at all is
+reported as `ended before it recorded anything` instead (see Running).
 `revali stop` acknowledges such a run: with no live process
 and no result recorded it sets stage `stopped` (exit 1) and removes the
 stale lock, after which `wait` and `status` report a stopped run; a state
@@ -433,6 +444,11 @@ agy expands `/revali` without reading the file, but the skill sends it to files 
 `<revali dir>` ([templates/change.md](../templates/change.md)), outside the project: agy
 asks before reading them, and a headless agy session refuses unless its settings allow
 `read_file(<revali dir>)`.
+
+On Windows agy ends every process a command started once the command returns, so the
+detached run of a plain `revali run` ends at once (see Running); with agy as the author
+there, run `revali run --foreground` as a background command, as the skill says. Not yet
+tried on Linux.
 
 The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
 below): write the path in, or name it once in your own global instructions.

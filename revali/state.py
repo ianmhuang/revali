@@ -1,5 +1,6 @@
 """Per-branch state under <state_dir>/<branch>/: state.json, lock, logs, history append."""
 
+import datetime
 import errno
 import json
 import math
@@ -424,6 +425,34 @@ def run_died(state: "State") -> bool:
     if state.stage in TERMINAL_STAGES:
         return False
     return state.stage != "preflight"
+
+
+def _iso_time(text: str) -> Optional[datetime.datetime]:
+    try:
+        return datetime.datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None
+
+
+def run_never_started(state: Optional["State"], lock: Optional[dict]) -> bool:
+    """With the branch lock's owner no longer alive (the caller checked): the run that took
+    the lock recorded nothing. A run saves its state (last_exit -1) right after it takes the
+    lock, so a state file last written before the lock's `since`, or none at all, is an
+    earlier run's. The detached child of `revali run` ends this way when the tool that ran
+    the command ends the processes it started once the command returns. A lock or state
+    whose time cannot be read makes no such claim, except that no state file at all is
+    never a started run."""
+    if not lock:
+        return False
+    if state is None:
+        return True
+    since = _iso_time(lock.get("since", ""))
+    updated = _iso_time(state.updated_at)
+    if since is None or updated is None:
+        return False
+    if (since.tzinfo is None) != (updated.tzinfo is None):  # one without an offset: unknown
+        return False
+    return updated < since
 
 
 def write_text(path: str, text: str) -> None:

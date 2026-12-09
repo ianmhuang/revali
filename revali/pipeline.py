@@ -44,6 +44,7 @@ from revali.state import (
     release_tree_lock,
     review_dir,
     run_died,
+    run_never_started,
     safe_branch,
     tokens_line,
     tree_lock_owner,
@@ -61,6 +62,15 @@ def _interrupted(state: State) -> bool:
 
 
 STAGE_FOR_EXIT = {EXIT_ACTION: "needs_action", EXIT_HUMAN: "needs_human", EXIT_ERROR: "error"}
+
+# `wait` and `status` on a run whose detached child ended before it recorded anything
+# (state.run_never_started); the skill and docs/workflow.md quote NEVER_STARTED
+NEVER_STARTED = "ended before it recorded anything"
+FOREGROUND_HINT = (
+    "a tool that ends the processes a command started once the command returns ends the "
+    "detached run with them; with such a tool run `revali run --foreground` and read its "
+    "output instead of `revali wait`"
+)
 
 
 def _entry_script() -> str:
@@ -948,6 +958,17 @@ def cmd_wait(args) -> int:
         pid = lock_owner_alive(rdir)
         state = State.load(rdir)
         if not pid:
+            lock = read_lock(rdir)
+            if run_never_started(state, lock):
+                # before the earlier run's record below: it is not this run's result
+                release_lock(rdir)
+                tree_lock_owner(_tree_lock_path(root))  # removes the tree lock when stale
+                print(
+                    "error: the run (pid %s) %s; see %s"
+                    % (lock.get("pid"), NEVER_STARTED, _run_log_path(rdir))
+                )
+                print("hint: %s" % FOREGROUND_HINT)
+                return EXIT_ERROR
             if state is None:
                 print("no revali run recorded for this branch")
                 return EXIT_ERROR
@@ -995,11 +1016,25 @@ def cmd_status(args) -> int:
     print("branch: %s" % branch)
     if pid:
         print("running: yes (pid %d)" % pid)
+    lock = None if pid else read_lock(rdir)
+    never_started = run_never_started(state, lock)
+    if never_started:
+        killed = "running: no; the last run (pid %s) %s (see %s)" % (
+            lock.get("pid"),
+            NEVER_STARTED,
+            _run_log_path(rdir),
+        )
     if state is None:
         print("state: none")
+        if never_started:
+            print(killed)
+            print("hint: %s" % FOREGROUND_HINT)
     else:
         print("stage: %s" % state.stage)
-        if not pid and run_died(state):
+        if never_started:
+            print(killed + "; the state shown is an earlier run's")
+            print("hint: %s" % FOREGROUND_HINT)
+        elif not pid and run_died(state):
             print(
                 "running: no; the last run stopped at stage '%s' without a result (see %s)"
                 % (state.stage, _run_log_path(rdir))
