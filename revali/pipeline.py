@@ -37,10 +37,12 @@ from revali.state import (
     clear_wsl_retries,
     cost_per_round,
     lock_owner_alive,
+    owner_alive,
     read_lock,
     read_tree_lock,
     read_wsl_retries,
     release_lock,
+    release_lock_if,
     release_tree_lock,
     review_dir,
     run_died,
@@ -164,7 +166,8 @@ def _run_detached(args) -> int:
         return EXIT_ERROR
     root, branch, rdir = found
     _print_identity(root, branch)
-    pid = lock_owner_alive(rdir)
+    stale = read_lock(rdir)
+    pid = owner_alive(stale)
     if pid:
         print(
             "ERROR: a revali run is already in progress (pid %d); "
@@ -201,6 +204,9 @@ def _run_detached(args) -> int:
         cmd.append("--dry-run")
     if args.verbose:
         cmd.append("--verbose")
+    # a dead run's record must not stand for the child: one given the same pid would keep it
+    # (acquire_lock keeps a record carrying the reserved pid); round 2 F1
+    release_lock_if(rdir, stale)
     child = spawn_detached(cmd, cwd=cwd, log_path=log_path)
     # Reserve both locks for the child so a second `run` cannot slip in first.
     acquire_lock(rdir, pid=child, command="run")
@@ -955,13 +961,13 @@ def cmd_wait(args) -> int:
     logs_dir = paths_for(root).logs_dir
     deadline = time.monotonic() + parse_duration(args.timeout)
     while True:
-        pid = lock_owner_alive(rdir)
+        lock = read_lock(rdir)  # once: liveness and record from the same read (round 2)
+        pid = owner_alive(lock)
         state = State.load(rdir)
         if not pid:
-            lock = read_lock(rdir)
             if run_never_started(state, lock):
                 # before the earlier run's record below: it is not this run's result
-                release_lock(rdir)
+                release_lock_if(rdir, lock)
                 tree_lock_owner(_tree_lock_path(root))  # removes the tree lock when stale
                 print(
                     "error: the run (pid %s) %s; see %s"
@@ -979,8 +985,7 @@ def cmd_wait(args) -> int:
                     % (len(retries), wsl_retries_path(rdir, logs_dir))
                 )
             if run_died(state):
-                lock = read_lock(rdir)  # stale when present: nobody alive owns it
-                release_lock(rdir)
+                release_lock_if(rdir, lock)  # stale when present: nobody alive owns it
                 print(
                     "error: the run%s died at stage '%s' without a result; see %s"
                     % (
@@ -1011,13 +1016,13 @@ def cmd_status(args) -> int:
     paths = paths_for(root)
     _print_identity(root, branch)  # first: a state error below then names its branch
     state = State.load(rdir)
-    pid = lock_owner_alive(rdir)
+    lock = read_lock(rdir)
+    pid = owner_alive(lock)
     print("%s %s" % (NAME, VERSION))
     print("branch: %s" % branch)
     if pid:
         print("running: yes (pid %d)" % pid)
-    lock = None if pid else read_lock(rdir)
-    never_started = run_never_started(state, lock)
+    never_started = not pid and run_never_started(state, lock)
     if never_started:
         killed = "running: no; the last run (pid %s) %s (see %s)" % (
             lock.get("pid"),

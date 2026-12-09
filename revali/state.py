@@ -525,10 +525,23 @@ def release_lock(rdir: str) -> None:
 
 
 def lock_owner_alive(rdir: str) -> Optional[int]:
-    existing = read_lock(rdir)
-    if existing and pid_alive(int(existing.get("pid", 0))):
-        return int(existing["pid"])
+    return owner_alive(read_lock(rdir))
+
+
+def owner_alive(record: Optional[dict]) -> Optional[int]:
+    """The pid of a lock record read once, when that process is alive. A caller that also
+    needs the record reads it once and asks this, so a lock taken between two reads is not
+    judged by the first one's liveness."""
+    if record and pid_alive(int(record.get("pid", 0))):
+        return int(record["pid"])
     return None
+
+
+def release_lock_if(rdir: str, record: Optional[dict]) -> None:
+    """Remove the branch lock only while it still holds `record`, the stale record the caller
+    judged: a lock another process took since is left alone."""
+    if record is not None and read_lock(rdir) == record:
+        release_lock(rdir)
 
 
 # ---- working-tree lock ------------------------------------------------------

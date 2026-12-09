@@ -197,6 +197,52 @@ class ParentKeepsTheChildsLock(KilledCase):
         self.assertEqual(read_lock(self.rdir())["cmd"], "run")
 
 
+class StaleRecordsAndRaces(KilledCase):
+    """Round 2: a dead run's record is cleared before the spawn, so a child given the same
+    pid does not inherit it (F1); `wait` judges one read of the lock and removes only the
+    record it judged (follow-up)."""
+
+    def test_run_clears_a_dead_record_that_shares_the_childs_pid(self):
+        from revali.state import read_lock
+
+        old = {"pid": DEAD_PID, "since": "2020-01-01T00:00:00+0000"}  # e.g. a killed merge
+        write_json_atomic(lock_path(self.rdir()), old)
+        with mock.patch("revali.pipeline.spawn_detached", return_value=DEAD_PID):
+            code, out = run_cli(["run"])
+        self.assertEqual(code, EXIT_OK, out)
+        record = read_lock(self.rdir())
+        self.assertEqual(record.get("cmd"), "run")
+        self.assertNotEqual(record["since"], old["since"])
+        code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assert_killed_report(out)
+
+    def test_wait_leaves_a_lock_taken_after_its_read(self):
+        from revali.state import read_lock
+
+        self.earlier_state()
+        live = {"pid": os.getpid(), "since": iso_at(60), "cmd": "run"}
+        write_json_atomic(lock_path(self.rdir()), live)  # what a new run holds on disk
+        seen = {"pid": DEAD_PID, "since": iso_at(60), "cmd": "run"}  # what wait read before
+        with mock.patch("revali.pipeline.read_lock", return_value=seen):
+            code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertEqual(read_lock(self.rdir()), live)  # the new run's lock is kept
+
+    def test_wait_on_a_died_run_leaves_a_lock_taken_after_its_read(self):
+        from revali.state import read_lock
+
+        self.plant_locks(iso_at(-60))
+        self.earlier_state(stage="review", last_exit=-1, message="reviewer round 1")
+        live = {"pid": os.getpid(), "since": iso_at(-60), "cmd": "run"}
+        write_json_atomic(lock_path(self.rdir()), live)
+        seen = {"pid": DEAD_PID, "since": iso_at(-60), "cmd": "run"}
+        with mock.patch("revali.pipeline.read_lock", return_value=seen):
+            code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assertIn("died at stage 'review'", out)
+        self.assertEqual(read_lock(self.rdir()), live)
+
+
 class StatusSaysTheSame(KilledCase):  # AC-4
     def test_no_state_file(self):
         self.plant_locks(now_iso())
