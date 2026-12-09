@@ -40,8 +40,10 @@ class KilledRunCase(RepoCase):
         return os.path.join(self.repo, ".revali", "tree.lock")
 
     def locks(self, since, pid=DEAD_PID):
-        """What `revali run` leaves behind for its detached child: both locks under its pid."""
-        write_json_atomic(lock_path(self.rdir()), {"pid": pid, "since": since})
+        """What `revali run` leaves behind for its detached child: both locks under its pid.
+        The branch lock carries `cmd: run`, as `run` writes it since round 1 F1 (author's
+        change to this fixture: only a lock `run` took is judged)."""
+        write_json_atomic(lock_path(self.rdir()), {"pid": pid, "since": since, "cmd": "run"})
         write_json_atomic(self.tree_lock(), {"pid": pid, "branch": "feature/mul", "since": since})
 
     def state(
@@ -93,7 +95,9 @@ class WaitNothingRecorded(KilledRunCase):
         self.assert_locks_gone()
 
     def test_only_the_branch_lock_was_left(self):
-        write_json_atomic(lock_path(self.rdir()), {"pid": DEAD_PID, "since": AT})
+        write_json_atomic(
+            lock_path(self.rdir()), {"pid": DEAD_PID, "since": AT, "cmd": "run"}
+        )  # `cmd` added by the author for round 1 F1
         code, out = run_cli(["wait", "--timeout", "1s"])
         self.assert_ended_error(code, out)
         self.assert_locks_gone()

@@ -1,6 +1,6 @@
 """fix/detached-run-killed: the detached child of `revali run` can be ended before it records
 anything (an author tool that ends the processes a command started once the command
-returns, as agy does on Windows). The branch lock the parent reserved then names a dead pid,
+returns). The branch lock the parent reserved then names a dead pid,
 and the state file is missing or older than the lock. `wait` reports that with a pointer to
 `run --foreground` instead of "no run recorded" or the earlier run's result (AC-1, AC-2);
 a run that did start keeps today's reports (AC-3); `status` says the same (AC-4); the skill
@@ -38,7 +38,7 @@ class KilledCase(RepoCase):
     def plant_locks(self, since: str, pid: int = DEAD_PID):
         """What `run` leaves when its child is killed before it starts: both locks reserved for
         the child's pid, nobody to release them."""
-        write_json_atomic(lock_path(self.rdir()), {"pid": pid, "since": since})
+        write_json_atomic(lock_path(self.rdir()), {"pid": pid, "since": since, "cmd": "run"})
         write_json_atomic(self.tree_lock(), {"pid": pid, "branch": "feature/mul", "since": since})
 
     def earlier_state(self, stage="needs_action", last_exit=EXIT_ACTION, message="fix F1"):
@@ -149,6 +149,54 @@ class ARunThatStartedIsReportedAsToday(KilledCase):  # AC-3
         self.assertNotIn(KILLED, out)
 
 
+class LocksOtherCommandsTake(KilledCase):
+    """Round 1 F1: `merge` and `archive` take the same branch lock and save state late; one
+    killed mid-way is not a run that never started."""
+
+    def merge_lock(self, since):
+        write_json_atomic(lock_path(self.rdir()), {"pid": DEAD_PID, "since": since})
+
+    def test_a_killed_merge_leaves_the_ready_result(self):
+        self.earlier_state(stage="ready_to_merge", last_exit=EXIT_OK, message="validation 1 passed")
+        self.merge_lock(iso_at(60))
+        code, out = run_cli(["wait", "--timeout", "1s"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("ready_to_merge: validation 1 passed", out)
+        self.assertNotIn(KILLED, out)
+        code, out = run_cli(["status"])
+        self.assertNotIn("running: no", out)
+
+    def test_run_marks_its_lock_and_merge_does_not(self):
+        from revali.state import acquire_lock, read_lock
+
+        acquire_lock(self.rdir(), command="run")
+        self.assertEqual(read_lock(self.rdir())["cmd"], "run")
+        acquire_lock(self.rdir())  # what merge and archive call
+        self.assertNotIn("cmd", read_lock(self.rdir()))
+
+
+class ParentKeepsTheChildsLock(KilledCase):
+    """Round 1 F2: the parent's reservation after the spawn does not overwrite a record the
+    child already wrote, so `since` stays before the child's first state save."""
+
+    def test_reservation_after_the_child_keeps_its_since(self):
+        from revali.state import acquire_lock, read_lock
+
+        write_json_atomic(
+            lock_path(self.rdir()), {"pid": DEAD_PID, "since": iso_at(-60), "cmd": "run"}
+        )
+        before = read_lock(self.rdir())
+        acquire_lock(self.rdir(), pid=DEAD_PID, command="run")
+        self.assertEqual(read_lock(self.rdir()), before)
+
+    def test_reservation_before_the_child_writes_its_own(self):
+        from revali.state import acquire_lock, read_lock
+
+        acquire_lock(self.rdir(), pid=DEAD_PID, command="run")
+        self.assertEqual(read_lock(self.rdir())["pid"], DEAD_PID)
+        self.assertEqual(read_lock(self.rdir())["cmd"], "run")
+
+
 class StatusSaysTheSame(KilledCase):  # AC-4
     def test_no_state_file(self):
         self.plant_locks(now_iso())
@@ -181,18 +229,19 @@ class NeverStartedRule(KilledCase):
 
     def test_cases(self):
         state = self.earlier_state()
+        run = {"pid": DEAD_PID, "cmd": "run"}
         self.assertFalse(run_never_started(state, None))  # no lock: no claim
-        self.assertTrue(run_never_started(None, {"pid": DEAD_PID, "since": "x"}))
-        self.assertTrue(run_never_started(state, {"pid": DEAD_PID, "since": iso_at(60)}))
-        self.assertFalse(run_never_started(state, {"pid": DEAD_PID, "since": state.updated_at}))
-        self.assertFalse(run_never_started(state, {"pid": DEAD_PID, "since": iso_at(-60)}))
-        self.assertFalse(run_never_started(state, {"pid": DEAD_PID}))  # no since
-        # a lock time without an offset cannot be set against an offset time: no claim
-        self.assertFalse(
-            run_never_started(state, {"pid": DEAD_PID, "since": "2999-01-01T00:00:00"})
-        )
-        state.updated_at = ""  # a state written before updated_at existed
+        self.assertTrue(run_never_started(None, dict(run, since="x")))
+        self.assertFalse(run_never_started(None, {"pid": DEAD_PID, "since": "x"}))  # not run's
+        self.assertTrue(run_never_started(state, dict(run, since=iso_at(60))))
         self.assertFalse(run_never_started(state, {"pid": DEAD_PID, "since": iso_at(60)}))
+        self.assertFalse(run_never_started(state, dict(run, since=state.updated_at)))
+        self.assertFalse(run_never_started(state, dict(run, since=iso_at(-60))))
+        self.assertFalse(run_never_started(state, run))  # no since
+        # a lock time without an offset cannot be set against an offset time: no claim
+        self.assertFalse(run_never_started(state, dict(run, since="2999-01-01T00:00:00")))
+        state.updated_at = ""  # a state written before updated_at existed
+        self.assertFalse(run_never_started(state, dict(run, since=iso_at(60))))
 
 
 class SkillAndDocs(KilledCase):  # AC-5
@@ -205,9 +254,7 @@ class SkillAndDocs(KilledCase):  # AC-5
         self.assertIn(KILLED, text)
         self.assertIn('revali.py" run --foreground', text)  # the skill's full command form
 
-    def test_workflow_says_it_and_names_agy_on_windows(self):
+    def test_workflow_says_it(self):
         text = self.read_doc("docs", "workflow.md")
         self.assertIn(KILLED, text)
         self.assertIn("revali run --foreground", text)
-        agy = text.split("For agy as the author", 1)[1]
-        self.assertIn("--foreground", agy.split("\n## ", 1)[0])

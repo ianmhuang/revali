@@ -203,7 +203,7 @@ def _run_detached(args) -> int:
         cmd.append("--verbose")
     child = spawn_detached(cmd, cwd=cwd, log_path=log_path)
     # Reserve both locks for the child so a second `run` cannot slip in first.
-    acquire_lock(rdir, pid=child)
+    acquire_lock(rdir, pid=child, command="run")
     acquire_tree_lock(tpath, branch, pid=child)
     print("started revali run (pid %d); log: %s; revali %s" % (child, log_path, revali_build))
     print("next: `revali wait --timeout 9m` (repeat until it reports a result)")
@@ -290,7 +290,7 @@ def _run_foreground(args) -> int:
     root, branch, rdir = found
     _print_identity(root, branch)
     try:
-        acquire_lock(rdir)
+        acquire_lock(rdir, command="run")
     except LockHeld as exc:
         print("ERROR: %s" % exc)
         return EXIT_ERROR

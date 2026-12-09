@@ -148,6 +148,13 @@ class Installing(unittest.TestCase):
         )
         self.assertIn("JSON writes each backslash in `<revali dir>` twice", self.section)
 
+    def test_agy_on_windows_runs_in_the_foreground(self):
+        # fix/detached-run-killed AC-5 (moved here in round 1, F4): agy on Windows ends the
+        # detached run when the command returns, so the section says to use --foreground
+        self.assertIn("On Windows agy ends every process a command started", self.section)
+        self.assertIn("run `revali run --foreground` as a background command", self.section)
+        self.assertIn("Not yet tried on Linux", self.section)
+
     def test_updating(self):
         self.assertIn("git -C <revali dir> fetch --tags", self.section)
         self.assertIn("git -C <revali dir> checkout v<newer version>", self.section)

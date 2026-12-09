@@ -435,14 +435,19 @@ def _iso_time(text: str) -> Optional[datetime.datetime]:
 
 
 def run_never_started(state: Optional["State"], lock: Optional[dict]) -> bool:
-    """With the branch lock's owner no longer alive (the caller checked): the run that took
+    """With the branch lock's owner no longer alive (the caller checked): the `run` that took
     the lock recorded nothing. A run saves its state (last_exit -1) right after it takes the
     lock, so a state file last written before the lock's `since`, or none at all, is an
     earlier run's. The detached child of `revali run` ends this way when the tool that ran
-    the command ends the processes it started once the command returns. A lock or state
-    whose time cannot be read makes no such claim, except that no state file at all is
-    never a started run."""
-    if not lock:
+    the command ends the processes it started once the command returns. Only a lock marked
+    `cmd: run` is judged: `merge` and `archive` take the same lock and save state late, and
+    a lock from before the mark existed is left to the older reports. A lock or state whose
+    time cannot be read makes no such claim, except that no state file at all is never a
+    started run. One case remains, too narrow to matter: a child that finished and released
+    its lock before the parent's reservation landed (the parent writes within milliseconds
+    of the spawn, the child needs a Python start and a preflight) leaves a fresh lock that
+    reads as never started."""
+    if not lock or lock.get("cmd") != "run":
         return False
     if state is None:
         return True
@@ -493,16 +498,24 @@ def read_lock(rdir: str) -> Optional[dict]:
         return None
 
 
-def acquire_lock(rdir: str, pid: Optional[int] = None) -> None:
+def acquire_lock(rdir: str, pid: Optional[int] = None, command: str = "") -> None:
     """Take the branch lock for this process, or reserve it for `pid` (a detached child).
     A record already carrying the caller's pid, or `pid`, is the caller's own: the parent
-    and the child write in either order."""
+    and the child write in either order. The parent's reservation keeps a record the child
+    already wrote, so the lock's `since` is never later than the child's first state save
+    (run_never_started relies on that). `command` ("run") is recorded as `cmd`: only a
+    `run` saves its state right after taking the lock, `merge` and `archive` do not."""
     os.makedirs(rdir, exist_ok=True)
     existing = read_lock(rdir)
     holder = int(existing.get("pid", 0)) if existing else 0
     if existing and pid_alive(holder) and holder not in (os.getpid(), pid or 0):
         raise LockHeld(holder, existing.get("since", "?"))
-    write_json_atomic(lock_path(rdir), {"pid": pid or os.getpid(), "since": now_iso()})
+    if existing and pid and holder == pid:
+        return  # the child got there first
+    record = {"pid": pid or os.getpid(), "since": now_iso()}
+    if command:
+        record["cmd"] = command
+    write_json_atomic(lock_path(rdir), record)
 
 
 def release_lock(rdir: str) -> None:
