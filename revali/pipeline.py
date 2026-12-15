@@ -205,7 +205,7 @@ def _run_detached(args) -> int:
     if args.verbose:
         cmd.append("--verbose")
     # a dead run's record must not stand for the child: one given the same pid would keep it
-    # (acquire_lock keeps a record carrying the reserved pid); round 2 F1
+    # (acquire_lock keeps a record carrying the reserved pid); PR #151 round 2 F1
     release_lock_if(rdir, stale)
     child = spawn_detached(cmd, cwd=cwd, log_path=log_path)
     # Reserve both locks for the child so a second `run` cannot slip in first.
@@ -961,7 +961,7 @@ def cmd_wait(args) -> int:
     logs_dir = paths_for(root).logs_dir
     deadline = time.monotonic() + parse_duration(args.timeout)
     while True:
-        lock = read_lock(rdir)  # once: liveness and record from the same read (round 2)
+        lock = read_lock(rdir)  # once: liveness and record from the same read (PR #151 round 2)
         pid = owner_alive(lock)
         state = State.load(rdir)
         if not pid:

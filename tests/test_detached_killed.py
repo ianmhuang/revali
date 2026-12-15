@@ -150,8 +150,8 @@ class ARunThatStartedIsReportedAsToday(KilledCase):  # AC-3
 
 
 class LocksOtherCommandsTake(KilledCase):
-    """Round 1 F1: `merge` and `archive` take the same branch lock and save state late; one
-    killed mid-way is not a run that never started."""
+    """PR #151 round 1 F1: `merge` and `archive` take the same branch lock and save state
+    late; one killed mid-way is not a run that never started."""
 
     def merge_lock(self, since):
         write_json_atomic(lock_path(self.rdir()), {"pid": DEAD_PID, "since": since})
@@ -176,8 +176,8 @@ class LocksOtherCommandsTake(KilledCase):
 
 
 class ParentKeepsTheChildsLock(KilledCase):
-    """Round 1 F2: the parent's reservation after the spawn does not overwrite a record the
-    child already wrote, so `since` stays before the child's first state save."""
+    """PR #151 round 1 F2: the parent's reservation after the spawn does not overwrite a
+    record the child already wrote, so `since` stays before the child's first state save."""
 
     def test_reservation_after_the_child_keeps_its_since(self):
         from revali.state import acquire_lock, read_lock
@@ -198,9 +198,9 @@ class ParentKeepsTheChildsLock(KilledCase):
 
 
 class StaleRecordsAndRaces(KilledCase):
-    """Round 2: a dead run's record is cleared before the spawn, so a child given the same
-    pid does not inherit it (F1); `wait` judges one read of the lock and removes only the
-    record it judged (follow-up)."""
+    """PR #151 round 2: a dead run's record is cleared before the spawn, so a child given
+    the same pid does not inherit it (F1); `wait` judges one read of the lock and removes
+    only the record it judged (follow-up)."""
 
     def test_run_clears_a_dead_record_that_shares_the_childs_pid(self):
         from revali.state import read_lock
