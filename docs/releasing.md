@@ -81,8 +81,12 @@ there is used as written.
 
 ## Making a release
 
-1. When: a release is made when the maintainer decides, normally when a milestone is done;
-   there is no fixed schedule.
+1. When: the maintainer decides; there is no fixed schedule. A release is made when a
+   milestone is done or about five changes a user can notice have been merged, not after
+   every merge. Changes to documents, tests or CI alone make no release. A bug that can
+   cause a wrong merge, lose data or keep revali from running does not wait: it is released
+   as a patch as soon as its fix is merged. The audit rule of step 2 applies to such a
+   patch too.
 2. At every third release, audit main with [tools/doc_audit.py](../tools/doc_audit.py), as
    above: a release is audited when neither of the two releases before it was, and the
    maintainer may audit any other release too. A high or medium
@@ -96,9 +100,20 @@ there is used as written.
    nothing." when it found nothing at all. A release that was not audited uses neither;
    [tests/test_changelog.py](../tests/test_changelog.py) fails when none of the three
    newest sections has one.
-3. Pick the version. Before 1.0, raise the minor number for new behaviour or an interface
-   change (a CLI flag, a `revali.toml` key, an exit code, a file under `.revali/<branch>/`)
-   and the patch number for fixes only.
+3. Pick the version, `MAJOR.MINOR.PATCH`. From 1.0.0 on, the largest of the changes merged
+   since the last tag decides (the interfaces are those [CONVENTIONS.md](../CONVENTIONS.md)
+   lists under Interfaces):
+   - major: a user who only moves to the new version has to change something to keep
+     working. A command, a flag or a `revali.toml` key is removed or renamed, a key's value
+     is no longer accepted, an exit code changes its meaning, a file under
+     `.revali/<branch>/` is removed, renamed or changed in its documented format, or the
+     lowest supported Python version goes up.
+   - minor: something is added, or behaviour or a default changes and an existing setup
+     still works. The reviewer's prompt, the checklists and the default models count here:
+     a verdict is not an interface.
+   - patch: fixes only.
+
+   Each number counts on its own: `1.0.9` is followed by `1.0.10`.
 4. One change, through revali like any other, that:
    - sets `VERSION` in [revali/__init__.py](../revali/__init__.py)
    - adds the section `## <version> - <YYYY-MM-DD>` at the top of

@@ -13,6 +13,9 @@ actions it performs (push, draft PR and its comments, test commits (none with
 `[review] tests = "archive"`), marking the PR ready, an issue for a failure the base
 already had; docs/side-effects.md lists them all).
 
+The commands below start with `python`. On a system where Python 3 is only `python3`, type
+`python3` instead.
+
 ## Setting a project up
 
 When the user asks you to set a repository up for revali, first ask the user which author

@@ -153,7 +153,40 @@ class Installing(unittest.TestCase):
         # detached run when the command returns, so the section says to use --foreground
         self.assertIn("On Windows agy ends every process a command started", self.section)
         self.assertIn("run `revali run --foreground` as a background command", self.section)
-        self.assertIn("Not yet tried on Linux", self.section)
+        # docs/release-rules-agy-notes AC-4: tried since, once, and the run survived there
+        self.assertNotIn("Not yet tried on Linux", self.section)
+        self.assertIn(
+            "This was seen on Windows only: in the one run made on Linux (a headless agy "
+            "session, 2026-12-15) the detached run outlived its command",
+            self.section,
+        )
+
+    def test_agy_sandbox_and_grants(self):
+        # docs/release-rules-agy-notes AC-5
+        self.assertIn("agy ran each command in its own sandbox first", self.section)
+        self.assertIn(
+            "A command that needed a path outside the workspace (revali's own checkout) or the "
+            "network failed there, and agy ran it again outside the sandbox",
+            self.section,
+        )
+        self.assertIn(
+            "Allowing the commands that start with `... revali.py run` did not cover "
+            "`... revali.py run --foreground`: expect agy to ask once for each form of a command",
+            self.section,
+        )
+
+    def test_python3(self):
+        # docs/release-rules-agy-notes AC-3
+        sentence = "On a system where Python 3 is only `python3`, type `python3` instead."
+        self.assertIn(sentence, self.section)
+        skill = flat(raw("skill", "SKILL.md"))
+        self.assertIn(sentence, skill)
+        self.assertLess(skill.index(sentence), skill.index("python <revali dir>/revali.py"))
+        requirements = flat(h2(raw("README.md"), "Requirements"))
+        self.assertIn(
+            "where Python 3 is only `python3`, type `python3` for `python` in the commands below",
+            requirements,
+        )
 
     def test_updating(self):
         self.assertIn("git -C <revali dir> fetch --tags", self.section)

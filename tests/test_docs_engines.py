@@ -9,6 +9,7 @@ import re
 import tomllib
 import unittest
 
+from revali import models
 from tests.helpers import ROOT
 
 
@@ -48,6 +49,39 @@ class Ladder(unittest.TestCase):
             text,
         )
         self.assertNotIn("first guess", text)
+
+
+class Pairing(unittest.TestCase):
+    """docs/release-rules-agy-notes AC-6: which engine reviews which Developer, and the models
+    `auto` picks when agy does both"""
+
+    def test_the_recommendation(self):
+        text = flat(raw("docs", "configuration.md"))
+        self.assertIn(
+            "take the Reviewer from the other vendor, as models of one vendor may share blind "
+            "spots. That is the reason for the advice, not a measured gain.",
+            text,
+        )
+        self.assertIn(
+            'For a Claude Developer set `[review] engine = "agy"` and `[review] budget_tokens`; '
+            'for an agy Developer keep the default, `engine = "claude"`.',
+            text,
+        )
+        self.assertIn(
+            "With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` "
+            "Reviewer",
+            text,
+        )
+        self.assertIn("A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`", text)
+
+    def test_the_models_are_what_auto_picks(self):
+        for author, reviewer in (
+            ("gemini-4-neon", "gemini-4-neon"),
+            ("gemini-4-hydrogen", "gemini-4-carbon"),
+        ):
+            with self.subTest(author=author):
+                picked = models.resolve(models.REVIEWER, "auto", "auto", author, LADDER)
+                self.assertEqual(picked.model, reviewer)
 
 
 class LoginNotVerified(unittest.TestCase):

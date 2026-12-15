@@ -53,7 +53,8 @@ Things a linter cannot check; formatting is not listed.
   `.revali/<branch>/` are public interface: a change updates the page
   under `docs/` that describes it, or [README.md](README.md) for the command list and
   the status line (and `templates/` when a key is involved), in the same
-  change.
+  change. Which changes to them make a release major is in
+  [docs/releasing.md](docs/releasing.md#making-a-release), step 3.
 - Every git or GitHub side effect the tool performs is listed in
   [docs/side-effects.md](docs/side-effects.md).
 
