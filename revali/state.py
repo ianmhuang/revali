@@ -1,5 +1,6 @@
 """Per-branch state under <state_dir>/<branch>/: state.json, lock, logs, history append."""
 
+import datetime
 import errno
 import json
 import math
@@ -426,6 +427,39 @@ def run_died(state: "State") -> bool:
     return state.stage != "preflight"
 
 
+def _iso_time(text: str) -> Optional[datetime.datetime]:
+    try:
+        return datetime.datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None
+
+
+def run_never_started(state: Optional["State"], lock: Optional[dict]) -> bool:
+    """With the branch lock's owner no longer alive (the caller checked): the `run` that took
+    the lock recorded nothing. A run saves its state (last_exit -1) right after it takes the
+    lock, so a state file last written before the lock's `since`, or none at all, is an
+    earlier run's. The detached child of `revali run` ends this way when the tool that ran
+    the command ends the processes it started once the command returns. Only a lock marked
+    `cmd: run` is judged: `merge` and `archive` take the same lock and save state late, and
+    a lock from before the mark existed is left to the older reports. A lock or state whose
+    time cannot be read makes no such claim, except that no state file at all is never a
+    started run. One case remains, too narrow to matter: a child that finished and released
+    its lock before the parent's reservation landed (the parent writes within milliseconds
+    of the spawn, the child needs a Python start and a preflight) leaves a fresh lock that
+    reads as never started."""
+    if not lock or lock.get("cmd") != "run":
+        return False
+    if state is None:
+        return True
+    since = _iso_time(lock.get("since", ""))
+    updated = _iso_time(state.updated_at)
+    if since is None or updated is None:
+        return False
+    if (since.tzinfo is None) != (updated.tzinfo is None):  # one without an offset: unknown
+        return False
+    return updated < since
+
+
 def write_text(path: str, text: str) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
@@ -464,16 +498,24 @@ def read_lock(rdir: str) -> Optional[dict]:
         return None
 
 
-def acquire_lock(rdir: str, pid: Optional[int] = None) -> None:
+def acquire_lock(rdir: str, pid: Optional[int] = None, command: str = "") -> None:
     """Take the branch lock for this process, or reserve it for `pid` (a detached child).
     A record already carrying the caller's pid, or `pid`, is the caller's own: the parent
-    and the child write in either order."""
+    and the child write in either order. The parent's reservation keeps a record the child
+    already wrote, so the lock's `since` is never later than the child's first state save
+    (run_never_started relies on that). `command` ("run") is recorded as `cmd`: only a
+    `run` saves its state right after taking the lock, `merge` and `archive` do not."""
     os.makedirs(rdir, exist_ok=True)
     existing = read_lock(rdir)
     holder = int(existing.get("pid", 0)) if existing else 0
     if existing and pid_alive(holder) and holder not in (os.getpid(), pid or 0):
         raise LockHeld(holder, existing.get("since", "?"))
-    write_json_atomic(lock_path(rdir), {"pid": pid or os.getpid(), "since": now_iso()})
+    if existing and pid and holder == pid:
+        return  # the child got there first
+    record = {"pid": pid or os.getpid(), "since": now_iso()}
+    if command:
+        record["cmd"] = command
+    write_json_atomic(lock_path(rdir), record)
 
 
 def release_lock(rdir: str) -> None:
@@ -483,10 +525,23 @@ def release_lock(rdir: str) -> None:
 
 
 def lock_owner_alive(rdir: str) -> Optional[int]:
-    existing = read_lock(rdir)
-    if existing and pid_alive(int(existing.get("pid", 0))):
-        return int(existing["pid"])
+    return owner_alive(read_lock(rdir))
+
+
+def owner_alive(record: Optional[dict]) -> Optional[int]:
+    """The pid of a lock record read once, when that process is alive. A caller that also
+    needs the record reads it once and asks this, so a lock taken between two reads is not
+    judged by the first one's liveness."""
+    if record and pid_alive(int(record.get("pid", 0))):
+        return int(record["pid"])
     return None
+
+
+def release_lock_if(rdir: str, record: Optional[dict]) -> None:
+    """Remove the branch lock only while it still holds `record`, the stale record the caller
+    judged: a lock another process took since is left alone."""
+    if record is not None and read_lock(rdir) == record:
+        release_lock(rdir)
 
 
 # ---- working-tree lock ------------------------------------------------------

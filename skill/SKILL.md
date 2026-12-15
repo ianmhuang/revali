@@ -96,6 +96,12 @@ something other than 4. Run it in the background if your shell tool can.
 When `run` itself returns 1 (a dirty working tree, another run in progress),
 nothing was started: report its message and fix the cause before running
 again (but see the note below).
+Some tools end every process a command started once the command returns, the
+detached run with them; `wait` then says the run
+"ended before it recorded anything". With such a tool, run
+`python "<revali dir>/revali.py" run --foreground` instead, as a background command if
+the tool has them, and read its output in place of `wait`'s: it prints the result and
+exits with the codes below.
 
 Acting on the result:
 
