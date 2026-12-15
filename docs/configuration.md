@@ -345,10 +345,11 @@ when its running count passes the budget.
 Which engine to pair with which Developer: take the Reviewer from the other vendor, as models
 of one vendor may share blind spots. That is the reason for the advice, not a measured gain.
 For a Claude Developer set `[review] engine = "agy"` and `[review] budget_tokens`; for an agy
-Developer keep the default, `engine = "claude"`. With agy for both, develop on
-`gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer, the top of the ladder. A
-`gemini-4-hydrogen` Developer gets `gemini-4-carbon`, which ran past the session limit on one
-of the two benchmark cases above.
+Developer keep the default, `engine = "claude"`. `budget_tokens = 3000000` is a value to
+start from: revali's own trials of the agy Reviewer ran with it, and it has not been tuned.
+With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer,
+the top of the ladder. A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`, which ran past
+the session limit on one of the two benchmark cases above.
 
 On agy:
 

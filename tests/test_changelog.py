@@ -349,10 +349,11 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn("Changes to documents, tests or CI alone make no release", when)
         self.assertIn(
             "A bug that can cause a wrong merge, lose data or keep revali from running does not "
-            "wait: it is released as a patch as soon as its fix is merged",
+            "wait: it is released as soon as its fix is merged, as a patch unless step 3 gives a "
+            "larger number for what else was merged since the last tag",  # PR #152 round 1 F1
             when,
         )
-        self.assertIn("The audit rule of step 2 applies to such a patch too", when)
+        self.assertIn("The audit rule of step 2 applies to such a release too", when)
 
     def test_which_number(self):
         # docs/release-rules-agy-notes AC-1

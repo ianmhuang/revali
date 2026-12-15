@@ -73,6 +73,11 @@ class Pairing(unittest.TestCase):
             text,
         )
         self.assertIn("A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`", text)
+        self.assertIn(
+            "`budget_tokens = 3000000` is a value to start from: revali's own trials of the agy "
+            "Reviewer ran with it, and it has not been tuned.",
+            text,
+        )
 
     def test_the_models_are_what_auto_picks(self):
         for author, reviewer in (

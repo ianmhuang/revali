@@ -85,8 +85,9 @@ there is used as written.
    milestone is done or about five changes a user can notice have been merged, not after
    every merge. Changes to documents, tests or CI alone make no release. A bug that can
    cause a wrong merge, lose data or keep revali from running does not wait: it is released
-   as a patch as soon as its fix is merged. The audit rule of step 2 applies to such a
-   patch too.
+   as soon as its fix is merged, as a patch unless step 3 gives a larger number for what
+   else was merged since the last tag. The audit rule of step 2 applies to such a release
+   too.
 2. At every third release, audit main with [tools/doc_audit.py](../tools/doc_audit.py), as
    above: a release is audited when neither of the two releases before it was, and the
    maintainer may audit any other release too. A high or medium
