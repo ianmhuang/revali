@@ -15,6 +15,7 @@ from typing import List, Optional, Set, Tuple
 from revali import VERSION, gitops
 from revali.config import listed_platform
 from revali.preflight import Context
+from revali.procs import ProcError
 from revali.secretscan import scan_text
 from revali.state import RunLog, State, now_iso, read_text, write_text
 
@@ -396,11 +397,12 @@ def comment_after_merge(
         number = int(issue.get("number", 0))
         path = os.path.join(logs_dir, "issue-%d-merged.md" % number)
         write_text(path, merge_comment(issue, state.pr_number, state.base, sha, subject))
-        res = gitops.gh_issue_comment(number, path, root, log.detail)
-        if res.ok:
-            log.stage("merge", "commented on issue #%d (fixed by %s)" % (number, sha[:10]))
+        try:
+            res = gitops.gh_issue_comment(number, path, root, log.detail)
+            problem = "" if res.ok else (res.text.strip()[:200] or "gh exited %d" % res.returncode)
+        except ProcError as exc:  # the PR is merged: a hung gh must not stop what follows
+            problem = str(exc)
+        if problem:
+            log.stage("merge", "warning: could not comment on issue #%d: %s" % (number, problem))
         else:
-            log.stage(
-                "merge",
-                "warning: could not comment on issue #%d: %s" % (number, res.text.strip()[:200]),
-            )
+            log.stage("merge", "commented on issue #%d (fixed by %s)" % (number, sha[:10]))

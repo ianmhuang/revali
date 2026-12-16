@@ -259,12 +259,11 @@ the exit 2 of a failed validation) until a run passes preflight on a new
 commit and counts it. A run that stops before the review (preflight, the
 refusal before detaching, `revali stop`, an unexpected error) or after a
 CHANGES_REQUESTED verdict is saved (the push of the test commit fails, the
-tree moved, the PR comment cannot be posted) neither loses nor repeats a fix
-cycle: the next run on the HEAD the reviewer left (its test commit, when it
-made one) is still refused with "nothing changed", naming the round and its
-`review-<n>.md`, and the next run on a new commit counts the cycle once. A
-test commit that was not pushed goes out with the next run that gets past
-preflight.
+tree moved) neither loses nor repeats a fix cycle: the next run on the HEAD
+the reviewer left (its test commit, when it made one) is still refused with
+"nothing changed", naming the round and its `review-<n>.md`, and the next run
+on a new commit counts the cycle once. A test commit that was not pushed goes
+out with the next run that gets past preflight.
 The exit 2 message lists what blocks and also the findings that did not
 block, with the path of `review-<n>.md` (a detached run writes it to the end
 of `logs/run.log`); the `revali wait` line carries the blocking /

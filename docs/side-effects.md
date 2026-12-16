@@ -40,8 +40,8 @@ stated.
   body: after a NEEDS_INFO or CHANGES_REQUESTED round, when validation
   starts, after a failed validation and after a passing one; and `gh pr ready
   <n>` once a validation passes, which takes the PR out of draft. A failure
-  of either is a warning in the log and the run goes on; a dry run does
-  neither
+  of either, a `gh` that times out or cannot be started included, is a
+  warning in the log and the run goes on; a dry run does neither
 - with `runner = "local"`, for each sandbox session (baseline, the
   reviewer's smoke run, validation, the base rerun): `git worktree add
   --detach` of the commit into a temporary directory, registered in your
@@ -159,7 +159,8 @@ stated.
   directory. The PR body is change.md without its `Request` section on every repository,
   private or not (the user's verbatim words stay local; Goal, acceptance
   criteria, Out of scope, Dependencies, What, Why and the status table are
-  on the PR)
+  on the PR). A comment that cannot be posted, a `gh` that times out or
+  cannot be started included, is a warning in the log and the run goes on
 - after a failed validation whose diagnosis marks a failure `cause: code`
   and `introduced_by: base` (with `[validate] issue_on`, the default): one
   `gh issue create` as the author, title `Pre-existing: <test> fails on
@@ -177,9 +178,12 @@ stated.
   branch, the branch state records it so later validations and `Fixes #n`
   at merge treat it like one revali opened, and `stats` does not count it
   as opened. Two runs listing before either has opened its issue still
-  open two. A failing `gh` call here is a warning in the log (a failed
-  listing opens the issue as before); the validation result and exit
-  code stand
+  open two. A `gh` call here that fails, times out or cannot be
+  started is a warning in the log (after a failed listing the issue is
+  opened as before); the validation result and exit code stand. A `gh issue
+  create` that timed out may have opened the issue all the same: the warning
+  says so, the call is not repeated, and a later validation that hits the
+  same failures finds the issue by its title
 - once `revali merge` has merged the PR, for every such issue that a commit
   in `<base sha>..HEAD` references with `Fixes #n`, `Closes #n` or
   `Resolves #n`, or another form of those keywords (`fix`, `fixed`, `close`,
@@ -188,7 +192,8 @@ stated.
   cause and suggested fix recorded when the issue was opened (for an issue
   reused because it was open already, the ones recorded when this PR hit
   the failure; the fix text withheld on a repository that is not private).
-  Closing the issue is left
+  A comment that fails, times out or cannot be started is a warning, and the
+  rest of the merge goes on. Closing the issue is left
   to GitHub's handling of those keywords
 - before `revali merge` waits for CI (next item): `gh pr view <n> --json title`, and
   `gh pr edit <n> --title <title>` when the title differs from change.md's;

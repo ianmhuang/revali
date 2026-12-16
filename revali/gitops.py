@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Collection, Dict, FrozenSet, List, Optional, Tuple
 
-from revali.procs import ExeNotFound, ProcError, Result, resolve, run, run_retry
+from revali.procs import ExeNotFound, ProcError, ProcTimeout, Result, resolve, run, run_retry
 
 
 class GitError(Exception):
@@ -591,6 +591,16 @@ def _gh(args: list, cwd: str, log: Logger = None, timeout: float = 120, retries:
     return run_retry(resolve("gh") + list(args), retries=retries, cwd=cwd, log=log, timeout=timeout)
 
 
+def _gh_reported(args: list, cwd: str, log: Logger = None) -> Result:
+    """`_gh` for a call whose caller takes a GhError as a warning: a gh that times out or
+    cannot be started raises one too, so it never ends the run. `args` starts with the two
+    words that name the command in the message."""
+    try:
+        return _gh(args, cwd, log)
+    except ProcError as exc:
+        raise GhError("gh %s failed: %s" % (" ".join(args[:2]), exc)) from exc
+
+
 def gh_available() -> bool:
     try:
         resolve("gh")
@@ -655,7 +665,7 @@ def gh_pr_open(branch: str, cwd: str, log: Logger = None) -> Optional[dict]:
 
 def gh_labels(cwd: str, log: Logger = None) -> List[str]:
     """The repository's label names."""
-    res = _gh(["label", "list", "--json", "name", "--limit", "200"], cwd, log)
+    res = _gh_reported(["label", "list", "--json", "name", "--limit", "200"], cwd, log)
     if not res.ok:
         raise GhError("gh label list failed: %s" % res.text.strip())
     try:
@@ -668,7 +678,7 @@ def gh_labels(cwd: str, log: Logger = None) -> List[str]:
 def gh_open_issues(cwd: str, log: Logger = None, limit: int = 200) -> List[dict]:
     """The repository's open issues, newest first: {number, title, url}. A plain listing, not
     `--search`: GitHub's search index lags, so an issue opened a moment ago may be missing."""
-    res = _gh(
+    res = _gh_reported(
         ["issue", "list", "--state", "open", "--limit", str(limit), "--json", "number,title,url"],
         cwd,
         log,
@@ -695,13 +705,19 @@ def gh_open_issues(cwd: str, log: Logger = None, limit: int = 200) -> List[dict]
 def gh_issue_create(
     title: str, body_path: str, labels: List[str], assignee: str, cwd: str, log: Logger = None
 ) -> Tuple[int, str]:
-    """`gh issue create`; (number, url) parsed from the URL gh prints."""
+    """`gh issue create`; (number, url) parsed from the URL gh prints. A call that timed out
+    may have reached GitHub, so the error says so and nothing here repeats it."""
     args = ["issue", "create", "--title", title, "--body-file", body_path]
     for label in labels:
         args += ["--label", label]
     if assignee:
         args += ["--assignee", assignee]
-    res = _gh(args, cwd, log)
+    try:
+        res = _gh_reported(args, cwd, log)
+    except GhError as exc:
+        if isinstance(exc.__cause__, ProcTimeout):
+            raise GhError("the issue may have been opened all the same: %s" % exc) from exc
+        raise
     if not res.ok:
         raise GhError("gh issue create failed: %s" % res.text.strip())
     url = res.stdout.strip().splitlines()[-1] if res.stdout.strip() else ""

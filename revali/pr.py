@@ -318,38 +318,39 @@ def pr_body(ctx: Context, state: Optional[State]) -> str:
     return body + "\n"
 
 
+def _gh_problem(ctx: Context, args: List[str], log: Optional[RunLog]) -> str:
+    """Run a gh command that only reports a result: "" when it worked, else why it did not. A
+    gh that times out or cannot be started is a failure like any other, so the run keeps the
+    result it was reporting."""
+    try:
+        res = run_retry(resolve("gh") + args, cwd=ctx.repo_root, log=_log(log), timeout=120)
+    except ProcError as exc:
+        return str(exc)
+    return "" if res.ok else (res.text.strip()[:200] or "gh exited %d" % res.returncode)
+
+
 def update_body(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> None:
     if ctx.dry_run or not state.pr_number:
         return
     path = os.path.join(ctx.logs, "pr-body.md")
     write_text(path, pr_body(ctx, state))
-    res = run_retry(
-        resolve("gh") + ["pr", "edit", str(state.pr_number), "--body-file", path],
-        cwd=ctx.repo_root,
-        log=_log(log),
-        timeout=120,
-    )
-    if not res.ok and log:
-        log.stage("pr", "warning: could not update the PR body: %s" % res.text.strip()[:200])
+    problem = _gh_problem(ctx, ["pr", "edit", str(state.pr_number), "--body-file", path], log)
+    if problem and log:
+        log.stage("pr", "warning: could not update the PR body: %s" % problem)
 
 
 def mark_ready(ctx: Context, state: State, log: Optional[RunLog]) -> None:
     """Draft -> ready for review, once validation passed."""
     if ctx.dry_run or not state.pr_number:
         return
-    res = run_retry(
-        resolve("gh") + ["pr", "ready", str(state.pr_number)],
-        cwd=ctx.repo_root,
-        log=_log(log),
-        timeout=120,
-    )
+    problem = _gh_problem(ctx, ["pr", "ready", str(state.pr_number)], log)
     if log:
         log.stage(
             "pr",
             (
-                "PR #%d marked ready" % state.pr_number
-                if res.ok
-                else "warning: gh pr ready failed: %s" % res.text.strip()[:200]
+                "warning: gh pr ready failed: %s" % problem
+                if problem
+                else "PR #%d marked ready" % state.pr_number
             ),
         )
 
@@ -373,18 +374,11 @@ def post_comment(
     write_text(path, body)
     state.pending_effect = "comment:" + name
     state.save(rdir)
-    res = run_retry(
-        resolve("gh") + ["pr", "comment", str(state.pr_number), "--body-file", path],
-        cwd=ctx.repo_root,
-        log=_log(log),
-        timeout=120,
-    )
+    problem = _gh_problem(ctx, ["pr", "comment", str(state.pr_number), "--body-file", path], log)
     state.pending_effect = ""
     state.save(rdir)
-    if not res.ok:
+    if problem:
         if log:
-            log.stage(
-                "pr", "warning: could not post comment %s: %s" % (name, res.text.strip()[:200])
-            )
+            log.stage("pr", "warning: could not post comment %s: %s" % (name, problem))
         return False
     return True
