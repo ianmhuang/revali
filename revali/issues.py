@@ -251,11 +251,13 @@ def opened_count(state: State) -> int:
 
 
 def maybe_open(
-    ctx: Context, state: State, rdir: str, outcome, log: Optional[RunLog]
+    ctx: Context, state: State, rdir: str, outcome, log: Optional[RunLog], uncertain: Set[str]
 ) -> Optional[IssueRef]:
     """Open the issue for a failed validation when its diagnosis warrants one. Every failure
     here is a warning in the log: the validation's result stands whatever happens to the
-    issue."""
+    issue. `uncertain` holds the titles whose `gh issue create` timed out in this validation
+    and is added to here: such an issue may exist, so another platform with the same failures
+    reuses it when the listing shows it and opens none when it does not."""
     cfg = ctx.cfg.validate
     if ctx.dry_run or not cfg.issue_on or not outcome.diagnosis or not state.pr_number:
         return None
@@ -280,7 +282,8 @@ def maybe_open(
     from revali.pr import is_public
 
     withhold = is_public(ctx)
-    found = open_elsewhere(ctx, title(tests, ctx.base), log)
+    wanted = title(tests, ctx.base)
+    found = open_elsewhere(ctx, wanted, log)
     if found is not None:
         number, url = int(found.get("number", 0)), str(found.get("url", ""))
         _record(state, outcome, number, url, tests, withhold, found=True)
@@ -292,6 +295,15 @@ def maybe_open(
                 "(%s): %s" % (on, number, ", ".join(tests), url),
             )
         return IssueRef(number, url, existing=True)
+    if wanted in uncertain:
+        if log:
+            log.stage(
+                "validate",
+                "warning: no issue opened for the pre-existing failure%s (%s): an earlier "
+                "attempt in this validation timed out and may have opened it"
+                % (on, ", ".join(tests)),
+            )
+        return None
 
     body = render_body(ctx, state, outcome, failures, withhold)
     hits = scan_text(body, label="issue")
@@ -323,7 +335,7 @@ def maybe_open(
     state.save(rdir)
     try:
         number, url = gitops.gh_issue_create(
-            title(tests, ctx.base),
+            wanted,
             body_path,
             labels,
             assignee,
@@ -331,6 +343,8 @@ def maybe_open(
             log.detail if log else None,
         )
     except gitops.GhError as exc:
+        if isinstance(exc, gitops.GhUncertain):
+            uncertain.add(wanted)
         state.pending_effect = ""
         state.save(rdir)
         if log:

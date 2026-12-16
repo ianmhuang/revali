@@ -6,10 +6,12 @@ import unittest
 from contextlib import contextmanager
 from unittest import mock
 
-from revali import EXIT_OK, gitops, pr
+from revali import EXIT_ACTION, EXIT_OK, gitops, pr
 from revali.procs import ExeNotFound, ProcTimeout
 from revali.state import State
 from tests.helpers import ROOT, claude_entry, run_cli
+from tests.test_every_platform import PlatformCase
+from tests.test_every_platform import diagnosis as platform_diagnosis
 from tests.test_issues import REVALI_LOG, IssueCase
 
 HUNG = ProcTimeout("timed out after 120s: gh")
@@ -157,6 +159,57 @@ class CreatingTheIssue(TimeoutCase):
         self.assertNotIn("may have been opened", self.read(REVALI_LOG))
 
 
+class TwoPlatforms(PlatformCase):
+    """PR #153 round 1 F1: both platforms fail on the same bug of the base."""
+
+    def both_fail(self):
+        self.platforms()
+        labels = ("validate-r1-linux", "validate-r1-windows", "base-r1-linux", "base-r1-windows")
+        self.runner_scenario({"default": 0, "results": {n: {"new_test": 1} for n in labels}})
+        self.claude(
+            claude_entry(),
+            claude_entry(platform_diagnosis("base"), write_tests=False),
+            claude_entry(platform_diagnosis("base"), write_tests=False),
+        )
+        code, out = self.go()
+        self.assertEqual(code, EXIT_ACTION, out)
+        return [p["issue"] for p in self.state().validations[0]["platforms"]], out
+
+    def test_a_create_that_timed_out_is_not_tried_for_the_second(self):
+        with gh_raises(HUNG, "issue", "create") as raised:
+            issues, out = self.both_fail()
+        self.assertEqual(len(raised), 1)
+        self.assertEqual(issues, [0, 0])
+        self.assertIn("warning: no issue opened for the pre-existing failure on windows", out)
+
+    def test_nor_when_the_listing_hangs_too(self):
+        with gh_raises(HUNG, "issue") as raised:
+            issues, _ = self.both_fail()
+        self.assertEqual(len([c for c in raised if "create" in c]), 1)
+        self.assertEqual(issues, [0, 0])
+
+    def test_the_second_reuses_the_issue_the_listing_shows(self):
+        opened = {"number": 41, "url": "https://x/issues/41"}
+        real = gitops.gh_open_issues
+        with gh_raises(HUNG, "issue", "create") as raised:
+
+            def listing(*args, **kwargs):
+                if not raised:
+                    return real(*args, **kwargs)
+                argv = raised[0]
+                return [{**opened, "title": argv[argv.index("--title") + 1]}]
+
+            with mock.patch.object(gitops, "gh_open_issues", side_effect=listing):
+                issues, _ = self.both_fail()
+        self.assertEqual(len(raised), 1)
+        self.assertEqual(issues, [0, 41])
+
+    def test_a_create_that_never_started_is_tried_for_the_second(self):
+        with gh_raises(MISSING, "issue", "create") as raised:
+            self.both_fail()
+        self.assertEqual(len(raised), 2)
+
+
 class AfterTheMerge(TimeoutCase):
     def test_the_issue_comment(self):  # AC-6
         self.fail_run()
@@ -194,6 +247,8 @@ class Docs(unittest.TestCase):
             "included, is a warning in the log",
             "A `gh` call here that fails, times out or cannot be started is a warning in the log",
             "A `gh issue create` that timed out may have opened the issue all the same",
+            "another platform of the same validation with the same failures reuses that issue "
+            "when the listing shows it and opens none when it does not",
             "A comment that fails, times out or cannot be started is a warning, and the rest of "
             "the merge goes on",
         ):

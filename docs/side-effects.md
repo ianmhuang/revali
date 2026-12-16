@@ -182,8 +182,9 @@ stated.
   started is a warning in the log (after a failed listing the issue is
   opened as before); the validation result and exit code stand. A `gh issue
   create` that timed out may have opened the issue all the same: the warning
-  says so, the call is not repeated, and a later validation that hits the
-  same failures finds the issue by its title
+  says so, and another platform of the same validation with the same
+  failures reuses that issue when the listing shows it and opens none when
+  it does not. A later validation lists the open issues again
 - once `revali merge` has merged the PR, for every such issue that a commit
   in `<base sha>..HEAD` references with `Fixes #n`, `Closes #n` or
   `Resolves #n`, or another form of those keywords (`fix`, `fixed`, `close`,

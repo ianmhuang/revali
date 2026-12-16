@@ -82,10 +82,13 @@ class StoppedAfterTheVerdict(OwedCase):
         self.assertEqual(state.head_sha, commit)
         self.assert_owed_then_counted_once(commit)
 
-    def test_the_pr_comment_cannot_be_posted(self):
+    def test_an_unexpected_stop_after_the_push(self):
+        # a gh that fails or hangs there is a warning (tests/test_gh_timeouts.py); this is any
+        # other stop between the push of the test commit and the end of the round
+        full = Stop(EXIT_ERROR, "the comment's file cannot be written")
         state, commit = self.stopped_round(
-            mock.patch("revali.pr.post_comment", side_effect=Stop(EXIT_ERROR, "gh is down")),
-            "gh is down",
+            mock.patch("revali.pr.post_comment", side_effect=full),
+            "the comment's file cannot be written",
         )
         self.assertTrue(state.fix_due)
         self.assert_owed_then_counted_once(commit)

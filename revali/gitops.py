@@ -18,6 +18,10 @@ class GhError(Exception):
     pass
 
 
+class GhUncertain(GhError):
+    """A gh call that timed out: GitHub may have done what it asked all the same."""
+
+
 Logger = Optional[Callable[[str], None]]
 
 
@@ -706,7 +710,7 @@ def gh_issue_create(
     title: str, body_path: str, labels: List[str], assignee: str, cwd: str, log: Logger = None
 ) -> Tuple[int, str]:
     """`gh issue create`; (number, url) parsed from the URL gh prints. A call that timed out
-    may have reached GitHub, so the error says so and nothing here repeats it."""
+    may have reached GitHub: that is a GhUncertain, and nothing here repeats it."""
     args = ["issue", "create", "--title", title, "--body-file", body_path]
     for label in labels:
         args += ["--label", label]
@@ -716,7 +720,7 @@ def gh_issue_create(
         res = _gh_reported(args, cwd, log)
     except GhError as exc:
         if isinstance(exc.__cause__, ProcTimeout):
-            raise GhError("the issue may have been opened all the same: %s" % exc) from exc
+            raise GhUncertain("the issue may have been opened all the same: %s" % exc) from exc
         raise
     if not res.ok:
         raise GhError("gh issue create failed: %s" % res.text.strip())
