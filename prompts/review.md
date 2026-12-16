@@ -77,7 +77,10 @@ $bounce_section
 - `low`: clarity, naming, simplification.
 
 `high` and `medium` findings of kind `correctness` or `security` block the
-merge; `convention` blocks only at `high`; `low` never blocks. Out-of-scope
+merge; `convention` blocks only at `high`; `low` never blocks. Whatever the
+findings say, a `test_changes` or `dependencies_changed` entry with
+`justified: false` blocks too, and so does an AC that is neither in a `covers`
+list nor in `not_testable` with a reason. Out-of-scope
 improvement ideas go to `suggestions`, not `findings`.
 
 ## Tests you must write ($tests_required)
