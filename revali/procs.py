@@ -104,11 +104,14 @@ def run(
 ) -> Result:
     """Run a command to completion. Never raises on non-zero exit; raises on timeout, and with
     `cancel`, ProcCancelled once another thread sets it (the command is stopped first)."""
+    if cancel is not None:
+        # run_stream sends the input from a thread of its own. Retrying communicate() to look
+        # at the event does not: on POSIX, Python 3.11 and 3.12 stop sending what is left of
+        # the input once a call has timed out, and never close the pipe.
+        return run_stream(cmd, lambda line: False, cwd, timeout, env, input_text, log, cancel)
     start = time.monotonic()
     if log:
         log("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
-    if cancel is not None:
-        return _run_cancellable(cmd, cwd, timeout, env, input_text, log, cancel, start)
     try:
         proc = subprocess.run(
             [str(c) for c in cmd],
@@ -147,97 +150,6 @@ CANCEL_GRACE_S = 5.0
 CANCEL_REAP_S = 5.0
 
 
-def _run_cancellable(cmd, cwd, timeout, env, input_text, log, cancel, start) -> Result:
-    """`run` for a command another thread may stop. The child is not put in a session of its
-    own, so `revali stop` (which kills the run's process group on POSIX) still reaches it. For
-    the same reason a cancel ends the child itself on POSIX, and the whole tree on Windows
-    (taskkill /T)."""
-    if cancel.is_set():
-        raise ProcCancelled("cancelled before it started: %s" % cmd[0])
-    try:
-        proc = subprocess.Popen(
-            [str(c) for c in cmd],
-            cwd=cwd,
-            env=child_env(env),
-            stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            **_no_window(),
-        )
-    except OSError as exc:  # not found, not executable, a bad format: it did not start
-        raise ExeNotFound("cannot execute %s: %s" % (cmd[0], exc)) from exc
-    deadline = None if timeout is None else start + timeout
-    pending_input = input_text
-    while True:
-        wait = CANCEL_POLL_S
-        if deadline is not None:
-            wait = max(0.0, min(wait, deadline - time.monotonic()))
-        try:
-            # the input goes with the first call; a retried communicate() keeps feeding it
-            stdout, stderr = proc.communicate(input=pending_input, timeout=wait)
-            break
-        except subprocess.TimeoutExpired:
-            pending_input = None
-        if cancel.is_set():
-            _stop(proc)
-            if log:
-                log("  -> cancelled after %.1fs" % (time.monotonic() - start))
-            raise ProcCancelled("cancelled: %s" % cmd[0])
-        if deadline is not None and time.monotonic() >= deadline:
-            _stop(proc)
-            raise ProcTimeout("timed out after %ss: %s" % (timeout, cmd[0]))
-    res = Result(
-        cmd=list(cmd),
-        returncode=proc.returncode,
-        stdout=stdout or "",
-        stderr=stderr or "",
-        duration=time.monotonic() - start,
-    )
-    if log:
-        log("  -> exit %d in %.1fs" % (res.returncode, res.duration))
-    return res
-
-
-def _stop(proc: subprocess.Popen) -> None:
-    """End a child started by _run_cancellable and reap it. On POSIX that takes bounded time
-    even when a descendant that outlives the child holds its stdout / stderr open: the pipes
-    are given up rather than read to their end. On Windows the bound comes from the tree kill;
-    a process outside that tree holding the pipes keeps only the daemon reader threads busy."""
-    if os.name == "nt":
-        kill_tree(proc.pid)
-    else:
-        proc.terminate()
-    try:
-        proc.communicate(timeout=CANCEL_GRACE_S)
-        return
-    except subprocess.TimeoutExpired:
-        pass
-    proc.kill()
-    try:
-        proc.communicate(timeout=CANCEL_REAP_S)
-        return
-    except subprocess.TimeoutExpired:
-        pass
-    if os.name != "nt":
-        # POSIX reads the pipes on this thread, so closing them ends the reading. On Windows
-        # communicate() reads them on daemon threads that hold each pipe's lock while they
-        # block; a close from here would wait for that lock, so the pipes are left to those
-        # threads, which end with the last process holding them (PR #55 round 2 F8).
-        for pipe in (proc.stdin, proc.stdout, proc.stderr):
-            if pipe is not None:
-                try:
-                    pipe.close()
-                except OSError:
-                    pass
-    try:
-        proc.wait(timeout=CANCEL_REAP_S)
-    except subprocess.TimeoutExpired:
-        pass
-
-
 def run_stream(
     cmd: list,
     on_line: Callable[[str], bool],
@@ -251,9 +163,10 @@ def run_stream(
     """`run` for a command whose standard output is read line by line while it runs:
     `on_line(line)` gets each line without its ending and returns True to stop the command,
     which then ends with `stopped` set. A timeout raises ProcTimeout and a set `cancel`
-    ProcCancelled, as `run` does, also while a command whose standard output has closed runs
-    on; either error carries the output read so far in its `stdout` and `stderr`. Any other
-    exception (the callback's own, an interrupt) ends the command before it propagates."""
+    ProcCancelled, also while a command whose standard output has closed runs on; either error
+    carries the output read so far in its `stdout` and `stderr`. Any other exception (the
+    callback's own, an interrupt) ends the command before it propagates. `run` with `cancel`
+    is this function with a callback that never stops the command."""
     start = time.monotonic()
     if log:
         log("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
@@ -350,7 +263,7 @@ def run_stream(
                     _end(proc, threads)
                     break
             check()
-        while proc.poll() is None:  # its stdout closed but it runs on: wait as `run` does
+        while proc.poll() is None:  # its stdout closed but it runs on
             try:
                 proc.wait(timeout=poll_wait())
             except subprocess.TimeoutExpired:
@@ -382,8 +295,10 @@ def run_stream(
 
 
 def _close(proc: subprocess.Popen, threads: list) -> None:
-    """Close a `run_stream` child's pipes once no reader thread holds them; a reader still
-    blocked (a descendant keeps a pipe open on Windows) keeps its pipe, as `_stop` does."""
+    """Close a `run_stream` child's pipes once no thread holds them. A thread still blocked
+    (a descendant that outlives the child keeps a pipe open) holds that pipe's lock, which a
+    close from here would wait for, so the pipes are left to the daemon threads, which end with
+    the last process holding them (PR #55 round 2 F8)."""
     if any(t.is_alive() for t in threads):
         return
     for pipe in (proc.stdin, proc.stdout, proc.stderr):
@@ -395,9 +310,10 @@ def _close(proc: subprocess.Popen, threads: list) -> None:
 
 
 def _end(proc: subprocess.Popen, threads: list) -> None:
-    """Stop a `run_stream` child: the whole tree on Windows, the child itself on POSIX (as
-    `_stop` does), killed outright after the grace period; then give its reader threads a
-    bounded time to see the pipes close."""
+    """Stop a `run_stream` child, killed outright after the grace period; then give its
+    threads a bounded time to see the pipes close. On Windows the whole tree is stopped
+    (taskkill /T). On POSIX only the child itself: it is not put in a session of its own, so
+    that `revali stop`, which kills the run's process group, still reaches it."""
     if proc.poll() is None:
         if os.name == "nt":
             kill_tree(proc.pid)
