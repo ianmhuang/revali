@@ -5,7 +5,7 @@ import string
 import threading
 import time
 from dataclasses import dataclass, field, replace
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Set
 
 from revali import EXIT_ERROR, engines, gitops
 from revali.config import PlatformCfg, listed_platform
@@ -410,6 +410,7 @@ def run_validation(
         for tag in tags
     ]
     round_no = max(1, len(state.rounds))
+    uncertain: Set[str] = set()  # titles of issues whose creation timed out
     for part in parts:
         if part.result != FAIL:
             continue
@@ -418,7 +419,7 @@ def run_validation(
         if not ctx.dry_run:
             others = [p for p in parts if p is not part]
             _diagnose(ctx, state, rdir, failed, part, log, others)
-            part.issue = maybe_open(ctx, state, rdir, part, log)
+            part.issue = maybe_open(ctx, state, rdir, part, log, uncertain)
     outcome = _whole(parts)
     outcome.section_md = render_section(ctx, outcome)
     path = os.path.join(rdir, "tests.md")
