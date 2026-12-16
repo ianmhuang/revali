@@ -169,9 +169,10 @@ with every earlier run. It counts what the first one counts, and two kinds of fi
 - a finding whose text names a line of the expected range itself, without the margin: the
   reviewer reported two places in one finding and gave the line of the other one. In a
   finding on the expected file `line 267`, `lines 260-270` and `lines 267 and 552` count,
-  unless the text ties the number to another file (`merge.py line 267`, `line 267 of
-  merge.py`); `path:267` with the expected file's path, or the end of it, counts in a finding
-  on any file. A bare number does not count.
+  unless the text ties the number to another file (`merge.py line 267`, `merge.py: line
+  267`, `merge.py line 12 and line 267`, `line 267 of merge.py`); `path:267` with the
+  expected file's path, or the end of it, counts in a finding on any file. A bare number
+  does not count.
 
 Strict and loose mean the same there, and the strongest matching finding is taken.
 `results.json` has it per case (`wider_outcome`, `wider_finding`) and in the summary

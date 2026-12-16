@@ -288,18 +288,23 @@ def wider(case: Case, data: dict, margin: int) -> Optional[dict]:
 # a file name as a finding's text writes one; a dotted name that is not a file
 # (`LocalRunner.run`) must not take the line number after it
 _FILE = (
-    r"[\w./\\-]*\w\.(?:bash|bat|cc|cfg|cmake|conf|cpp|css|cxx|c|go|hpp|html|hxx|h|ini|java|json"
-    r"|js|jsx|lock|lua|md|mk|ps1|py|rs|rst|service|sh|sql|toml|tsx|ts|txt|xml|yaml|yml)\b"
+    r"(?<![\w./\\-])[\w./\\-]*(?:\b(?:Makefile|Dockerfile)|\w\.(?:bash|bat|cc|cfg|cmake|conf|cpp"
+    r"|css|cxx|c|go|hpp|html|hxx|h|ini|java|json|js|jsx|lock|lua|md|mk|ps1|py|rb|rs|rst|service"
+    r"|sh|sql|toml|tsx|ts|txt|xml|yaml|yml))\b"
 )
-_SPAN = r"\d+(?:\s*[-\u2013]\s*\d+)?"
+_SPAN = r"\d+(?:(?:\s*[-\u2013]\s*|\s+to\s+)\d+)?"
 # `path:N`, `path:N-M`
-_PATH_LINE = re.compile(r"([\w./\\-]+)`?:(%s)" % _SPAN)
-# `line N`, `lines N-M`, `lines N, M and K`, with the file it is tied to when the text names
-# one right before it (`merge.py (line N)`) or right after it (`line N of merge.py`)
+_PATH_LINE = re.compile(r"(?<![\w./\\-])([\w./\\-]+)`?:(%s)" % _SPAN)
+# `line N`, `lines N-M`, `lines N, M and K`, `line N and line M`, with the file the text ties
+# them to right before (`merge.py (line N)`, `merge.py: line N`, `merge.py:K and line N`) or
+# right after (`line N of merge.py`)
 _LINES = re.compile(
-    r"(?:(?P<before>%s)[`'\"*]*(?:s\b)?[\s,(]*(?:(?:at|on|near)\s+)?)?"
-    r"\blines?\s+(?P<spans>%s(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s*/\s*|\s+(?:and|or|to)\s+)%s)*)"
-    r"(?:\s+(?:of|in)\s+[`'\"*]*(?P<after>%s))?" % (_FILE, _SPAN, _SPAN, _FILE),
+    r"(?:(?P<before>{file})"
+    r"(?:`?:{span}[`'\"*]*(?:\s*,?\s*(?:and|or)\s+|[\s,(]+)|[`'\"*]*(?:s\b)?[\s,(:]*)"
+    r"(?:(?:at|on|near)\s+)?)?"
+    r"\b(?P<lines>lines?\s+{span}"
+    r"(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s*/\s*|\s+(?:and|or)\s+)(?:lines?\s+)?{span})*)"
+    r"(?:\s+(?:of|in)\s+[`'\"*]*(?P<after>{file}))?".format(file=_FILE, span=_SPAN),
     re.IGNORECASE,
 )
 
@@ -314,11 +319,16 @@ def names_expected(text: str, case: Case, on_file: bool) -> bool:
     if not on_file:
         return False
     for m in _LINES.finditer(text):
-        tied = m["before"] or m["after"]
-        if tied and not _is_expected_file(tied, case):
-            continue
-        if any(_in_range(span, case) for span in re.findall(_SPAN, m["spans"])):
-            return True
+        groups = re.split(r"\blines?\s+", m["lines"], flags=re.IGNORECASE)[1:]
+        for i, group in enumerate(groups):
+            # `runners.py line 267 and line 12 of merge.py`: the file after the list takes its
+            # last `line`, the one before it the others
+            last = i == len(groups) - 1
+            tied = (m["after"] or m["before"]) if last else (m["before"] or m["after"])
+            if tied and not _is_expected_file(tied, case):
+                continue
+            if any(_in_range(span, case) for span in re.findall(_SPAN, group)):
+                return True
     return False
 
 
