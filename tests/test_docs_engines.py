@@ -53,20 +53,22 @@ class Ladder(unittest.TestCase):
 
 class Pairing(unittest.TestCase):
     """docs/release-rules-agy-notes AC-6: which engine reviews which Developer, and the models
-    `auto` picks when agy does both"""
+    `auto` picks when agy does both. docs/agy-reviewer-fallback changed the advice: Claude
+    reviews, agy is the fallback"""
 
     def test_the_recommendation(self):
         text = flat(raw("docs", "configuration.md"))
         self.assertIn(
-            "take the Reviewer from the other vendor, as models of one vendor may share blind "
-            "spots. That is the reason for the advice, not a measured gain.",
+            'Which engine for the Reviewer: keep the default, `engine = "claude"`, whichever tool '
+            "the Developer is. agy is the fallback for when Claude is not available: its usage "
+            "limit is reached, or there is no Claude login. revali does not switch to it by "
+            'itself: set `[review] engine = "agy"` and `[review] budget_tokens`. The diagnosis '
+            'runs on an engine of its own, so set `[validate] engine = "agy"` and `[validate] '
+            "budget_tokens` too, or it stays on Claude.",
             text,
         )
-        self.assertIn(
-            'For a Claude Developer set `[review] engine = "agy"` and `[review] budget_tokens`; '
-            'for an agy Developer keep the default, `engine = "claude"`.',
-            text,
-        )
+        self.assertIn("To go back to Claude, set both `budget_tokens` to 0 again", text)
+        self.assertNotIn("take the Reviewer from the other vendor", text)
         self.assertIn(
             "With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` "
             "Reviewer",
@@ -78,6 +80,34 @@ class Pairing(unittest.TestCase):
             "Reviewer ran with it, and it has not been tuned.",
             text,
         )
+
+    def test_the_evidence_and_its_limits(self):
+        text = flat(raw("docs", "configuration.md"))
+        for part in (
+            "one comparison (2026-12-16, `PROMPT_VERSION` 29, effort `high`, the ten public cases",
+            "| `claude-fable-5-2` | 1 | 9 |",
+            "| `gemini-4-neon` | 3 | 7, 5 and 5 |",
+            "The 12 other medium or high findings of neon's first run were checked against the "
+            "code and none was false",
+            "Every case is a bug a Claude Reviewer found first, which favours Claude.",
+            "A Claude model read every answer, so the counts are not the tool's scores",
+            "ten cases and a single Claude run, and the reader was a Claude model, not a person",
+            "counted that way neon has 8, 6 and 6",
+        ):
+            with self.subTest(part=part):
+                self.assertIn(part, text)
+
+    def test_the_readme_calls_agy_the_fallback(self):
+        rows = [ln for ln in raw("README.md").splitlines() if ln.startswith("| Reviewer and")]
+        self.assertEqual(len(rows), 1)
+        claude, agy = [c.strip() for c in rows[0].strip("|").split("|")][1:]
+        self.assertIn("the default", claude)
+        self.assertIn("as the fallback when Claude is not available", agy)
+        self.assertIn("(docs/configuration.md)", agy)
+
+    def test_the_bench_readme_says_which_wordings_count(self):
+        text = flat(raw("bench", "README.md"))
+        self.assertIn("Only the wordings listed here are recognised.", text)
 
     def test_the_models_are_what_auto_picks(self):
         for author, reviewer in (

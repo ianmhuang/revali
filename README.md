@@ -20,7 +20,7 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | | Claude Code | agy |
 |---|---|---|
 | Developer: writes the code, starts `/revali` | yes; `revali init --author claude` | yes; `revali init --author agy`; it runs `revali run --foreground`, as agy on Windows ends the detached run ([docs/workflow.md](docs/workflow.md#installing-revali)) |
-| Reviewer and diagnosis (`[review]` and `[validate] engine`) | yes; `"claude"`, the default | yes; `"agy"`, logged in once (checked on Windows and Linux, not on macOS) and with `budget_tokens` set ([docs/configuration.md](docs/configuration.md)) |
+| Reviewer and diagnosis (`[review]` and `[validate] engine`) | yes; `"claude"`, the default | yes, as the fallback when Claude is not available: it caught fewer known bugs ([the comparison](docs/configuration.md)); `"agy"`, logged in once (checked on Windows and Linux, not on macOS) and with `budget_tokens` set ([docs/configuration.md](docs/configuration.md)) |
 | An API key when the usage limit is hit | yes, off by default (`[engines.claude] api_key_env`) | no |
 
 **What it does.**
