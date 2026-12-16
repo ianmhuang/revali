@@ -4,8 +4,8 @@ Where the Validator runs the existing suite and the Reviewer's tests, and
 what the three runners need.
 
 `[validate.linux] runner = "wsl"` clones the branch into the WSL distro's own
-filesystem (`sandbox_dir`, default
-`~/.revali/sandbox/<repo>/<branch>-<key>/<label>/`, where `<repo>` is the
+filesystem, at `<sandbox_dir>/<repo>/<branch>-<key>/<label>/` (`sandbox_dir`
+defaults to `~/.revali/sandbox`; `<repo>` is the
 checkout's directory name, `<branch>` is the run's branch with `/` written
 as `__` and any other character outside `[A-Za-z0-9._-]` as `_`, and `<key>`
 is 8 hex characters derived from the checkout's real path and the exact
@@ -56,9 +56,11 @@ PASS / FAIL result; when it cannot produce a result (`setup` or `build`
 failing on base, a sandbox error, a timeout) `tests.md` records it as
 unavailable and the run goes on. It does not happen when the existing
 suite (`test`) is what failed, or when the reviewer wrote no test file.
-Every sandbox session's wall time appears in the log line that
-reports its result and, with the per-stage times, in the run's final
-`run: timing` line. The distro needs git, bash, coreutils `timeout` and
+The wall time of a sandbox session that returned a result appears in the log line that
+reports the result and, with the per-stage times, in the run's final
+`run: timing` line; a validation that stopped at `setup` or `build` has it in
+`run: timing` only. A session that a sandbox error ended is not timed, except a
+base rerun. The distro needs git, bash, coreutils `timeout` and
 whatever `setup` installs; on
 Ubuntu 24.04 that means `python3-venv` and `python3-pip` for a Python project.
 The WSL service itself sometimes fails a call for a while
@@ -144,7 +146,9 @@ the order the step wrote them, as the wsl and ssh step logs do, so the end of a 
 log, and the last 200 lines the diagnosis session reads, are what the step printed last.
 The order is that of the writes reaching the pipe: a program that buffers one stream
 (Python's standard output, when it is not a terminal and not flushed) shows that stream's
-lines when its buffer is written, as in the wsl and ssh logs.
+lines when its buffer is written, as in the wsl and ssh logs. A step that times out under
+the local runner leaves none of its output in the log, which then has the command and
+`(exit -1, timed out)` only; the wsl and ssh logs keep what it had printed.
 
 `runner = "ssh"` with `host = "<destination>"` does the same as `wsl` on a Linux
 host reached over ssh (a Windows host only with bash as its ssh shell; see
@@ -173,7 +177,10 @@ temp directory, the `<label>-extra` directory and the ssh runner's
 host. A cleanup that fails is logged, naming what is left for you to delete,
 and never changes the session's result: the report, or the error that ended
 the session, stands. A file held open on Windows (an antivirus scan, an
-editor) is the usual cause.
+editor) is the usual cause. The wsl runner's clone is the exception: the
+sandbox script removes it itself, and when that fails, or the script was
+killed first, the clone stays under `sandbox_dir` in the distro and the log
+does not name it; the error, if there was one, is in `<label>-script.log`.
 
 ## Verification record
 

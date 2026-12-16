@@ -5,17 +5,23 @@ GitHub repositories. An independent AI session reviews the branch against its
 acceptance criteria and writes the acceptance tests, a sandbox runs them with
 the existing suite, and the merge waits for the result. Three roles take part.
 
-- **Developer**: the authoring session (Claude Code, agy, or you). Writes the
-  acceptance criteria before the code, gets them approved and implements; the
-  user then asks for the review (`/revali`).
-- **Reviewer**: an independent headless session revali spawns. Reviews the
-  diff against the acceptance criteria and writes the acceptance tests. It
-  does not run them.
+- **Developer**: the authoring session (Claude Code, agy, or you). Writes the acceptance criteria before
+  the code, gets them approved and implements; the user then asks for the review (`/revali`).
+- **Reviewer**: an independent headless session revali spawns. Reviews the diff against the acceptance
+  criteria and writes the acceptance tests. It does not run them.
 - **Validator**: a sandbox run of the existing suite plus the Reviewer's
   tests. When the Reviewer's tests fail, they run again on the base tip
   (`[validate] rerun_on_base`), and on any failure a diagnosis session reads the output and says whether the code, the
   test, or the environment is at fault, and whether the branch or the base
   introduced it; a bug the base already had gets a GitHub issue.
+
+**Claude Code and agy.** Both are supported, in either role; agy is the Antigravity CLI (Gemini models).
+
+| | Claude Code | agy |
+|---|---|---|
+| Developer: writes the code, starts `/revali` | yes; `revali init --author claude` | yes; `revali init --author agy`; it runs `revali run --foreground`, as agy on Windows ends the detached run ([docs/workflow.md](docs/workflow.md#installing-revali)) |
+| Reviewer and diagnosis (`[review]` and `[validate] engine`) | yes; `"claude"`, the default | yes; `"agy"`, logged in once (checked on Windows and Linux, not on macOS) and with `budget_tokens` set ([docs/configuration.md](docs/configuration.md)) |
+| An API key when the usage limit is hit | yes, off by default (`[engines.claude] api_key_env`) | no |
 
 **What it does.**
 
@@ -37,18 +43,14 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](bench/README.md) |
 | An audit of every document against the code every third release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
 
-**Why separate sessions.** Each role runs in its own session with its own inputs, so nobody
-grades their own work: the Reviewer gets change.md (the request, the acceptance criteria and
-the Developer's What and Why), the diff and the documents the diff concerns, not the
-Developer's session; in a re-review it also gets the Developer's response to the previous
-round; the Validator is a test run, not an opinion; and the diagnosis session gets change.md,
-tests.md, the Reviewer's test files, the `[validate] guard_tests` files that ran with them,
-the failing step's output, the base rerun and the other platforms' outcomes, with read-only
-access to the repository, but neither the Developer's session nor the Reviewer's. The models
-can differ by tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine
-seam, by vendor (`claude` and `agy` exist today). Fresh context removes the author's bias toward
-its own change, not the blind spots the models share, which is why `revali stats` tracks the
-first-try pass rate. The full argument is in [docs/workflow.md](docs/workflow.md).
+**Why separate sessions.** Each role runs in its own session with its own inputs, so nobody grades their own work: the Reviewer gets change.md (the
+request, the acceptance criteria and the Developer's What and Why), the diff and the documents the diff concerns, not the Developer's session; in a
+re-review it also gets the Developer's response to the previous round; the Validator is a test run, not an opinion; and the diagnosis session gets
+change.md, tests.md, the Reviewer's test files, the `[validate] guard_tests` files that ran with them, the failing step's output, the base rerun and
+the other platforms' outcomes, with read-only access to the repository, but neither the Developer's session nor the Reviewer's. The models can differ
+by tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine seam, by vendor (`claude` and `agy` exist today). Fresh context
+removes the author's bias toward its own change, not the blind spots the models share, which is why `revali stats` tracks the first-try pass rate. The
+full argument is in [docs/workflow.md](docs/workflow.md).
 
 ```mermaid
 sequenceDiagram
@@ -108,15 +110,13 @@ A sandbox `setup` or `build` failure is exit 1 (environment), not a FAIL verdict
 | Reviewer | revali, on `/revali` | diff, `change.md`, the documents related to the diff, the earlier reviewer tests the change modifies, three-layer checklist, the previous round and `response-n.md` | tests in `test_dir` (formatted by the project's `format` line, committed once they pass the project's `lint` line and a smoke run; with `[review] tests = "archive"` kept under `.revali/<branch>/tests/` instead and never committed), and its answer, which revali turns into `review-n.md`, `tests.md`, and a PR comment (a summary when the repository is not private); does not run the tests | `auto`: one tier above the Developer |
 | Validator | revali, after APPROVE | a sandbox clone of the branch; when the Reviewer's tests fail, one of the base tip with them copied in | logs; revali appends the result to `tests.md`; on FAIL only, the diagnosis session answers (with `introduced_by`: branch or base) and revali writes `diagnose-n.json` (`diagnose-n-<platform>.json` for each failing platform when several are listed; n is the validation's number, `Validation <n>` in tests.md, not the review round's), and opens a GitHub issue for a bug the base already had | the runner needs none; diagnosis `auto`: one tier below the Developer |
 
-Three user actions (approve the AC, `/revali`, `revali merge`) are the gates;
-everything between them is automatic. Exit codes: `0` done / ready to merge,
-`1` pipeline error (not a verdict), `2` the Developer must act (fix, rebase,
-answer a question), `3` a human must decide, `4` (`wait` only) still running.
+Three user actions (approve the AC, `/revali`, `revali merge`) are the gates; everything between them is automatic.
+Exit codes: `0` done / ready to merge, `1` pipeline error (not a verdict), `2` the Developer must act (fix, rebase, answer a
+question), `3` a human must decide, `4` (`wait` only) still running.
 
-Status: package version 0.9.0; [CHANGELOG.md](CHANGELOG.md) lists what each release
-contains. Verified end to end on a private GitHub repository with real Reviewer sessions
-and real WSL and ssh sandboxes ([docs/sandbox.md](docs/sandbox.md) has the record);
-revali reviews its own changes on this public one.
+Status: package version 1.0.0; [CHANGELOG.md](CHANGELOG.md) lists what each release contains. Verified end to end on a
+private GitHub repository with real Reviewer sessions and real WSL and ssh sandboxes ([docs/sandbox.md](docs/sandbox.md)
+has the record); revali reviews its own changes on this public one.
 
 ## Requirements
 
@@ -136,7 +136,7 @@ revali reviews its own changes on this public one.
 
 ```
 python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (--author agy: GEMINI.md; the CLAUDE.md block for claude, which is the default when not run in a terminal; without --author init asks in a terminal), ignore the state directory in .gitignore
-python <revali dir>/revali.py preflight [--base <b>]   # checks only (no lint, no baseline); fetches the base, commits and pushes nothing
+python <revali dir>/revali.py preflight [--base <b>]   # checks only (no lint, no sandbox probe, no baseline); fetches the base, commits and pushes nothing
 python <revali dir>/revali.py run [--base <b>] [--reviewer-model <m>]   # detached (<m>: this run's reviewer); then:
 python <revali dir>/revali.py wait --timeout 9m        # repeat until it returns other than 4; --branch <b> for another branch's run
 python <revali dir>/revali.py merge                    # after READY TO MERGE (docs/files.md, stages); waits for CI
@@ -192,8 +192,8 @@ python tools/bench_case.py --list <repo archive>    # the rounds a benchmark cas
 python tools/doc_audit.py --dry-run                 # the documentation audit; without --dry-run it spends and needs --budget-usd (docs/releasing.md)
 ```
 
-Tests use a fake `gh` (via `REVALI_GH_CMD`) and real `git` in temp repos; every
-test builds its own repository, which is why the parallel runner exists.
+Tests use a fake `gh` (via `REVALI_GH_CMD`) and real `git`, each test in its own copy of a fixture
+repository (built once per process), which is why the parallel runner exists.
 
 ## License
 
