@@ -350,8 +350,11 @@ reached, or there is no Claude login. revali does not switch to it by itself: se
 engine = "agy"` and `[review] budget_tokens`. The diagnosis runs on an engine of its own, so
 set `[validate] engine = "agy"` and `[validate] budget_tokens` too, or it stays on Claude.
 `budget_tokens = 3000000` is a value to start from: revali's own trials of the agy Reviewer
-ran with it, and it has not been tuned. Past a usage limit, `[engines.claude] api_key_env`
-(above) is the other way on, and it keeps the Claude Reviewer.
+ran with it, and it has not been tuned. To go back to Claude, set both `budget_tokens` to 0
+again along with the engines: a value above 0 is a configuration error there. Past a usage
+limit there are other ways on that keep a Claude Reviewer: `[engines.claude] api_key_env`
+(above), and waiting for the reset or `--reviewer-model`
+([docs/workflow.md](workflow.md)).
 
 The advice rests on one comparison (2026-12-16, `PROMPT_VERSION` 29, effort `high`, the ten
 public cases of [the benchmark](../bench/README.md)). A Claude model read every answer, so the

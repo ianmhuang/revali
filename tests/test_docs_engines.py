@@ -67,6 +67,7 @@ class Pairing(unittest.TestCase):
             "budget_tokens` too, or it stays on Claude.",
             text,
         )
+        self.assertIn("To go back to Claude, set both `budget_tokens` to 0 again", text)
         self.assertNotIn("take the Reviewer from the other vendor", text)
         self.assertIn(
             "With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` "
