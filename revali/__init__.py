@@ -1,7 +1,7 @@
 """revali - headless review / validate / merge pipeline for feature branches."""
 
 NAME = "revali"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 CONFIG_VERSION = 1
 # 13: `tokens` (the state's and each round's and validation's), `round` removed;
 # 12: `api_key_sessions`, `api_key_cost_usd`; 11: `validated_sha`; 10: stage `closed`,

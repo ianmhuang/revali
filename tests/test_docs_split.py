@@ -203,17 +203,17 @@ class Version(unittest.TestCase):
     """AC-5"""
 
     def test_version_constant(self):
-        self.assertEqual(VERSION, "1.0.0")
+        self.assertEqual(VERSION, "1.1.0")
 
     def test_version_command(self):
         code, out = run_cli(["version"])
         self.assertEqual(code, EXIT_OK)
-        self.assertEqual(out.strip(), "revali 1.0.0")
+        self.assertEqual(out.strip(), "revali 1.1.0")
 
     def test_status_line(self):
         text = read("README.md")
         line = next(line for line in text.splitlines() if line.startswith("Status:"))
-        self.assertIn("1.0.0", line)
+        self.assertIn("1.1.0", line)
         self.assertNotIn("0.1.0", text)
 
 
