@@ -26,7 +26,8 @@ which is unchanged, and `--rescore DIR` scores the answers of an earlier run aga
 starting a session (#155).
 
 Known issues:
-- How well agy reviews compared with Claude is still not settled: a comparison is under way.
+- As in 1.0.0, no measured comparison of agy and Claude as Reviewers is published beyond two
+  benchmark cases run once each.
 - agy's login has been checked on Windows and Linux only. On macOS preflight may find no
   login and then stops before anything is pushed.
 
