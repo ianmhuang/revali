@@ -337,6 +337,51 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn("git push origin v<version>", tag)
         self.assertIn("maintainer", tag)
 
+    def test_when_to_release(self):
+        # docs/release-rules-agy-notes AC-2
+        when = self.steps[0]
+        self.assertIn("the maintainer decides", when)
+        self.assertIn(
+            "when a milestone is done or about five changes a user can notice have been merged, "
+            "not after every merge",
+            when,
+        )
+        self.assertIn("Changes to documents, tests or CI alone make no release", when)
+        self.assertIn(
+            "A bug that can cause a wrong merge, lose data or keep revali from running does not "
+            "wait: it is released as soon as its fix is merged, as a patch unless step 3 gives a "
+            "larger number for what else was merged since the last tag",  # PR #152 round 1 F1
+            when,
+        )
+        self.assertIn("The audit rule of step 2 applies to such a release too", when)
+
+    def test_which_number(self):
+        # docs/release-rules-agy-notes AC-1
+        version = self.steps[2]
+        self.assertNotIn("Before 1.0", version)
+        self.assertIn(
+            "From 1.0.0 on, the largest of the changes merged since the last tag decides", version
+        )
+        major, minor, patch = (version.index("- %s: " % n) for n in ("major", "minor", "patch"))
+        self.assertTrue(major < minor < patch, version)
+        for case in (
+            "has to change something to keep working",
+            "A command, a flag or a `revali.toml` key is removed or renamed",
+            "a key's value is no longer accepted",
+            "an exit code changes its meaning",
+            "a file under `.revali/<branch>/` is removed, renamed or changed in its documented "
+            "format",
+            "the lowest supported Python version goes up",
+        ):
+            self.assertIn(case, version[major:minor])
+        self.assertIn("an existing setup still works", version[minor:patch])
+        self.assertIn("a verdict is not an interface", version[minor:patch])
+        self.assertIn("fixes only", version[patch:])
+        self.assertIn("`1.0.9` is followed by `1.0.10`", version)
+        self.assertIn("[CONVENTIONS.md](../CONVENTIONS.md)", version)
+        interfaces = read("CONVENTIONS.md").split("## Interfaces")[1].split("\n## ")[0]
+        self.assertIn("(docs/releasing.md#making-a-release), step 3", interfaces)
+
     def test_audit_every_third_release(self):
         # docs__audit-every-third AC-1 to AC-3
         audit = self.steps[1]

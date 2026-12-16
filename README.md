@@ -121,7 +121,7 @@ revali reviews its own changes on this public one.
 ## Requirements
 
 - CI runs the suite on Linux, Windows and macOS hosts; no real review has run on macOS yet
-- Python 3.11+ (stdlib only), git, GitHub CLI (`gh auth login` done)
+- Python 3.11+ (stdlib only; where Python 3 is only `python3`, type `python3` for `python` in the commands below), git, GitHub CLI (`gh auth login` done)
 - For the reviewer / diagnoser sessions, the CLI for the engine the project configures, on PATH: Claude Code (`claude`, the default) or the Antigravity CLI (`agy`, logged in once; a role on it needs `budget_tokens`)
 - A place to run the sandbox, one of three runners (`[validate.<platform>] runner`); a
   project validates on `linux`, `windows` or both (`[project] platforms`):

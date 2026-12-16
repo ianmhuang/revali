@@ -387,6 +387,9 @@ git clone https://github.com/ianmhuang/revali <revali dir>
 git -C <revali dir> checkout v<version>
 ```
 
+Most commands in these pages start with `python`. On a system where Python 3 is only
+`python3`, type `python3` instead.
+
 Link its `skill/` directory as `~/.claude/skills/revali`, so Claude Code finds the
 `/revali` skill: a junction on Windows, a symbolic link elsewhere. The first line of
 each pair below creates `~/.claude/skills` if it is not there yet; `~/.claude/skills/revali`
@@ -447,8 +450,16 @@ asks before reading them, and a headless agy session refuses unless its settings
 
 On Windows agy ends every process a command started once the command returns, so the
 detached run of a plain `revali run` ends at once (see Running); with agy as the author
-there, run `revali run --foreground` as a background command, as the skill says. Not yet
-tried on Linux.
+there, run `revali run --foreground` as a background command, as the skill says. This was
+seen on Windows only: in the one run made on Linux (a headless agy session, 2026-12-15) the
+detached run outlived its command, and `wait` followed it to the end.
+
+In an interactive agy session on Windows (2026-12-09), agy ran each command in its own
+sandbox first. A command that needed a path outside the workspace (revali's own checkout)
+or the network failed there, and agy ran it again outside the sandbox, so a first attempt
+that ends in `Permission denied` or `Could not resolve host` is not revali's error.
+Allowing the commands that start with `... revali.py run` did not cover
+`... revali.py run --foreground`: expect agy to ask once for each form of a command.
 
 The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
 below): write the path in, or name it once in your own global instructions.

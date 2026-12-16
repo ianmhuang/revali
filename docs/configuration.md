@@ -340,7 +340,18 @@ too. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
 `xhigh`. `[engines.agy] helper_prefix` and `[engines.agy] api_key_env` are empty and unused.
 agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
 `preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
-when its running count passes the budget. On agy:
+when its running count passes the budget.
+
+Which engine to pair with which Developer: take the Reviewer from the other vendor, as models
+of one vendor may share blind spots. That is the reason for the advice, not a measured gain.
+For a Claude Developer set `[review] engine = "agy"` and `[review] budget_tokens`; for an agy
+Developer keep the default, `engine = "claude"`. `budget_tokens = 3000000` is a value to
+start from: revali's own trials of the agy Reviewer ran with it, and it has not been tuned.
+With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer,
+the top of the ladder. A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`, which ran past
+the session limit on one of the two benchmark cases above.
+
+On agy:
 
 - The prompt goes to agy on standard input, so its length is not bound by the command line.
 - Each session runs with a home directory of its own (`HOME` and `USERPROFILE`), made under
