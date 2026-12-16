@@ -171,6 +171,30 @@ class WiderScore(unittest.TestCase):
                 "docs/files.md: line 105 still describes the old path",
                 "`docs/files.md`: lines 104-106 still describe the old path",
                 "docs/files.md line 12 and line 105 still describe the old path",
+                "docs/files.md line 12, lines 104-106 still describe the old path",
+                "docs/files.md:12 and line 105 still describe the old path",
+            )
+        )
+
+    def test_a_range_written_with_to(self):
+        """AC-3: `lines N to M` is the range N-M, not the two lines N and M"""
+        self.assert_counts(("lines 95 to 120 drop it", "lines 104 to 106 drop it"))
+        self.assert_does_not_count(("lines 111 to 120 drop it", "lines 90 to 99 drop it"))
+
+    def test_a_text_that_names_both_files(self):
+        """AC-3: each line number belongs to the file the text ties it to"""
+        self.assert_counts(
+            (
+                "unlike revali/merge.py, line 105 of revali/runners.py drops it",
+                "revali/merge.py line 12 and line 105 of revali/runners.py drop it",
+                "revali/runners.py line 105 and line 12 of revali/merge.py drop it",
+            )
+        )
+        self.assert_does_not_count(
+            (
+                "unlike revali/runners.py, line 105 of revali/merge.py does it right",
+                "revali/runners.py line 12 and line 105 of revali/merge.py drop it",
+                "revali/merge.py line 105 and line 12 of revali/runners.py drop it",
             )
         )
 
