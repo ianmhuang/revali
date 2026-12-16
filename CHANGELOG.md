@@ -36,9 +36,9 @@ Upgrading from 0.9.0:
 - New keys: `[review] budget_tokens` and `[validate] budget_tokens` (#139), default 0, which
   the claude engine needs; `[engines.<name>] effort` and `tier_effort` (#140), the level an
   effort of `"auto"` stands for; the table `[engines.agy]` (#143). 0.9.0 refuses
-  `budget_tokens`, `effort` and `tier_effort` there as unknown keys and `engine = "agy"` as an
-  unknown engine, so a `~/.revali/config.toml` shared by several checkouts takes them once
-  all of them run 1.0.0.
+  `budget_tokens`, and `effort` and `tier_effort` in an `[engines.<name>]` table, as unknown
+  keys and `engine = "agy"` as an unknown engine, so a `~/.revali/config.toml` shared by
+  several checkouts takes them once all of them run 1.0.0.
 - Changed defaults: `[review] effort` and `[validate] effort` are `"auto"` (#140), which is
   `high` on claude, the level of 0.9.0; `[review] doc_roots` adds `AGENTS.md` (#145).
 - `revali init` writes `AGENTS.md` and one thin entry file per author tool (#145). A
@@ -68,7 +68,7 @@ Known issues:
   dependency change marked as not justified, and an acceptance criterion with neither a test
   nor a reason, block the merge too. revali blocks on them whatever the verdict says.
 - How well agy reviews compared with Claude has not been measured beyond two benchmark cases
-  run once for each agy model.
+  run once each.
 - agy's login has been checked on Windows and Linux only. On macOS preflight may find no
   login and then stops before anything is pushed.
 

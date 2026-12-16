@@ -109,7 +109,8 @@ class Section(Needles):
                 "`[review] budget_tokens` and `[validate] budget_tokens` (#139), default 0",
                 "`[engines.<name>] effort` and `tier_effort` (#140)",
                 "the table `[engines.agy]` (#143)",
-                "0.9.0 refuses `budget_tokens`, `effort` and `tier_effort` there as unknown keys "
+                "0.9.0 refuses `budget_tokens`, and `effort` and `tier_effort` in an "
+                "`[engines.<name>]` table, as unknown keys "
                 'and `engine = "agy"` as an unknown engine',
                 '`[review] effort` and `[validate] effort` are `"auto"` (#140), which is `high` '
                 "on claude",
@@ -156,7 +157,7 @@ class Section(Needles):
             (
                 "From the 1.0.0 audit: prompts/review.md does not tell the Reviewer",
                 "revali blocks on them whatever the verdict says",
-                "two benchmark cases run once",
+                "two benchmark cases run once each",
                 "agy's login has been checked on Windows and Linux only",
             ),
             part("Known issues:"),
