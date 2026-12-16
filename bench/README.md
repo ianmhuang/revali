@@ -38,7 +38,8 @@ token case is held to its repository's `[review] budget_tokens` per session and 
 `results.json` (`tokens`, `charged_tokens`) and the summary count tokens. Each case runs
 revali's preflight checks for its engine, so a case on agy first asks `agy --version` and
 `agy models` (and stops when agy does not offer its model at its effort); agy's version and
-the settings agy ignores land in the case's `notes`.
+the settings agy ignores are printed as `note:` lines, each once per run, and are not in
+`results.json`.
 
 `--budget-usd` is required for a real run of priced cases. Before each case the tool adds that session's own cap (`[review]
 budget_usd` of the case's repository, or `--session-budget-usd`) to what it has spent; when

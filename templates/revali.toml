@@ -4,8 +4,9 @@
 #   <revali>/defaults.toml  <  ~/.revali/config.toml  <  this file
 # Every key below is optional except the one marked "required", which each
 # listed platform needs in its [validate.<name>] table (here or in
-# ~/.revali/config.toml), and host for the ssh runner; leave any other key out
-# (or delete it) to inherit the user or tool default.
+# ~/.revali/config.toml), runner for windows (the default, wsl, is refused
+# there), and host for the ssh runner; leave any other key out (or delete it)
+# to inherit the user or tool default.
 # defaults.toml lists every key with its default, except config_version; the
 # [validate.<name>] keys are under its [validate.platform].
 # Commands run through the platform shell from the repo root. The [validate.*]
@@ -38,8 +39,8 @@ effort = "auto"                   # auto = the engine's level for the model ([en
 max_fixes = 2                     # fix cycles the author may make before a human is asked
 max_diff_lines = 800
 budget_usd = 2.0
-# budget_tokens = 0               # an engine that reports tokens but no price stops the session past
-                                  # this many; 0 = none (the claude engine takes none)
+# budget_tokens = 0               # tokens one session may use; has to be above 0 on an engine that
+                                  # reports tokens but no price (agy), and 0 on the claude engine
 checklist = "CONVENTIONS.md"      # project layer; built-in and user layers are prepended
 # prompt = "docs/review-prompt.md"       # replace the built-in reviewer prompt (same $placeholders;
                                          # no $related_docs_section, no related documents)
@@ -77,7 +78,7 @@ issue_assignee = "author"         # "author" (the PR author) or "" (unassigned)
 # issue_template = "docs/issue.md"        # replace the built-in issue body (same $placeholders)
 
 [validate.linux]
-runner = "wsl"                    # wsl | local | ssh
+runner = "wsl"                    # wsl | local | ssh; [validate.windows] takes local or ssh
 distro = "Ubuntu"                 # wsl only
 # wsl_retries = 2                 # wsl only: retries of a call that failed with a transient error
 # wsl_retry_wait_s = 30           # wsl only: pause before each retry

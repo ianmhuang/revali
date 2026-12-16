@@ -60,8 +60,8 @@ max_fixes = 2
 max_diff_lines = 800
 small_max_lines = 50
 budget_usd = 2.0
-budget_tokens = 0                # for an engine that reports tokens but no price: the session
-                                 # stops past this many; 0 = none (the claude engine takes none)
+budget_tokens = 0                # tokens one session may use; has to be above 0 on an engine that
+                                 # reports tokens but no price, and 0 on the claude engine
 checklist = "CONVENTIONS.md"     # project layer of the checklist
 checklist_builtin = ""           # empty = checklists/default.md shipped with revali
 prompt = ""                      # empty = prompts/review.md shipped with revali

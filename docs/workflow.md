@@ -306,6 +306,11 @@ made by the user for one run ([docs/configuration.md](configuration.md)). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.
+Only the claude engine recognises a limit and an overload. A Reviewer session on agy that
+fails for one of them ends the run with exit 1 and the line of any failed agy session,
+`reviewer session failed (exit <n>): <agy's error>; raw output saved to <path>`, without
+that advice. An agy diagnosis that fails so leaves the validation result as it is, and its
+"diagnosis unavailable" line carries the same general message.
 
 With `[engines.claude] api_key_env` naming a variable that holds an API key, a session that
 hits the subscription's usage limit does not stop the run: it runs again on the API key,

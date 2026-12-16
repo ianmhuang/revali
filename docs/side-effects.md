@@ -141,7 +141,7 @@ stated.
 - posts review and validation results as PR comments; on a repository that
   is not private the comments are summaries (verdict, model, with
   `run --reviewer-model` also the reason, which names the author's model,
-  cost, the number of questions, finding ids with severity, kind and
+  cost (and the token count, for an engine that reports no price), the number of questions, finding ids with severity, kind and
   location, the previous findings' ids and status, counts of scope notes,
   changed existing test files (and how many are not justified) and
   dependency changes, test files, AC coverage; for a validation the note
@@ -162,8 +162,9 @@ stated.
   on the PR). A comment that cannot be posted, a `gh` that times out or
   cannot be started included, is a warning in the log and the run goes on
 - after a failed validation whose diagnosis marks a failure `cause: code`
-  and `introduced_by: base` (with `[validate] issue_on`, the default): one
-  `gh issue create` as the author, title `Pre-existing: <test> fails on
+  and `introduced_by: base` (with `[validate] issue_on`, the default): at
+  most one `gh issue create` per failing platform as the author (a validation that fails
+  on two platforms with different failing tests opens two issues), title `Pre-existing: <test> fails on
   <base>` (`Pre-existing: <test> and <n> more fail on <base>` when there are
   several, `<test>` the first in sort order), body from [templates/issue.md](../templates/issue.md), `--label bug` only when
   `gh label list` shows that label, `--assignee <author>` unless

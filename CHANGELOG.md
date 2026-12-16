@@ -4,6 +4,74 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 1.0.0 - 2026-12-16
+
+Claude Code and agy (the Antigravity CLI, Gemini models) are both supported, as the
+Developer's tool and as the engine of the Reviewer and the diagnosis (PR #139 to #153). From
+this release on the version numbers follow the rules of docs/releasing.md, step 3: a release
+that makes a user change something to keep working is a major one (#152).
+
+agy as the engine of the Reviewer and the diagnosis:
+- `[review] engine = "agy"`, `[validate] engine = "agy"` or both run the session with the
+  Antigravity CLI (#143), on Linux and on Windows (#148, #149). agy has to be logged in once.
+  It reports tokens and no price, so the role needs `budget_tokens` above 0, the session
+  stops past it, and the summaries show tokens for it (#139, #140).
+- A hook of revali's decides every tool call of an agy session and keeps its reads inside
+  the repository (#141, #142). Preflight checks agy, its login and its models before anything
+  is pushed, and a session that the hook never saw is not trusted (#144).
+- The ladder is `gemini-4-hydrogen`, `gemini-4-carbon`, `gemini-4-neon`, so `auto` gives a
+  Claude Developer a Neon Reviewer (#150). A model name written as a display name
+  (`Gemini 4 Neon`) is matched too (#147).
+
+agy as the Developer's tool:
+- `revali init` writes the instructions to `AGENTS.md`, which both tools read, and a thin
+  entry file for each tool: `GEMINI.md` with `--author agy`, `CLAUDE.md` with
+  `--author claude` (#145). Without `--author`, init asks in a terminal (#146).
+- agy on Windows ends a detached run when the command that started it returns. `wait` and
+  `status` then say that the run ended before it recorded anything and name
+  `revali run --foreground` (#151).
+
+Upgrading from 0.9.0:
+- Nothing has to change in a project that runs on 0.9.0 with Claude.
+- New keys: `[review] budget_tokens` and `[validate] budget_tokens` (#139), default 0, which
+  the claude engine needs; `[engines.<name>] effort` and `tier_effort` (#140), the level an
+  effort of `"auto"` stands for; the table `[engines.agy]` (#143). 0.9.0 refuses
+  `budget_tokens`, and `effort` and `tier_effort` in an `[engines.<name>]` table, as unknown
+  keys and `engine = "agy"` as an unknown engine, so a `~/.revali/config.toml` shared by
+  several checkouts takes them once all of them run 1.0.0.
+- Changed defaults: `[review] effort` and `[validate] effort` are `"auto"` (#140), which is
+  `high` on claude, the level of 0.9.0; `[review] doc_roots` adds `AGENTS.md` (#145).
+- `revali init` writes `AGENTS.md` and one thin entry file per author tool (#145). A
+  `CLAUDE.md` an earlier init wrote goes on working and is left as it is; init reports it as
+  `kept CLAUDE.md (old block)` and prints the lines to replace the block with.
+- `state.json` goes from STATE_VERSION 12 to 13 (#139): `tokens` for the branch, each round
+  and each validation, and the unused `round` is gone; a `state.json` written by 0.9.0 is
+  read, with the tokens at zero. The reviewer's test commits gain the trailers
+  `Revali-Engine` and `Revali-Model`, and review.md's header an `engine:` line.
+- PROMPT_VERSION goes from 23 to 28: the prompts name no engine's tools (#139) and tell the
+  session that the project's instruction files describe the author's workflow (#145); the
+  other steps are the agy engine's tool policy (#143, #148, #149).
+- A `gh` that hangs until its timeout, or cannot be started, while revali updates the PR,
+  comments or opens an issue is a warning; it used to end the run with exit 1 (#153).
+- Unchanged: the exit codes.
+
+Documentation: docs/releasing.md says when a release is made (#152). From the 1.0.0 audit:
+the `gh` timeouts above (#153); bench/README.md says where agy's notes go;
+docs/workflow.md says that the messages about a usage limit and an overloaded model are the
+claude engine's; docs/side-effects.md says that a failed validation opens at most one issue
+per failing platform; templates/revali.toml and defaults.toml say when `budget_tokens` has to
+be above 0; and 13 smaller corrections in README, CONVENTIONS.md, docs/sandbox.md,
+docs/configuration.md, docs/side-effects.md, docs/files.md and templates/revali.toml.
+
+Known issues:
+- From the 1.0.0 audit: prompts/review.md does not tell the Reviewer that a test change or a
+  dependency change marked as not justified, and an acceptance criterion with neither a test
+  nor a reason, block the merge too. revali blocks on them whatever the verdict says.
+- How well agy reviews compared with Claude has not been measured beyond two benchmark cases
+  run once each.
+- agy's login has been checked on Windows and Linux only. On macOS preflight may find no
+  login and then stops before anything is pushed.
+
 ## 0.9.0 - 2026-12-07
 
 A claude session that hits the subscription's usage limit can run again on an API key, and

@@ -105,7 +105,8 @@ test file is not registered. Every validation, on every listed platform, adds th
 twice), whether it runs `test` or reuses the baseline, so a reviewer test file that breaks
 a guard fails validation in the round that added it. When no reviewer file is named
 `new_test` is skipped and the guards with it. The validation's log line, its `tests.md`
-section and the PR comment name the guards that ran, and so does the diagnosis prompt when
+section and the PR comment name the guards added to `new_test` (also when an earlier step
+failed and `new_test` did not run), and so does the diagnosis prompt when
 the failed step is `new_test`, saying that the guards belong to the project's suite and that
 the base rerun leaves them out. The base rerun and the review stage's smoke run do not add
 them. The preflight of `revali run`, `revali preflight` and
@@ -322,8 +323,9 @@ in `~/.revali/config.toml`, for every project; revali writes the variable's name
 and never its value. A value that is not a variable's name (a letter or underscore, then
 letters, digits or underscores, at most 64), such as the key itself pasted in, is a
 configuration error whose message does not repeat it. The runs' summaries (`READY TO
-MERGE`, `revali status`, and a `run: API key` line just before the `run: timing` line that
-ends `run.log`) count the branch's sessions on the key and what they cost. When the session
+MERGE`, `revali status`, and a `run: API key` line before the `run: timing` line that
+ends `run.log`; a `run:` line with the tokens without a price, when there are any, comes
+between the two) count the branch's sessions on the key and what they cost. When the session
 on the key reports no cost (a timeout), the login attempt's cost is still counted, and the
 tools charge the key session its cap on top of it.
 
