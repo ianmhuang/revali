@@ -227,12 +227,20 @@ class HungCreate(HangCase):
         self.assertEqual(state["validations"][0]["issue"], 0)
         self.assertRegex(self.read(LOG), r"warning: .*issue may have been opened")
 
-    def test_the_second_platform_reuses_the_issue_the_hung_create_opened(self):  # AC-5
+
+class HungCreateOnTwoPlatforms(HangCase):
+    """Both platforms fail on the same bug of the base, and the first create hangs (AC-5)."""
+
+    def setUp(self):
+        super().setUp()
         toml = self.read("revali.toml").replace(
             'platforms = ["linux"]', 'platforms = ["linux", "windows"]'
         )
         self.write("revali.toml", toml + WINDOWS)
         self.commit_all("two platforms")
+
+    def issues_of_the_run(self):
+        """Run until the validation fails; the issue number recorded for each platform."""
         labels = ("validate-r1-linux", "validate-r1-windows", "base-r1-linux", "base-r1-windows")
         self.runner_scenario({"default": 0, "results": {name: {"new_test": 1} for name in labels}})
         self.claude(
@@ -240,7 +248,34 @@ class HungCreate(HangCase):
             claude_entry(diagnosis(), write_tests=False),
             claude_entry(diagnosis(), write_tests=False),
         )
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_ACTION, out)
+        state = self.state_json()
+        self.assertEqual(state["stage"], "needs_action")
+        self.assertEqual(state["pending_effect"], "")
+        record = state["validations"][0]
+        self.assertEqual(record["result"], "FAIL")
+        self.assertEqual([p["result"] for p in record["platforms"]], ["FAIL", "FAIL"])
+        return [p["issue"] for p in record["platforms"]]
 
+    def create_attempts(self):
+        return [cmd for cmd in self.attempts if has_words(cmd, ("issue", "create"))]
+
+    def test_no_second_create_when_the_listing_does_not_show_the_issue(self):  # AC-5
+        with self.broken("issue", "create"):
+            issues = self.issues_of_the_run()
+        self.assertEqual(len(self.create_attempts()), 1)
+        self.assertEqual(issues, [0, 0])
+        self.assertEqual(self.state_json()["issues"], [])
+
+    def test_no_second_create_when_the_listing_hangs_too(self):  # AC-5
+        with self.broken("issue"):
+            issues = self.issues_of_the_run()
+        self.assertEqual(len(self.create_attempts()), 1)
+        self.assertEqual(issues, [0, 0])
+        self.assertEqual(self.state_json()["issues"], [])
+
+    def test_the_second_reuses_the_issue_the_hung_create_opened(self):  # AC-5
         def opened(cmd):
             """GitHub got the request: the issue is listed from now on."""
             title = cmd[cmd.index("--title") + 1]
@@ -250,12 +285,9 @@ class HungCreate(HangCase):
                 json.dump(self._scenario, fh)
 
         with self.broken("issue", "create", before=opened):
-            code, out = run_cli(["run", "--foreground"])
-        self.assertEqual(code, EXIT_ACTION, out)
-        self.assertEqual(len(self.attempts), 1)
-        record = self.state_json()["validations"][0]
-        self.assertEqual(record["result"], "FAIL")
-        self.assertEqual([p["issue"] for p in record["platforms"]], [0, 41])
+            issues = self.issues_of_the_run()
+        self.assertEqual(len(self.create_attempts()), 1)
+        self.assertEqual(issues, [0, 41])
 
 
 if __name__ == "__main__":
