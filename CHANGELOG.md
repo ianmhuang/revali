@@ -4,6 +4,32 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 1.1.0 - 2026-12-16
+
+A large prompt reaches the Reviewer whole on every Python revali supports, and the Reviewer is
+told every rule that blocks a merge (PR #155 to #157).
+
+Fixed (#157): on Linux and macOS with Python 3.11, 3.12, 3.13.0 to 3.13.9 or 3.14.0, a claude
+Reviewer that ran beside the baseline (`[validate] parallel_baseline`, on by default) did not
+get the rest of a prompt larger than the pipe holds, about 64 KB, when it had not read it
+within 0.25 s. It waited until `[review] timeout_min` and the run ended with exit 1. Windows,
+the agy engine and runs with `parallel_baseline = false` were not affected.
+
+Upgrading from 1.0.0:
+- Nothing has to change: no new keys, flags or exit codes, and the same STATE_VERSION.
+- PROMPT_VERSION goes from 28 to 29 (#156): the prompt says that a test change or a dependency
+  change marked as not justified, and an acceptance criterion with neither a test nor a reason,
+  block the merge too. revali has always blocked on them; this was a known issue of 1.0.0.
+
+Tools: `tools/review_bench.py` gives each case a second, wider score beside the first one,
+which is unchanged, and `--rescore DIR` scores the answers of an earlier run again without
+starting a session (#155).
+
+Known issues:
+- How well agy reviews compared with Claude is still not settled: a comparison is under way.
+- agy's login has been checked on Windows and Linux only. On macOS preflight may find no
+  login and then stops before anything is pushed.
+
 ## 1.0.0 - 2026-12-16
 
 Claude Code and agy (the Antigravity CLI, Gemini models) are both supported, as the
