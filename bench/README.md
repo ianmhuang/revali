@@ -174,6 +174,11 @@ with every earlier run. It counts what the first one counts, and two kinds of fi
   expected file's path, or the end of it, counts in a finding on any file. A bare number
   does not count.
 
+Only the wordings listed here are recognised. With other words between a file and the number
+(`docs/x.md still says so at line 267`) the line is taken for one of the finding's own file,
+and a line named in another way is not seen at all. The two scores can agree on such a case
+and both be wrong, so read its `answer.json`.
+
 Strict and loose mean the same there, and the strongest matching finding is taken.
 `results.json` has it per case (`wider_outcome`, `wider_finding`) and in the summary
 (`wider_scored`, `wider_strict`, `wider_loose`). The run prints it on a `wider:` line before

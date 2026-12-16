@@ -344,14 +344,35 @@ agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: 
 `preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
 when its running count passes the budget.
 
-Which engine to pair with which Developer: take the Reviewer from the other vendor, as models
-of one vendor may share blind spots. That is the reason for the advice, not a measured gain.
-For a Claude Developer set `[review] engine = "agy"` and `[review] budget_tokens`; for an agy
-Developer keep the default, `engine = "claude"`. `budget_tokens = 3000000` is a value to
+Which engine for the Reviewer: keep the default, `engine = "claude"`, whichever tool the
+Developer is. agy is the fallback for when Claude is not available: its usage limit is
+reached, or there is no Claude login. revali does not switch to it by itself: set `[review]
+engine = "agy"` and `[review] budget_tokens`. `budget_tokens = 3000000` is a value to
 start from: revali's own trials of the agy Reviewer ran with it, and it has not been tuned.
+
+The advice rests on one comparison (2026-12-16, `PROMPT_VERSION` 29, effort `high`, the ten
+public cases of [the benchmark](../bench/README.md)), with every answer read by hand:
+
+| Reviewer | Runs | Known bugs caught, of 10 |
+|---|---|---|
+| `claude-fable-5-2` | 1 | 9 |
+| `gemini-4-neon` | 3 | 7, 5 and 5 |
+
+The 12 other medium or high findings of neon's first run were checked against the code and
+none was false, so its findings are worth acting on. All of its medium and high findings
+were about bugs a Claude Reviewer had also reported, in this run or an earlier one: a
+Reviewer of another vendor may see what models of one vendor miss, but this comparison did
+not show it. What limits it:
+
+- Every case is a bug a Claude Reviewer found first, which favours Claude.
+- It is ten cases and a single Claude run, and a Claude model read the answers.
+- One case depends on the reading. In all three runs neon reported another bug close to the
+  expected one, which the benchmark's own score takes for a catch; counted that way neon has
+  8, 6 and 6.
+
 With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer,
 the top of the ladder. A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`, which ran past
-the session limit on one of the two benchmark cases above.
+the session limit on one of the two benchmark cases the ladder rests on.
 
 On agy:
 
