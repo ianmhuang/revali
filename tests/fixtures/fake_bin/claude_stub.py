@@ -3,7 +3,7 @@
 Each invocation consumes the next entry:
   {"exit": 0, "structured_output": {...}, "model": "claude-fable-5", "cost": 0.5,
    "write_files": {"tests/test_review_x.py": "..."}, "delete_files": ["tests/test_review_y.py"],
-   "raw_stdout": "<override>",
+   "raw_stdout": "<override>", "read_delay": <seconds before it reads the prompt>,
    "is_error": false}
 The prompt (last argv element) and argv are appended to REVALI_FAKE_LOG.
 Use via REVALI_CLAUDE_CMD="<python> <this file>".
@@ -48,6 +48,8 @@ def main(argv):
     if entry.get("touch"):  # "the session has started": its start time, for ordering checks
         with open(entry["touch"], "w", encoding="utf-8") as fh:
             fh.write(json.dumps(time.time()))
+    if entry.get("read_delay"):  # a claude that is slow to start reading its prompt
+        time.sleep(float(entry["read_delay"]))
     prompt = sys.stdin.read() if not sys.stdin.isatty() else ""
     log = os.environ.get("REVALI_FAKE_LOG")
     if log:
