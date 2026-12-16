@@ -18,6 +18,7 @@ answer stay under the output directory.
     python tools/review_bench.py --dry-run [--cases DIR ...] [--effort LEVEL] [case ...]
     python tools/review_bench.py --resume DIR --budget-usd TOTAL [case ...]
     python tools/review_bench.py --budget-tokens TOTAL [...]   # cases on a token engine
+    python tools/review_bench.py --rescore DIR [--cases DIR ...] [--line-margin N]
 
 Exit 0 when every case was scored (caught or missed), 1 when a case was malformed, failed,
 was interrupted, or was not run for the budget. With --dry-run no session runs: exit 0 when
@@ -27,11 +28,15 @@ runs the cases the run was started on (every case of the case directories when i
 none), and the cases a resume names join them. Before a case's session the sessions' scope
 is checked as `revali run` checks it (docs/configuration.md); a problem leaves that case and
 the later ones not-run, and so does an --effort the case's review engine does not take.
+Every case is scored twice: the score, and a wider one kept in fields of its own (`wider`).
+--rescore scores the answers an earlier run kept both ways, runs no session and writes
+nothing; exit 1 when a scored case could not be scored again.
 """
 
 import argparse
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -78,6 +83,7 @@ CHANGE_FILE = "change.md"
 CONFIG_FILE = "revali.toml"
 SCORED_KINDS = ("correctness", "security")
 STRONG = ("medium", "high")
+SCORED = ("caught-strict", "caught-loose", "missed")
 DEFAULT_MARGIN = 15
 READY = "ready"  # --dry-run: the case would run
 RERUN = ("started", "interrupted", "not-run")  # --resume runs these again
@@ -125,6 +131,9 @@ class Result:
     duration_s: float = 0.0
     message: str = ""
     other_findings: List[str] = field(default_factory=list)
+    # the wider score (M3.49.9); "" when the case was not scored, or before the score existed
+    wider_outcome: str = ""
+    wider_finding: str = ""
 
 
 def _norm(path: str) -> str:
@@ -218,7 +227,7 @@ def load_case(path: str) -> Case:
 def score(case: Case, data: dict, margin: int) -> Result:
     """Caught when a correctness or security finding names the expected file at a line inside
     the expected range widened by `margin`; strict when it is medium or high and the verdict
-    asks for changes."""
+    asks for changes. The wider score goes into fields of its own and changes none of it."""
     low, high = case.lines[0] - margin, case.lines[1] + margin
     verdict = str(data.get("verdict", ""))
     match, others = None, []
@@ -236,17 +245,101 @@ def score(case: Case, data: dict, margin: int) -> Result:
             match = f
         else:
             others.append(_label(f))
-    if match is None:
-        return Result(case.name, "missed", verdict=verdict, other_findings=others)
-    strict = match.get("severity") in STRONG and verdict == CHANGES_REQUESTED
-    return Result(
+    wide = wider(case, data, margin)
+    result = Result(
         case.name,
-        "caught-strict" if strict else "caught-loose",
-        finding=str(match.get("id", "")),
-        severity=str(match.get("severity", "")),
+        _outcome(match, verdict),
         verdict=verdict,
         other_findings=others,
+        wider_outcome=_outcome(wide, verdict),
+        wider_finding=str(wide.get("id", "")) if wide else "",
     )
+    if match is not None:
+        result.finding = str(match.get("id", ""))
+        result.severity = str(match.get("severity", ""))
+    return result
+
+
+def _outcome(match: Optional[dict], verdict: str) -> str:
+    if match is None:
+        return "missed"
+    strict = match.get("severity") in STRONG and verdict == CHANGES_REQUESTED
+    return "caught-strict" if strict else "caught-loose"
+
+
+def wider(case: Case, data: dict, margin: int) -> Optional[dict]:
+    """The finding the wider score takes, or None: the strongest one that is on the expected
+    file inside the widened range, whatever its kind, or whose text names a line of the
+    expected range itself (a reviewer reports two places in one finding and anchors it to
+    the other one)."""
+    low, high = case.lines[0] - margin, case.lines[1] + margin
+    match = None
+    for f in data.get("findings", []):
+        line = f.get("line") if isinstance(f.get("line"), int) else 0
+        on_file = _norm(str(f.get("file", ""))) == case.file
+        hit = (on_file and line > 0 and low <= line <= high) or names_expected(
+            str(f.get("text", "")), case, on_file
+        )
+        if hit and (match is None or _rank(f) > _rank(match)):
+            match = f
+    return match
+
+
+# a file name as a finding's text writes one; a dotted name that is not a file
+# (`LocalRunner.run`) must not take the line number after it
+_FILE = (
+    r"(?<![\w./\\-])[\w./\\-]*(?:\b(?:Makefile|Dockerfile)|\w\.(?:bash|bat|cc|cfg|cmake|conf|cpp"
+    r"|css|cxx|c|go|hpp|html|hxx|h|ini|java|json|js|jsx|lock|lua|md|mk|ps1|py|rb|rs|rst|service"
+    r"|sh|sql|toml|tsx|ts|txt|xml|yaml|yml))\b"
+)
+_SPAN = r"\d+(?:(?:\s*[-\u2013]\s*|\s+to\s+)\d+)?"
+# `path:N`, `path:N-M`
+_PATH_LINE = re.compile(r"(?<![\w./\\-])([\w./\\-]+)`?:(%s)" % _SPAN)
+# `line N`, `lines N-M`, `lines N, M and K`, `line N and line M`, with the file the text ties
+# them to right before (`merge.py (line N)`, `merge.py: line N`, `merge.py:K and line N`) or
+# right after (`line N of merge.py`)
+_LINES = re.compile(
+    r"(?:(?P<before>{file})"
+    r"(?:`?:{span}[`'\"*]*(?:\s*,?\s*(?:and|or)\s+|[\s,(]+)|[`'\"*]*(?:s\b)?[\s,(:]*)"
+    r"(?:(?:at|on|near)\s+)?)?"
+    r"\b(?P<lines>lines?\s+{span}"
+    r"(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s*/\s*|\s+(?:and|or)\s+)(?:lines?\s+)?{span})*)"
+    r"(?:\s+(?:of|in)\s+[`'\"*]*(?P<after>{file}))?".format(file=_FILE, span=_SPAN),
+    re.IGNORECASE,
+)
+
+
+def names_expected(text: str, case: Case, on_file: bool) -> bool:
+    """Whether a finding's text names a line of the case's expected range. A bare `line N`
+    is read as the finding's own file, so it counts only `on_file`, and not when the text
+    ties it to another file; `path:N` counts in any finding."""
+    for m in _PATH_LINE.finditer(text):
+        if _is_expected_file(m[1], case) and _in_range(m[2], case):
+            return True
+    if not on_file:
+        return False
+    for m in _LINES.finditer(text):
+        groups = re.split(r"\blines?\s+", m["lines"], flags=re.IGNORECASE)[1:]
+        for i, group in enumerate(groups):
+            # `runners.py line 267 and line 12 of merge.py`: the file after the list takes its
+            # last `line`, the one before it the others
+            last = i == len(groups) - 1
+            tied = (m["after"] or m["before"]) if last else (m["before"] or m["after"])
+            if tied and not _is_expected_file(tied, case):
+                continue
+            if any(_in_range(span, case) for span in re.findall(_SPAN, group)):
+                return True
+    return False
+
+
+def _is_expected_file(path: str, case: Case) -> bool:
+    path = _norm(path)
+    return case.file == path or case.file.endswith("/" + path)
+
+
+def _in_range(span: str, case: Case) -> bool:
+    ends = [int(n) for n in re.findall(r"\d+", span)]
+    return ends[0] <= case.lines[1] and max(ends) >= case.lines[0]
 
 
 def _rank(f: dict) -> int:
@@ -596,7 +689,8 @@ def duplicate_names(paths: List[str]) -> List[str]:
 
 
 def rates(results: List[Result]) -> dict:
-    scored = [r for r in results if r.outcome in ("caught-strict", "caught-loose", "missed")]
+    scored = [r for r in results if r.outcome in SCORED]
+    wide = [r for r in scored if r.wider_outcome in SCORED]  # a case kept from before it: none
     strict = sum(r.outcome == "caught-strict" for r in scored)
     loose = sum(r.outcome in ("caught-strict", "caught-loose") for r in scored)
     return {
@@ -605,6 +699,9 @@ def rates(results: List[Result]) -> dict:
         "loose": loose,
         "strict_rate": strict / len(scored) if scored else None,
         "loose_rate": loose / len(scored) if scored else None,
+        "wider_scored": len(wide),
+        "wider_strict": sum(r.wider_outcome == "caught-strict" for r in wide),
+        "wider_loose": sum(r.wider_outcome != "missed" for r in wide),
         "cost": sum(r.cost for r in results),
         "charged": sum(r.charged for r in results),
         "tokens": sum(r.tokens for r in results),
@@ -650,14 +747,14 @@ def _selection(recorded, paths: List[str], named: bool, resumed: bool):
     return selected
 
 
-def _prior_results(path: str):
+def _prior_results(path: str, use: str = "resume"):
     """The cases of an earlier run's results.json as Results, in their order; (None, reason)
-    when the file cannot be resumed."""
+    when the file cannot be used (`use`: what for, in the reason)."""
     try:
         with open(path, encoding="utf-8") as fh:
             prior = json.load(fh)
     except FileNotFoundError:
-        return None, "no results.json in %s; nothing to resume" % os.path.dirname(path)
+        return None, "no results.json in %s; nothing to %s" % (os.path.dirname(path), use)
     except (OSError, ValueError) as exc:
         return None, "cannot read %s: %s" % (path, exc)
     known = {f.name for f in fields(Result)}
@@ -687,6 +784,12 @@ def _prior_results(path: str):
         # configuration chose, which revali does not check (PR #115 round 2 F4)
         and isinstance(prior.get("effort", ""), str)
         and all(isinstance(c.get("effort", ""), str) for c in entries)
+        # absent before M3.49.9: no wider score
+        and all(
+            isinstance(c.get(k, ""), str)
+            for c in entries
+            for k in ("wider_outcome", "wider_finding")
+        )
         and isinstance(prior.get("session_budget_usd") or 0.0, (int, float))
         # absent before M3.49.2: none given
         and (prior.get("user_context") is None or isinstance(prior.get("user_context"), bool))
@@ -706,7 +809,7 @@ def _prior_results(path: str):
     if not ok:
         return None, "%s is not a benchmark results.json" % path
     if prior.get("dry_run"):
-        return None, "%s is from a dry run; nothing to resume" % path
+        return None, "%s is from a dry run; nothing to %s" % (path, use)
     effort = prior.get("effort", "")
     if effort and effort not in EFFORTS:  # a resume passes it to every session (round 1 F3)
         return None, "%s records effort %r, which no review engine takes (%s)" % (
@@ -771,6 +874,63 @@ def resume_from(args):
     return results, ""
 
 
+def rescore(args) -> int:
+    """`--rescore DIR`: score the answers an earlier run kept, both ways, and print them.
+    No session runs and nothing is written, so runs from before a score existed compare with
+    later ones."""
+    loaded, problem = _prior_results(os.path.join(args.rescore, "results.json"), "rescore")
+    if problem:
+        print(problem, file=sys.stderr)
+        return 1
+    prior, earlier = loaded
+    margin = args.line_margin
+    if margin is None:
+        margin = prior.get("line_margin", DEFAULT_MARGIN)
+    if args.cases_dir:
+        dirs = {}
+        roots = args.cases_dir
+    else:  # `selected` may name a directory outside the case directories
+        dirs = {os.path.basename(os.path.normpath(p)): p for p in prior.get("selected") or []}
+        roots = prior["cases_dirs"]
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    results, failed = [], False
+    for name, old in earlier.items():
+        result = old
+        if old.outcome in SCORED:
+            found = [dirs[name]] if name in dirs else [os.path.join(r, name) for r in roots]
+            found = [p for p in found if os.path.isdir(p)]
+            try:
+                if not found:
+                    raise CaseError("no case directory %s" % name)
+                answer = _read_answer(os.path.join(args.rescore, name, "answer.json"))
+                result = score(load_case(found[0]), answer, margin)
+            except CaseError as exc:
+                result, failed = Result(name, "error", message="not rescored: %s" % exc), True
+            else:
+                if result.outcome != old.outcome:
+                    result.message = "recorded as %s" % old.outcome
+            for key in ("model", "effort", "cost", "charged", "tokens", "charged_tokens"):
+                setattr(result, key, getattr(old, key))
+            result.duration_s = old.duration_s
+        results.append(result)
+        _print_case(result)
+    _print_summary(results, args.rescore)
+    return 1 if failed else 0
+
+
+def _read_answer(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise CaseError("cannot read %s: %s" % (path, exc)) from exc
+    findings = data.get("findings") if isinstance(data, dict) else None
+    if not isinstance(findings, list) or not all(isinstance(f, dict) for f in findings):
+        raise CaseError("%s is not a reviewer's answer" % path)
+    return data
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="reviewer catch-rate benchmark")
     parser.add_argument("cases", nargs="*", help="case names (under --cases) or directories")
@@ -830,8 +990,19 @@ def main(argv=None) -> int:
         metavar="DIR",
         help="continue the run whose results.json is in DIR, with its settings",
     )
+    parser.add_argument(
+        "--rescore",
+        metavar="DIR",
+        help="score the answers of the run in DIR again, both ways; runs no session and writes "
+        "nothing (with --cases and --line-margin only)",
+    )
     args = parser.parse_args(argv)
-    if args.budget_usd is None and args.budget_tokens is None and not args.dry_run:
+    if args.rescore is not None:
+        takes = ("rescore", "cases_dir", "line_margin")
+        given = {k: v for k, v in vars(args).items() if k not in takes and v != []}  # no names
+        if any(v != parser.get_default(k) for k, v in given.items()):
+            parser.error("--rescore takes --cases and --line-margin only")
+    elif args.budget_usd is None and args.budget_tokens is None and not args.dry_run:
         parser.error("--budget-usd or --budget-tokens is required (or --dry-run)")
     if args.budget_usd is not None and args.budget_usd <= 0:
         parser.error("--budget-usd must be more than 0")
@@ -843,6 +1014,9 @@ def main(argv=None) -> int:
         parser.error("--line-margin must not be negative")
     if args.cases_dir is not None:  # recorded absolute: a resume may start anywhere
         args.cases_dir = [os.path.abspath(os.path.expanduser(d)) for d in args.cases_dir]
+    if args.rescore is not None:
+        args.rescore = os.path.expanduser(args.rescore)
+        return rescore(args)
     prior = {}
     if args.resume:
         args.resume = os.path.expanduser(args.resume)
@@ -1011,7 +1185,34 @@ def main(argv=None) -> int:
         ready = sum(r.outcome == READY for r in results)
         print("ready: %d/%d; no session run; output %s" % (ready, len(results), out_dir))
         return 0 if ready == len(results) else 1
+    _print_summary(results, out_dir)
+    keyed = api_key_text(*take_api_key_spend())  # sessions billed to the API key (M3.53)
+    if keyed:
+        print(keyed)
+    return 0 if all(r.outcome in SCORED for r in results) else 1
+
+
+def _print_summary(results: List[Result], out_dir: str) -> None:
+    """The wider score and the cases the two disagree on, then the summary line, which stays
+    the last one."""
     summary = rates(results)
+    n = summary["wider_scored"]
+    print(
+        "wider:  strict %d/%d (%s), loose %d/%d (%s); covers %d of %d scored cases"
+        % (
+            summary["wider_strict"],
+            n,
+            _pct(summary["wider_strict"] / n if n else None),
+            summary["wider_loose"],
+            n,
+            _pct(summary["wider_loose"] / n if n else None),
+            n,
+            summary["scored"],
+        )
+    )
+    for r in results:
+        if r.outcome in SCORED and r.wider_outcome not in ("", r.outcome):
+            print("  %s: %s, wider %s (%s)" % (r.case, r.outcome, r.wider_outcome, r.wider_finding))
     print(
         "caught: strict %d/%d (%s), loose %d/%d (%s); cost $%.2f%s%s; output %s"
         % (
@@ -1031,11 +1232,6 @@ def main(argv=None) -> int:
             out_dir,
         )
     )
-    keyed = api_key_text(*take_api_key_spend())  # sessions billed to the API key (M3.53)
-    if keyed:
-        print(keyed)
-    ok = all(r.outcome in ("caught-strict", "caught-loose", "missed") for r in results)
-    return 0 if ok else 1
 
 
 def _tokens_summary(summary: dict) -> str:

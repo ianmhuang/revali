@@ -100,7 +100,9 @@ cases of the run are the ones it was started on: `results.json` records their di
 names runs only those, never another case of the case directories; the cases a resume names
 join them. A run started without names records `selected` as `null` and covers every case of
 the case directories, cases added since included, and so does a `results.json` written
-before `selected` existed. A `started` or `interrupted` case keeps the cap already charged for it, and a
+before `selected` existed. Cases kept from a file written before the wider score (Scoring,
+below) have none; the wider line says how many cases it covers. A `started` or
+`interrupted` case keeps the cap already charged for it, and a
 `not-run` case stopped by the usage limit or an overloaded model keeps what its session
 spent in both `cost` and `charged`; either is said in its message, and the case runs again. To run an `error` case again, run it by name into a new output
 directory.
@@ -159,13 +161,45 @@ It is **strict** when that finding is medium or high and the verdict is
 `results.json` (`other_findings`), not printed and not scored. The summary line gives both rates over the cases that ended as caught or missed
 (not `error`, `malformed`, `not-run`, `interrupted` or `started`) and the total cost.
 
+Each scored case also gets a **wider** score, kept apart so the first one stays comparable
+with every earlier run. It counts what the first one counts, and two kinds of finding more:
+
+- a finding of kind convention at the expected place (same file, same widened range): the
+  reviewer reported the bug and filed it under another kind;
+- a finding whose text names a line of the expected range itself, without the margin: the
+  reviewer reported two places in one finding and gave the line of the other one. In a
+  finding on the expected file `line 267`, `lines 260-270` and `lines 267 and 552` count,
+  unless the text ties the number to another file (`merge.py line 267`, `merge.py: line
+  267`, `merge.py line 12 and line 267`, `line 267 of merge.py`); `path:267` with the
+  expected file's path, or the end of it, counts in a finding on any file. A bare number
+  does not count.
+
+Strict and loose mean the same there, and the strongest matching finding is taken.
+`results.json` has it per case (`wider_outcome`, `wider_finding`) and in the summary
+(`wider_scored`, `wider_strict`, `wider_loose`). The run prints it on a `wider:` line before
+the summary line, followed by each case the two scores disagree on; those are the answers to
+read.
+
+```
+python tools/review_bench.py --rescore ../bench-out
+```
+
+`--rescore DIR` scores the `answer.json` files of an earlier run again, both ways, against
+the case directories as they are now, and prints the same lines. It is how a run made before
+the wider score existed is compared with a later one. It starts no session, needs no budget
+and writes nothing. The line margin and the case directories are the run's own unless
+`--line-margin` or `--cases` gives others; no other option goes with it. A case whose score
+is not the recorded one says `recorded as ...`. A scored case whose answer or case directory
+is gone is printed as `error`, left out of the rates, and makes the exit code 1; a case the
+run did not score is printed as it was.
+
 What the number does not say:
 
 - Each case is one sample. The same reviewer on the same commit answers differently from
   run to run; a single run of three cases shows whether the scoring works, not a rate.
-- A finding at the right place may describe something else, and a correct finding may
-  point a few lines away from where the original one did. Read `answer.json` before trusting
-  a borderline case either way.
+- Both scores go by place. A finding at the right place may describe something else, and a
+  correct finding may point a few lines away from where the original one did. Read
+  `answer.json` before trusting a borderline case either way.
 - The cases are bugs a reviewer already caught once, so they are within its reach.
 
 ## Comparing two runs
