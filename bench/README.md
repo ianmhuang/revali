@@ -179,7 +179,7 @@ Only the wordings listed here are recognised. With other words between a file an
 and a line named in another way is not seen at all. The two scores can agree on such a case
 and both be wrong, so read its `answer.json`.
 
-Strict and loose mean the same there, and the strongest matching finding is taken.
+Strict and loose mean the same in the wider score, and the strongest matching finding is taken.
 `results.json` has it per case (`wider_outcome`, `wider_finding`) and in the summary
 (`wider_scored`, `wider_strict`, `wider_loose`). The run prints it on a `wider:` line before
 the summary line, followed by each case the two scores disagree on; those are the answers to

@@ -302,7 +302,8 @@ the same way: `reviewer model <m> is overloaded: ...; nothing is lost: run
 `revali run` again later, or ...; raw output saved to <path>`; with the default `fallback_model = "auto"` the
 Reviewer has no fallback, so it never runs on another model unasked. revali does not switch to a lower tier by itself, since that would put
 the Reviewer at or below the author's tier; `--reviewer-model` is that choice,
-made by the user for one run ([docs/configuration.md](configuration.md)). A
+made by the user for one run ([docs/configuration.md](configuration.md), which also
+describes the agy Reviewer as the fallback when Claude is not available). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.

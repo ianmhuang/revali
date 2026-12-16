@@ -62,7 +62,9 @@ class Pairing(unittest.TestCase):
             'Which engine for the Reviewer: keep the default, `engine = "claude"`, whichever tool '
             "the Developer is. agy is the fallback for when Claude is not available: its usage "
             "limit is reached, or there is no Claude login. revali does not switch to it by "
-            'itself: set `[review] engine = "agy"` and `[review] budget_tokens`.',
+            'itself: set `[review] engine = "agy"` and `[review] budget_tokens`. The diagnosis '
+            'runs on an engine of its own, so set `[validate] engine = "agy"` and `[validate] '
+            "budget_tokens` too, or it stays on Claude.",
             text,
         )
         self.assertNotIn("take the Reviewer from the other vendor", text)
@@ -87,7 +89,8 @@ class Pairing(unittest.TestCase):
             "The 12 other medium or high findings of neon's first run were checked against the "
             "code and none was false",
             "Every case is a bug a Claude Reviewer found first, which favours Claude.",
-            "ten cases and a single Claude run, and a Claude model read the answers",
+            "A Claude model read every answer, so the counts are not the tool's scores",
+            "ten cases and a single Claude run, and the reader was a Claude model, not a person",
             "counted that way neon has 8, 6 and 6",
         ):
             with self.subTest(part=part):
