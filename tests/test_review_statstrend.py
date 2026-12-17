@@ -297,10 +297,11 @@ class Command(StatsCase):
         self.stats()
         self.assertEqual(self.snapshot(), before)
 
-    def test_usage_errors(self):  # AC-2, AC-5
+    def test_usage_errors(self):  # AC-2, AC-5, and the empty --repo change.md describes
         self.stats("--by", "month", "--since", "2024-02-29")  # a real date, in a leap year
         bad_dates = ("2026-02-29", "2026-13-01", "2026-9-1", "20260901", "yesterday", "")
-        for argv in [["--by", "week"], ["--by", ""]] + [["--since", day] for day in bad_dates]:
+        bad = [["--by", "week"], ["--by", ""], ["--repo", ""], ["--repo", " "]]
+        for argv in bad + [["--since", day] for day in bad_dates]:
             with self.subTest(argv=argv):
                 err = io.StringIO()
                 with contextlib.redirect_stderr(err):
