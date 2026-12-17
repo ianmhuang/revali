@@ -4,7 +4,7 @@
 import argparse
 import sys
 
-from revali import EXIT_ERROR, NAME, VERSION, pipeline
+from revali import EXIT_ERROR, NAME, VERSION, pipeline, stats
 from revali.config import ConfigError
 from revali.state import StateError
 
@@ -147,7 +147,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run the checks, print the commands and the release notes, change nothing",
     )
-    _command(sub, "stats", "summarise the run history", _cmd_stats)
+    p_stats = _command(sub, "stats", "summarise the run history", _cmd_stats)
+    p_stats.add_argument(
+        "--by",
+        choices=stats.BY,
+        default="",
+        help="one row per month or per revali version instead of per repository, with how the "
+        "first rounds ended; a pipeline counts where its first history row is",
+    )
+    p_stats.add_argument(
+        "--since",
+        type=stats.since_date,
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="only the pipelines whose first history row is on or after this date",
+    )
+    p_stats.add_argument(
+        "--repo",
+        type=stats.repo_name,
+        default=None,
+        metavar="OWNER/NAME",
+        help="only this repository (upper and lower case are the same)",
+    )
     _command(sub, "version", "print the version", pipeline.cmd_version)
     return parser
 
@@ -165,9 +186,7 @@ def _cmd_release(args) -> int:
 
 
 def _cmd_stats(args) -> int:
-    from revali.stats import cmd_stats
-
-    return cmd_stats(args)
+    return stats.cmd_stats(args)
 
 
 def _tolerant_output() -> None:
