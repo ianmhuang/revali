@@ -164,6 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_stats.add_argument(
         "--repo",
+        type=stats.repo_name,
         default=None,
         metavar="OWNER/NAME",
         help="only this repository (upper and lower case are the same)",

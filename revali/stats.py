@@ -38,6 +38,13 @@ def since_date(text: str) -> datetime.date:
     return day
 
 
+def repo_name(text: str) -> str:
+    """The argparse type of `--repo`: an empty value is an unset shell variable, say."""
+    if not text.strip():
+        raise argparse.ArgumentTypeError("the repository name is empty")
+    return text
+
+
 def _key(row: dict) -> tuple:
     return (row.get("repo") or "(unknown repo)", row.get("branch") or "", int(row.get("pr") or 0))
 

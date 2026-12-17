@@ -168,7 +168,9 @@ merged outside `revali merge`: 0, closed without merging: 0
 
     def test_usage_errors(self):
         values = ["2026-02-30", "2026-1-5", "20261105", "2026-11-05T", "yesterday", ""]
-        for argv in [["--by", "week"]] + [["--since", v] for v in values]:
+        for argv in [["--by", "week"], ["--repo", ""], ["--repo", " "]] + [
+            ["--since", v] for v in values
+        ]:
             with self.subTest(argv=argv):
                 self.assertEqual(run_cli(["stats"] + argv)[0], 2)
 

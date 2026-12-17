@@ -36,7 +36,9 @@ round 1 has a result: `first round changes requested` (the Reviewer sent the cha
 and `first round failed validation` (it approved, and the sandbox run failed). What is left
 passed, or ended in NEEDS_INFO. `--since YYYY-MM-DD` keeps the branches whose first history
 row is on or after that date and `--repo <owner/name>` keeps one repository; with or without
-`--by`, every number then covers only what is kept. Compare one repository with itself when
+`--by`, every number then covers only what is kept. A branch whose first row has no readable
+date or version is in the group `(unknown)`, printed last; `--since` leaves one without a
+readable date out and says how many there were. Compare one repository with itself when
 the mix of projects has changed.
 
 ## Workflow
