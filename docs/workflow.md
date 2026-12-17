@@ -29,6 +29,16 @@ why `revali stats` tracks the first-try pass rate (branches that reached
 `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last recorded
 stop: `ready_to_merge` or `merged`.
 
+`revali stats --by month` (or `--by version`, the revali version) shows whether that rate
+moves: one row per group, oldest first, with a branch in the group of its first history row.
+Two more columns say how the first rounds ended, each as a count out of the branches whose
+round 1 has a result: `first round changes requested` (the Reviewer sent the change back)
+and `first round failed validation` (it approved, and the sandbox run failed). What is left
+passed, or ended in NEEDS_INFO. `--since YYYY-MM-DD` keeps the branches whose first history
+row is on or after that date and `--repo <owner/name>` keeps one repository; with or without
+`--by`, every number then covers only what is kept. Compare one repository with itself when
+the mix of projects has changed.
+
 ## Workflow
 
 The acceptance criteria come before the code. In a project that has

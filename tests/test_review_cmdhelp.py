@@ -102,7 +102,7 @@ class EveryArgumentHasAHelpText(unittest.TestCase):
         "archive": {"branch"},  # feature/archive-outside-merge
         "init": {"author"},  # feature/init; --author: M3.55.2
         "release": {"version", "notes", "dry_run"},  # feature/release
-        "stats": set(),
+        "stats": {"by", "since", "repo"},  # feature/stats-trend; M3.60
         "version": set(),
     }
 
