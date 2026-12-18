@@ -14,7 +14,9 @@ import re
 from unittest import mock
 
 from revali import EXIT_OK, docgraph
+from revali.gitops import GitError
 from revali.preflight import Stop, preflight
+from revali.procs import ProcTimeout
 from revali.review import build_prompt
 from revali.state import State
 from tests.fixtures.make_sample_repo import CALC_WITH_MUL
@@ -353,6 +355,34 @@ class NeverStops(ReminderCase):
         line = self.unreadable(os.path.join(self.home, "notes", "b.md"))
         self.assertIn("b.md", line)
         self.assertNotIn("notes", line)
+
+    def test_a_git_failure_or_a_timeout_while_the_list_is_made_does_not_stop_it(self):
+        """Round 1, F3: the list needs git as well as the graph. The error is raised where
+        the graph is built, the one step of the list the criteria name, so the test does not
+        depend on which git call the list makes."""
+        self.write("src/calc.py", CODE)
+        self.commit_all("the change")
+        _, plain = self.lines()
+        self.assertEqual(pages(plain), ["docs/usage.md", "docs/guide.md"], plain)
+        for err in (
+            GitError("git diff failed: fatal: bad object\nits second line"),
+            ProcTimeout("git diff timed out after 120s"),
+        ):
+            with self.subTest(error=type(err).__name__):
+                with mock.patch.object(docgraph, "build", side_effect=err):
+                    _, msgs = self.lines()
+                    code, out = run_cli(["preflight"])
+                # it ends as it does without the reminder
+                self.assertEqual(ok_lines(msgs), ok_lines(plain))
+                self.assertEqual(len(ok_lines(msgs)), 1, msgs)
+                self.assertEqual(code, EXIT_OK, out)
+                self.assertEqual(pages(msgs), [])
+                about = about_documents(msgs)
+                self.assertEqual(len(about), 1, msgs)
+                self.assertRegex(about[0], r"(?i)unavailable")
+                self.assertIn(str(err).splitlines()[0], about[0])
+                self.assertNotIn("its second line", "\n".join(msgs))
+                self.assertEqual(len(about_documents(CLI_LINE.findall(out))), 1, out)
 
     def test_roots_that_do_not_exist_are_named_in_one_line(self):
         self.write("src/calc.py", CODE)
