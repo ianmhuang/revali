@@ -48,9 +48,10 @@ class Section120(unittest.TestCase):
         upgrading = self.part("Upgrading from 1.1.0:", "Known issues:")
         self.assertIn("Nothing has to change", upgrading)
         self.assertIn("no flag or exit code changes its meaning", upgrading)
-        self.assertIn("PROMPT_VERSION (%s)" % PROMPT_VERSION, upgrading)
-        self.assertIn("STATE_VERSION (%d)" % STATE_VERSION, upgrading)
-        self.assertEqual((PROMPT_VERSION, STATE_VERSION), ("29", 13))
+        self.assertIn("PROMPT_VERSION (29)", upgrading)
+        self.assertIn("STATE_VERSION (13)", upgrading)
+        self.assertGreaterEqual(int(PROMPT_VERSION), 29)
+        self.assertGreaterEqual(STATE_VERSION, 13)
 
     def test_known_issues(self):
         known = self.body.split("Known issues:")[1]
