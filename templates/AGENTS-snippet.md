@@ -16,6 +16,11 @@ fill in the front matter (`title`, `kind`, `author_model`) and `Request`
 acceptance criteria to the user and wait for approval. Delete the
 `status: draft` line only after the user approves; revali refuses drafts.
 Then implement, write your own tests, run the existing suite, fill in
-`What`, and commit. Never run revali on your own; the user asks for the
+`What`, and commit. When `revali.toml` sets `[review] selfcheck = true`, write
+`.revali/<branch>/selfcheck.md` before the first review of a change that is not
+`kind: docs` and has at least `[review] selfcheck_min_lines` changed lines (300 by
+default): one line per AC, `- AC-n: <code location>; <test name>` or
+`- AC-n: not met: <reason>`.
+Never run revali on your own; the user asks for the
 review (types `/revali`, or says so in other words). Details:
 `<revali dir>/skill/SKILL.md`.

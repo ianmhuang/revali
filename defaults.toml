@@ -81,6 +81,9 @@ user_context = false             # every session revali starts (Reviewer, diagno
                                  # the user's own (~/.claude); true = the user's too
 cache_ttl = "5m"                 # the prompt cache those sessions write: "5m" = the 5-minute cache,
                                  # "default" = whatever the engine and the environment choose
+selfcheck = false                # true = before round 1 the author must write <state_dir>/<branch>/selfcheck.md,
+                                 # one line per AC; false = it is checked only when the author wrote one
+selfcheck_min_lines = 300        # changes with fewer lines (preflight's count) need no self-check
 
 [validate]
 engine = "claude"

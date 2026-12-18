@@ -108,6 +108,11 @@ class ReviewCfg:
     # settings and instructions (true), or the project's only (false)
     user_context: bool = False
     cache_ttl: str = ""  # the prompt cache those sessions write: "5m" | "default" (the engine's)
+    # the author's AC self-check (<state_dir>/<branch>/selfcheck.md): required before round 1
+    # (true), or checked only when the author wrote one (false); changes under
+    # selfcheck_min_lines lines and `kind: docs` are exempt
+    selfcheck: bool = False
+    selfcheck_min_lines: int = 0
 
 
 TESTS_MODES = ("commit", "archive")
@@ -674,6 +679,8 @@ def parse_project_config(
             problems.append("%s.budget_tokens must be >= 0 (0 = no token budget)" % role)
     if review.doc_map_max < 0:
         problems.append("review.doc_map_max must be >= 0 (0 = no map)")
+    if review.selfcheck_min_lines < 0:
+        problems.append("review.selfcheck_min_lines must be >= 0 (0 = every change)")
     for root in review.doc_roots:
         if not _repo_relative(root):
             problems.append(
