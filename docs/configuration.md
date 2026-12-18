@@ -510,7 +510,9 @@ Required CI checks: `revali merge` waits until no check of the PR is pending, an
 check does not hold it. That is too early in a project whose CI skips its tests on a draft PR:
 just after the PR is marked ready, the checks of the draft's run are still the newest ones, and
 its tests are skipped. `[merge] required_checks`, a list that is empty by default, names the
-checks that must have passed, as `gh pr checks` prints them (the whole name, case included):
+checks that must have passed, as `gh pr checks <n> --json name` prints them: the whole name, case
+included, without the `<workflow>/` and the `(<event>)` that `gh pr checks` adds around it in a
+terminal.
 
 ```toml
 [merge]
@@ -519,8 +521,11 @@ required_checks = ["ci-ok"]
 
 A named check that is pending, skipped or not reported is waited for, up to
 `checks_timeout_min`; then the merge stops with exit 1 and lists each one with its state. When
-two checks have the same name, both must have passed. An entry that is not a non-empty string, or
-a name together with `wait_for_checks = false`, is a configuration error.
+two checks have the same name, both must have passed. An entry that is not a non-empty string or
+has a space at either end, or a name together with `wait_for_checks = false`, is a configuration
+error. The workflow must run again when the PR is marked ready (`ready_for_review` in the `types`
+of its `pull_request` trigger, which are `opened`, `synchronize` and `reopened` by default), or
+the check stays skipped until the timeout.
 
 Do not name a job the workflow also skips on a ready PR (tests that do not run for a change of
 documents only, say): the merge would wait for it until the timeout. Add a last job that depends

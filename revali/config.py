@@ -706,10 +706,13 @@ def parse_project_config(
         )
     if merge.method not in ("squash", "merge", "rebase"):
         problems.append("merge.method must be squash, merge or rebase")
-    if not all(isinstance(name, str) and name.strip() for name in merge.required_checks):
+    # names compare exactly, so one with a space at either end would be waited for in vain
+    if not all(
+        isinstance(name, str) and name and name == name.strip() for name in merge.required_checks
+    ):
         problems.append(
-            "merge.required_checks must list check names, each a non-empty string (got %r)"
-            % (merge.required_checks,)
+            "merge.required_checks must list check names, each a non-empty string without "
+            "surrounding spaces (got %r)" % (merge.required_checks,)
         )
     if merge.required_checks and not merge.wait_for_checks:
         problems.append(

@@ -178,7 +178,7 @@ class NamedTimeout(MergeCase):
             "after 0 minutes: b (pending), c (skipped), d (not reported), other (pending)",
             result[1],
         )
-        self.assertIn("gh pr checks 7", result[1])  # where to look a name up
+        self.assertIn("gh pr checks 7 --json name", result[1])  # where to look a name up
 
     def test_no_checks_at_all(self):
         self.ready('required_checks = ["test"]', "checks_timeout_min = 0")
@@ -256,7 +256,15 @@ class Config(unittest.TestCase):
     def test_not_a_list_of_names(self):
         self.assertIn("merge.required_checks must be a list", self.problems("required_checks = 1"))
         self.assertIn("merge.required_checks", self.problems('required_checks = "test"'))
-        for value in ('[""]', '["  "]', "[1]", '["test", ""]', '[["test"]]'):
+        for value in (
+            '[""]',
+            '["  "]',
+            "[1]",
+            '["test", ""]',
+            '[["test"]]',
+            '[" test"]',
+            '["test "]',
+        ):
             with self.subTest(value=value):
                 text = self.problems("required_checks = %s" % value)
                 self.assertIn("merge.required_checks must list", text)
@@ -279,8 +287,9 @@ class Documents(unittest.TestCase):
     def test_configuration(self):
         text = flat("docs", "configuration.md")
         self.assertIn("`[merge] required_checks`", text)
-        self.assertIn("as `gh pr checks` prints them", text)
+        self.assertIn("as `gh pr checks <n> --json name` prints them", text)
         self.assertIn("also skips on a ready PR", text)
+        self.assertIn("`ready_for_review`", text)
         self.assertIn("always() && !github.event.pull_request.draft", text)
 
     def test_side_effects(self):
@@ -292,7 +301,7 @@ class Documents(unittest.TestCase):
         with open(os.path.join(ROOT, "templates", "revali.toml"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertEqual(tomllib.loads(text)["merge"]["required_checks"], [])
-        self.assertIn("gh pr checks", text)
+        self.assertIn("gh pr checks <n> --json name", text)
         self.assertIn("ready PR", text)
 
 

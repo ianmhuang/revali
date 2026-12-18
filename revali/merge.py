@@ -183,7 +183,7 @@ def wait_for_checks(
                 raise Stop(
                     EXIT_ERROR,
                     "CI checks not passed after %d minutes: %s; nothing was merged. `gh pr checks "
-                    "%d` prints the names [merge] required_checks must match"
+                    "%d --json name` prints the names [merge] required_checks must match"
                     % (timeout_min, ", ".join(waiting), pr_number),
                 )
             raise Stop(
