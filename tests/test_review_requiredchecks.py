@@ -7,7 +7,8 @@ exit code, the output, how often `gh pr checks` was asked and whether `gh pr mer
 A wait is shown either with `checks_timeout_min = 0` (the first poll that is not green ends
 the merge with exit 1) or with a sequence of answers under a one-minute timeout, so an
 implementation that never sees green cannot loop for long. AC-6 reads the configuration with
-`load_project_config`, as every command does."""
+`load_project_config`, as every command does; a name with a space at either end is refused
+there too (the fix of round 1's F2)."""
 
 import os
 import re
@@ -270,6 +271,13 @@ class ConfigErrors(RepoCase):
 
     def test_not_a_list_of_non_empty_strings(self):
         for value in ('"unit-tests"', "7", "true", '[""]', "[3]", '["unit-tests", ""]', '[["a"]]'):
+            with self.subTest(value=value):
+                self.problems("required_checks = %s" % value)
+
+    def test_a_name_with_a_space_at_either_end(self):
+        # names compare whole, so a padded one could never match a check: refused when the
+        # configuration is read (round 1, F2), not waited for until the timeout
+        for value in ('[" unit-tests"]', '["unit-tests "]', '["lint", " unit-tests "]'):
             with self.subTest(value=value):
                 self.problems("required_checks = %s" % value)
 
