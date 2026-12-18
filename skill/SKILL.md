@@ -97,6 +97,14 @@ before the review starts, so it is gone from `.revali/<branch>/` once the first
 round begins and comes back there for the archive (docs/files.md). Changes under
 `[review] selfcheck_min_lines` lines (300 by default) and `kind: docs` need none.
 
+Last, run `python "<revali dir>/revali.py" preflight`. It starts no review and
+commits and pushes nothing, so it is not running revali in the sense of the rule
+that the user asks for the review. When it passes it lists, at most 10, the
+documents of `[review] doc_roots` that link to a file you changed or name
+something you added or removed, and that you left as they were. Read each one:
+update a statement your change has made stale (and commit), leave the ones it has
+not. The Reviewer gets the same list.
+
 ## Phase 3: the review, when the user asks for it
 
 Say "invoking revali", then:
