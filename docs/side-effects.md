@@ -31,6 +31,14 @@ stated.
   draft PR open; the run still ends with exit 1, "branch is broken before
   review", and no review round. With `parallel_baseline = false` a failing
   baseline stops the run before anything is pushed
+- before every Reviewer session (not in a dry run), moves your
+  `.revali/<branch>/selfcheck.md`, when there is one, out of the repository to
+  `~/.revali/held/<key>/`, so the Reviewer's tools do not find it in the working
+  tree; a move that fails, or a `REVALI_HOME` inside the repository, ends the run
+  with exit 1 before the session starts. `merge` and `archive` put it back into
+  `.revali/<branch>/` before that directory is archived or deleted (a file that
+  cannot be put back is deleted and named in the output), and `clean` deletes it
+  ([files.md](files.md))
 - `git push --force-with-lease` instead of a plain push on the first push
   after the branch's history was rewritten: in the default commit mode when
   the reviewer's test commits are no longer in HEAD (a rebase or reset; the
