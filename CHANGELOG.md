@@ -4,6 +4,48 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 1.2.0 - 2026-12-18
+
+The author can check each acceptance criterion before the first review round, preflight
+lists the related documents a change leaves untouched, and `revali stats` shows the trend by
+month or by version (PR #159 to #163).
+
+Added:
+- `revali stats --by month|version`, `--since YYYY-MM-DD` and `--repo <owner/name>` (#160):
+  one row per month or per revali version, with how the first rounds ended (changes
+  requested, or approved and then failed validation), for one repository or from a date on.
+- The AC self-check (#161): `.revali/<branch>/selfcheck.md`, one line per AC of `change.md`
+  (where the code and the test are, or `not met` with the reason). Preflight checks it before
+  the first round of a change that is not `kind: docs` and has at least
+  `[review] selfcheck_min_lines` lines (default 300): an AC without a line stops it with
+  exit 2, a `not met` line is noted. `[review] selfcheck = true` makes the file required; with
+  the default `false` only a file that is there is checked.
+- When every other check has passed, preflight lists the related documents the change leaves
+  untouched, at most 10, and never stops for them (#163). templates/AGENTS-snippet.md and the
+  skill tell the author to run `revali preflight` before asking for the review and to update
+  what it lists.
+
+Changed:
+- `selfcheck.md` is not in the Reviewer's prompt, and before every Reviewer session revali
+  moves it out of the repository to `~/.revali/held/<key>/`, so the Reviewer's tools do not
+  find it in the working tree; `merge` and `archive` put it back to archive it, `clean`
+  deletes it (#162).
+- Documents: agy is described as the fallback Reviewer, with the measured comparison of agy
+  and Claude (#159).
+
+Upgrading from 1.1.0:
+- Nothing has to change: with the new keys at their defaults no file is required, no flag or
+  exit code changes its meaning, and PROMPT_VERSION (29) and STATE_VERSION (13) are the same.
+- A project set up with `revali init` before 1.2.0 keeps its AGENTS.md block as it is; copy
+  the new lines of templates/AGENTS-snippet.md (the self-check, running preflight) by hand
+  when you want them.
+
+Known issues:
+- agy's login has been checked on Windows and Linux only. On macOS preflight may find no
+  login and then stops before anything is pushed.
+- Moving `selfcheck.md` out of the repository keeps it only from tools that read the working
+  tree: a Reviewer session that reads a file outside the repository could still read it.
+
 ## 1.1.0 - 2026-12-16
 
 A large prompt reaches the Reviewer whole on every Python revali supports, and the Reviewer is

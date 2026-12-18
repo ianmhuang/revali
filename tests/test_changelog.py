@@ -15,6 +15,7 @@ ROOT = os.path.dirname(HERE)
 
 HEADING = re.compile(r"^## (\d+)\.(\d+)\.(\d+) - (\d{4})-(\d{2})-(\d{2})$")
 RELEASED = (
+    ("1.2.0", "2026-12-18"),
     ("1.1.0", "2026-12-16"),
     ("1.0.0", "2026-12-16"),
     ("0.9.0", "2026-12-07"),
@@ -281,6 +282,16 @@ class Changelog(unittest.TestCase):
             "0.9.0": ("PR #136 and #137", "#136", "#137", "Upgrading", "Known issues"),
             "1.0.0": ("PR #139 to #153", "#139", "#153", "Upgrading", "Known issues"),
             "1.1.0": ("PR #155 to #157", "#155", "#156", "#157", "Upgrading", "Known issues"),
+            "1.2.0": (
+                "PR #159 to #163",
+                "#159",
+                "#160",
+                "#161",
+                "#162",
+                "#163",
+                "Upgrading",
+                "Known issues",
+            ),
         }
         for version, needles in expected.items():
             body = section(self.text, version)
