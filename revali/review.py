@@ -448,24 +448,43 @@ def _lines_outside_tests(
     return {f: v for f, v in changed_lines.items() if not under_test_dir(f, test_dir)}
 
 
+def related_documents(
+    ctx: Context,
+    diff: Optional[str] = None,
+    exclude: Optional[List[str]] = None,
+    drop: Collection[str] = (),
+):
+    """The documentation graph of `[review] doc_roots` (non-empty) and its documents that
+    concern this change (`docgraph.related`): the Reviewer prompt's list, which preflight's
+    reminder also prints. The files the review leaves out (`gitops.left_out`) do not count,
+    nor do the changed lines under `test_dir`. `diff` is the review's diff when the caller
+    has it, with the `exclude` and `drop` it was made with; without them both come from
+    `review_left_out`. Raises OSError when the graph cannot be read."""
+    from revali import docgraph
+
+    if exclude is None:
+        exclude, drop = review_left_out(ctx)
+    graph = docgraph.build(ctx.repo_root, list(ctx.cfg.review.doc_roots))
+    if diff is None:
+        diff = gitops.diff_text(ctx.base_ref, "HEAD", ctx.repo_root, exclude=exclude, drop=drop)
+    # `diff` and these paths leave out the same files (`gitops.left_out`)
+    paths = gitops.diff_paths(ctx.base_ref, "HEAD", ctx.repo_root, exclude=exclude, drop=drop)
+    changed = _lines_outside_tests(gitops.diff_changed_lines(diff), ctx.cfg.project.test_dir)
+    return graph, docgraph.related(graph, paths, changed)
+
+
 def _related_docs_section(
     ctx: Context, diff: str, exclude: List[str], drop: Collection[str] = ()
 ) -> str:
     """The documents of the link graph that concern this diff, and a map of the graph's
     documents. Empty when `[review] doc_roots` is empty; a graph that cannot be read is
     logged and said, never an error of the run."""
-    from revali import docgraph
-
     roots = list(ctx.cfg.review.doc_roots)
     if not roots:
         return ""
     head = "## Documents related to this change\n\n"
     try:
-        graph = docgraph.build(ctx.repo_root, roots)
-        # `diff` and these paths leave out the same files (`gitops.left_out`)
-        paths = gitops.diff_paths(ctx.base_ref, "HEAD", ctx.repo_root, exclude=exclude, drop=drop)
-        changed = _lines_outside_tests(gitops.diff_changed_lines(diff), ctx.cfg.project.test_dir)
-        found = docgraph.related(graph, paths, changed)
+        graph, found = related_documents(ctx, diff, exclude, drop)
     except OSError as exc:
         if ctx.log:
             ctx.log.stage("review", "the documentation graph could not be read: %s" % exc)

@@ -539,6 +539,44 @@ def check_selfcheck(ctx: Context, rounds_done: int) -> None:
         ctx.say(out.summary)
 
 
+RELATED_REMINDER_MAX = 10  # documents the reminder lists; the review prompt lists them all
+
+
+def remind_related_docs(ctx: Context) -> None:
+    """Once every check has passed: the documents of the Reviewer prompt's related list
+    that this change leaves as they are (review.related_documents), so the author can fix
+    a stale one before the review. A reminder only: nothing here stops preflight.
+    Nothing with `[review] doc_roots = []`."""
+    if not ctx.cfg.review.doc_roots:
+        return
+    from revali import review  # review imports this module
+
+    try:
+        graph, found = review.related_documents(ctx)
+    except OSError as exc:
+        ctx.say(
+            "related documents: unavailable this time: %s"
+            % review._os_error_text(exc, ctx.repo_root)
+        )
+        return
+    if not graph.nodes:
+        ctx.say(
+            "related documents: none of the documentation roots exists (%s)"
+            % ", ".join(ctx.cfg.review.doc_roots)
+        )
+        return
+    left = [r for r in found if not r.changed]
+    if not left:
+        return
+    ctx.say("related documents this change leaves as they are; update any it has made stale:")
+    for r in left[:RELATED_REMINDER_MAX]:
+        ctx.say("  " + review._related_entry(r))
+    if len(left) > RELATED_REMINDER_MAX:
+        ctx.say(
+            "  and %d more; the review prompt lists them all" % (len(left) - RELATED_REMINDER_MAX)
+        )
+
+
 def check_secrets(ctx: Context) -> None:
     text = gitops.diff_text(ctx.base_ref, "HEAD", ctx.repo_root)
     hits = scan_diff(text)
@@ -642,6 +680,7 @@ def preflight(
         baseline(ctx)
     for note in ctx.notes:
         ctx.say("note: " + note)
+    remind_related_docs(ctx)
     ids = ctx.doc.ac_ids
     label = release_label(ctx.cfg, ctx.doc)
     ctx.say(
