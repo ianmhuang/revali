@@ -2,12 +2,12 @@
 
 Before the first review round the author writes one line per acceptance criterion of
 `change.md`: where the code and the test for it are, or that it is not met and why.
-Preflight checks that every AC id has a line (`check`). The Reviewer never gets the file:
-it is not in the prompt, and before every Reviewer session the file is moved out of the
-repository (`move_out`) to a holding directory under the user directory, so no tool the
-session runs can read it. `merge` and `archive` put it back into the branch directory
-before that is archived (`restore`); `clean` deletes it with the branch directory
-(`discard`).
+Preflight checks that every AC id has a line (`check`). The Reviewer is not given the
+file: it is not in the prompt, and before every Reviewer session the file is moved out of
+the repository (`move_out`) to a holding directory under the user directory, so no tool
+the session runs on the working tree finds it. `merge` and `archive` put it back into the
+branch directory before that is archived (`restore`); `clean` deletes it with the branch
+directory (`discard`).
 
 Nothing here starts a process or touches git. Removing this module and its calls removes
 the feature.
@@ -210,8 +210,9 @@ def _inside(path: str, root: str) -> bool:
 
 def _move(src: str, dest: str) -> None:
     """os.replace, or copy and delete when the two are on different drives (the user
-    directory and the repository may be). Raises OSError when `src` is still there
-    afterwards; `dest` is then as it was."""
+    directory and the repository may be). On OSError `src` is where it was and `dest` as
+    it was, and no partial copy is left; the one exception, named in the error, is a
+    file that could be neither put in place nor copied back."""
     try:
         os.replace(src, dest)
         return
@@ -219,13 +220,27 @@ def _move(src: str, dest: str) -> None:
         if exc.errno != errno.EXDEV:
             raise
     part = dest + ".part"
-    shutil.copyfile(src, part)
     try:
+        shutil.copyfile(src, part)
         os.unlink(src)
     except OSError:
-        try:
-            os.unlink(part)
-        except OSError:
-            pass
+        _remove_quietly(part)
         raise
-    os.replace(part, dest)
+    try:
+        os.replace(part, dest)
+    except OSError as exc:
+        try:  # put the file back where it came from (another drive: copy, not rename)
+            shutil.copyfile(part, src)
+        except OSError as back:
+            raise OSError(
+                "%s; copying it back failed too (%s): the file is at %s" % (exc, back, part)
+            ) from exc
+        _remove_quietly(part)
+        raise
+
+
+def _remove_quietly(path: str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass

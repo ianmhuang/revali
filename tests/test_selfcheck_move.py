@@ -38,15 +38,18 @@ def read(path):
 
 
 @contextlib.contextmanager
-def on_another_drive(code, unlink_fails=False):
+def on_another_drive(code, unlink_fails=False, part_fails=False):
     """os.replace of the author's selfcheck.md fails with errno `code` (EXDEV: the user
-    directory is on another drive); with `unlink_fails` deleting it fails too (held open).
+    directory is on another drive); with `unlink_fails` deleting it fails too (held open);
+    with `part_fails` putting the copy in place fails (the earlier moved copy held open).
     Every other path goes through the real calls."""
     real_replace, real_unlink = os.replace, os.unlink
 
     def replace(src, dest, *a, **kw):
         if os.path.basename(src) == selfcheck.FILENAME:
             raise OSError(code, "cross-device" if code == errno.EXDEV else "refused")
+        if part_fails and src.endswith(".part"):
+            raise OSError(errno.EACCES, "target in use")
         return real_replace(src, dest, *a, **kw)
 
     def unlink(path, *a, **kw):
@@ -188,6 +191,60 @@ class TheReviewerNeverSeesIt(MoveCase):
         self.assertEqual(read(self.held()), BOTH)
         self.assertEqual(os.listdir(selfcheck.held_dir(self.rdir())), [selfcheck.FILENAME])
         self.assertTrue(self.exists(SHOWN))
+
+    def test_a_copy_that_fails_half_way_leaves_nothing_behind(self):
+        # AC-1 (PR #162 r2 F6): a full disk on the other drive
+        self.write_selfcheck(BOTH)
+        self.move_out(1)
+        self.write_selfcheck("- AC-1: second\n")
+
+        def half_copy(src, dest, *a, **kw):
+            with open(dest, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("- AC")
+            raise OSError(errno.ENOSPC, "disk full")
+
+        with on_another_drive(errno.EXDEV):
+            with mock.patch("shutil.copyfile", side_effect=half_copy):
+                with self.assertRaises(OSError):
+                    self.move_out(1)
+        self.assertEqual(read(self.held()), BOTH)
+        self.assertEqual(os.listdir(selfcheck.held_dir(self.rdir())), [selfcheck.FILENAME])
+        self.assertEqual(self.read(SHOWN), "- AC-1: second\n")
+
+    def test_a_copy_that_cannot_be_put_in_place_goes_back(self):
+        # AC-1 (PR #162 r2 F6): the source was already deleted; the author's file returns to
+        # the branch directory, the moved copy stays as it was, no partial copy is left
+        self.write_selfcheck(BOTH)
+        self.move_out(1)
+        self.write_selfcheck("- AC-1: second\n")
+        with on_another_drive(errno.EXDEV, part_fails=True):
+            with self.assertRaises(OSError) as caught:
+                self.move_out(1)
+        self.assertIn("target in use", str(caught.exception))
+        self.assertEqual(read(self.held()), BOTH)
+        self.assertEqual(os.listdir(selfcheck.held_dir(self.rdir())), [selfcheck.FILENAME])
+        self.assertEqual(self.read(SHOWN), "- AC-1: second\n")
+
+    def test_a_copy_that_cannot_go_back_either_is_named(self):
+        # AC-1 (PR #162 r2 F6): the error says where the author's file is
+        self.write_selfcheck(BOTH)
+        self.move_out(1)
+        self.write_selfcheck("- AC-1: second\n")
+        real_copy = shutil.copyfile
+
+        def copy(src, dest, *a, **kw):
+            if src.endswith(".part"):
+                raise OSError(errno.ENOSPC, "disk full")
+            return real_copy(src, dest, *a, **kw)
+
+        with on_another_drive(errno.EXDEV, part_fails=True):
+            with mock.patch("shutil.copyfile", side_effect=copy):
+                with self.assertRaises(OSError) as caught:
+                    self.move_out(1)
+        part = self.held() + ".part"
+        self.assertIn("the file is at %s" % part, str(caught.exception))
+        self.assertEqual(read(part), "- AC-1: second\n")
+        self.assertEqual(read(self.held()), BOTH)
 
     def test_only_another_drive_falls_back_to_a_copy(self):
         # AC-1 (PR #162 r1 F4): a rename refused for another reason (a file held open) is not
