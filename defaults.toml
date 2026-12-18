@@ -147,6 +147,9 @@ auto_merge = false
 method = "squash"
 wait_for_checks = true
 checks_timeout_min = 30
+required_checks = []                 # CI checks that must have passed before the merge, named as
+                                 # `gh pr checks` prints them; a skipped or absent one is waited
+                                 # for. [] = none: a skipped check does not hold the merge
 
 [pr]
 release_labels = ["major", "minor", "patch", "docs", "internal", "skip-changelog"]   # the labels revali keeps in

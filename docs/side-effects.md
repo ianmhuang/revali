@@ -219,7 +219,11 @@ stated.
   later run that stopped before that stage does not count): with `[merge]
   wait_for_checks` (the default), waits for CI checks if the PR has any, up to
   `[merge] checks_timeout_min` (30); failed or cancelled checks end the merge
-  with exit 2, checks still pending with exit 1; then `gh pr merge --<method> --delete-branch`, which also deletes the
+  with exit 2, checks still pending with exit 1. The checks `[merge] required_checks` names
+  (none by default) must have passed: one that is skipped or not reported is waited for like a
+  pending one, also when the PR reports no checks. A `gh pr checks` that fails, for
+  another reason than a PR without checks, is tried once more and then ends the merge with
+  exit 1. After the wait `gh pr merge --<method> --delete-branch`, which also deletes the
   local branch and checks out the base branch; then `git pull --prune`, tried
   twice (revali checks out the base first when gh did not, and does not pull
   when that checkout fails); a pull or checkout that fails is printed as a

@@ -5,7 +5,7 @@ import os
 import shutil
 import stat
 import time
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, gitops, issues
 from revali.config import ConfigError, load_project_config
@@ -95,50 +95,103 @@ def archive_review_dir(rdir: str, root_dir: str, repo: str, pr_number: int, bran
 
 
 def pr_checks(pr_number: int, cwd: str, log: Optional[RunLog]) -> List[dict]:
-    res = run(
-        resolve("gh") + ["pr", "checks", str(pr_number), "--json", "name,state,bucket"],
-        cwd=cwd,
-        log=log.detail if log else None,
-        timeout=120,
-    )
-    if not res.ok:
-        # gh exits 1 with "no checks reported" when there are none; treat as empty.
-        if "no checks" in res.text.lower() or not res.stdout.strip():
-            return []
-        raise Stop(EXIT_ERROR, "gh pr checks failed: %s" % res.text.strip()[:300])
+    """The PR's CI checks as gh lists them, [] when gh says there are none. Any other answer
+    (gh failed or timed out, or printed something else) is asked for once more and then stops
+    the merge: read as "no checks", it would merge a PR whose CI nobody looked at."""
+    checks, why = _ask_checks(pr_number, cwd, log)
+    if checks is None:
+        if log:
+            log.stage("merge", "gh pr checks failed, trying once more: %s" % why)
+        time.sleep(RETRY_WAIT_S)
+        checks, why = _ask_checks(pr_number, cwd, log)
+    if checks is None:
+        raise Stop(EXIT_ERROR, "gh pr checks failed twice, nothing was merged: %s" % why)
+    return checks
+
+
+def _ask_checks(
+    pr_number: int, cwd: str, log: Optional[RunLog]
+) -> Tuple[Optional[List[dict]], str]:
+    """(checks, "") from one `gh pr checks`, or (None, what went wrong)."""
     try:
-        items = json.loads(res.stdout or "[]")
+        res = run(
+            resolve("gh") + ["pr", "checks", str(pr_number), "--json", "name,state,bucket"],
+            cwd=cwd,
+            log=log.detail if log else None,
+            timeout=120,
+        )
+    except ProcError as exc:
+        return None, one_line(str(exc), 300)
+    if not res.ok:
+        # gh exits 1 with "no checks reported on the '<branch>' branch" when there are none
+        if "no checks reported" in res.text.lower():
+            return [], ""
+        return None, one_line(res.text, 300) or "exit %d" % res.returncode
+    try:
+        items = json.loads(res.stdout)
     except ValueError:
-        return []
-    return items if isinstance(items, list) else []
+        items = None
+    if not isinstance(items, list) or not all(isinstance(c, dict) for c in items):
+        return None, "not a list of checks: %s" % (one_line(res.stdout) or "(no output)")
+    return items, ""
 
 
-def wait_for_checks(pr_number: int, cwd: str, timeout_min: int, log: Optional[RunLog]) -> None:
+def _waiting_for(buckets: Dict[str, List[str]], required: List[str]) -> List[str]:
+    """What the merge still waits for: the pending checks and, with `required`, each of those
+    names that is not reported as passed, every entry then followed by its state."""
+    pending = buckets.get("pending", [])
+    if not required:
+        return pending
+    waiting = []
+    for name in dict.fromkeys(required):
+        # two workflows may report one name, and then both must have passed
+        states = [bucket for bucket, names in buckets.items() if name in names]
+        if not states:
+            waiting.append("%s (not reported)" % name)
+        elif "pending" in states:
+            waiting.append("%s (pending)" % name)
+        elif states != ["pass"]:
+            waiting.append("%s (skipped)" % name)  # failed and cancelled ended the merge
+    return waiting + ["%s (pending)" % n for n in pending if n not in required]
+
+
+def wait_for_checks(
+    pr_number: int, cwd: str, timeout_min: int, required: List[str], log: Optional[RunLog]
+) -> None:
+    """Return once the PR's CI is green: nothing failed or pending, and every check named in
+    `required` passed. Without names a skipped check, or a PR without checks, is green."""
     deadline = time.monotonic() + timeout_min * 60
     while True:
         checks = pr_checks(pr_number, cwd, log)
-        if not checks:
+        if not checks and not required:
             if log:
                 log.stage("merge", "no CI checks on the PR")
             return
-        buckets = {}
+        buckets: Dict[str, List[str]] = {}
         for c in checks:
             buckets.setdefault(str(c.get("bucket", "")).lower(), []).append(str(c.get("name", "?")))
         failed = buckets.get("fail", []) + buckets.get("cancel", [])
         if failed:
             raise Stop(EXIT_ACTION, "CI checks failed: %s" % ", ".join(failed))
-        pending = buckets.get("pending", [])
-        if not pending:
+        waiting = _waiting_for(buckets, required)
+        if not waiting:
             if log:
                 log.stage("merge", "CI checks green: %s" % ", ".join(sum(buckets.values(), [])))
             return
         if time.monotonic() >= deadline:
+            if required:
+                raise Stop(
+                    EXIT_ERROR,
+                    "CI checks not passed after %d minutes: %s; nothing was merged. `gh pr checks "
+                    "%d` prints the names [merge] required_checks must match"
+                    % (timeout_min, ", ".join(waiting), pr_number),
+                )
             raise Stop(
                 EXIT_ERROR,
-                "CI checks still pending after %d minutes: %s" % (timeout_min, ", ".join(pending)),
+                "CI checks still pending after %d minutes: %s" % (timeout_min, ", ".join(waiting)),
             )
         if log:
-            log.stage("merge", "waiting for CI: %s" % ", ".join(pending))
+            log.stage("merge", "waiting for CI: %s" % ", ".join(waiting))
         time.sleep(_poll_seconds())
 
 
@@ -192,7 +245,9 @@ def do_merge(cwd: str, rdir: str, state: State, log: RunLog) -> int:
     check_labels(cfg, state, rdir, root, log)
 
     if cfg.merge.wait_for_checks:
-        wait_for_checks(state.pr_number, root, cfg.merge.checks_timeout_min, log)
+        wait_for_checks(
+            state.pr_number, root, cfg.merge.checks_timeout_min, cfg.merge.required_checks, log
+        )
 
     # read before the merge: `--delete-branch` makes the branch's commits unreachable
     fixes = issues.referenced_issues(_branch_messages(state, root, log), state.issues)

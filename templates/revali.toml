@@ -111,6 +111,10 @@ new_test = ".venv/bin/python -m pytest -q {files}"
 method = "squash"
 wait_for_checks = true
 checks_timeout_min = 30
+required_checks = []              # CI checks `revali merge` waits to see passed, named as
+                                  # `gh pr checks` prints them, e.g. ["test"] when CI skips the
+                                  # tests on a draft; never a job that is also skipped on a
+                                  # ready PR (docs/configuration.md, "Required CI checks")
 
 [pr]
 release_labels = ["major", "minor", "patch", "docs", "internal", "skip-changelog"]   # PR labels revali keeps
