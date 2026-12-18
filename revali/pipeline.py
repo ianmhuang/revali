@@ -11,7 +11,7 @@ import time
 import traceback
 from typing import Optional, Tuple
 
-from revali import EXIT_ACTION, EXIT_ERROR, EXIT_HUMAN, EXIT_OK, NAME, VERSION, gitops
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_HUMAN, EXIT_OK, NAME, VERSION, gitops, selfcheck
 from revali.build import build
 from revali.config import (
     ConfigError,
@@ -618,6 +618,22 @@ def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
             log.detail("the passed baseline could not be recorded: %s" % exc)
 
 
+def _move_selfcheck_out(rdir: str, round_no: int, log: RunLog) -> None:
+    """Before the Reviewer session: the author's selfcheck.md leaves the repository, so no
+    tool the session runs can read it (revali/selfcheck.py)."""
+    src = os.path.join(rdir, selfcheck.FILENAME)
+    try:
+        where = selfcheck.move_out(rdir, round_no)
+    except OSError as exc:
+        raise Stop(
+            EXIT_ERROR,
+            "could not move %s out of the repository before the review (%s); the Reviewer was "
+            "not started" % (src, exc),
+        ) from exc
+    if where:
+        log.stage("run", "%s moved out of the repository for the review: %s" % (src, where))
+
+
 def _baseline_note(stop: Stop) -> str:
     from revali.engines.base import SessionCancelled
 
@@ -694,6 +710,7 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
             os.path.join(rdir, "review-%d.md" % resume_round),
         )
 
+    _move_selfcheck_out(rdir, len(state.rounds) + 1, log)
     _stage(state, rdir, log, "review", "reviewer round %d" % (len(state.rounds) + 1))
     outcome = review.run_round(ctx, state, rdir, log, baseline=baseline)
     if outcome.commit_sha:
@@ -1193,6 +1210,7 @@ def cmd_clean(args) -> int:
         print("ERROR: a run is in progress for that branch; `revali stop` first")
         return EXIT_ERROR
     shutil.rmtree(rdir)
+    selfcheck.discard(rdir)
     print("removed %s" % rdir)
     return EXIT_OK
 
@@ -1367,12 +1385,16 @@ def _archive_branch_dir(root: str, rdir: str, state: State) -> str:
 
     paths = paths_for(root)
     root_dir = archive_root(paths)
+    # the self-check moved out for the review goes with the rest, archived or deleted
+    held = selfcheck.restore(rdir)
     if root_dir:
-        return merge.archive_review_dir(
+        line = merge.archive_review_dir(
             rdir, root_dir, state.repo or os.path.basename(root), state.pr_number, state.branch
         )
-    merge.remove_tree(rdir)
-    return "removed %s/%s/" % (paths.state_dir, os.path.basename(rdir))
+    else:
+        merge.remove_tree(rdir)
+        line = "removed %s/%s/" % (paths.state_dir, os.path.basename(rdir))
+    return line + ("; " + held if held else "")
 
 
 def cmd_archive(args) -> int:

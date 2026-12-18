@@ -92,9 +92,10 @@ for it, check every AC against what you wrote before the first review, and write
 `- AC-n: not met: <reason>` where it is not, and say why in `change.md` too. Read
 the code to write each line; an AC you cannot point at is one the review would
 send back. Preflight stops with exit 2 when an AC has no line. The file is for you
-and the record, not for the Reviewer: it is not in the review prompt. Changes
-under `[review] selfcheck_min_lines` lines (300 by default) and `kind: docs` need
-none.
+and the record, never for the Reviewer: revali moves it out of the repository
+before the review starts, so it is gone from `.revali/<branch>/` once the first
+round begins and comes back there for the archive (docs/files.md). Changes under
+`[review] selfcheck_min_lines` lines (300 by default) and `kind: docs` need none.
 
 ## Phase 3: the review, when the user asks for it
 

@@ -236,8 +236,10 @@ that is there must have a line for every AC of `change.md`: preflight names each
 one and stops with exit 2, before lint, the secrets scan and the baseline; a file that
 cannot be read or is not UTF-8 stops the same way (a BOM is ignored). A line marked
 `not met` does not stop; preflight notes it and asks for the reason in `change.md`. When the
-check passes, preflight prints `selfcheck: <n> AC, <m> not met`. The file is not in the
-Reviewer prompt.
+check passes, preflight prints `selfcheck: <n> AC, <m> not met`. The Reviewer never reads the
+file: it is not in the prompt, and revali moves it out of the repository before every
+Reviewer session, whatever `selfcheck` is set to ([files.md](files.md) says where it goes and
+how it comes back for the archive).
 
 `[review] doc_roots` (default `["README.md", "CONVENTIONS.md",
 "AGENTS.md", "CLAUDE.md"]`) are the roots of the project's documentation graph: every

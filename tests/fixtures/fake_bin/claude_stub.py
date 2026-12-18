@@ -4,7 +4,8 @@ Each invocation consumes the next entry:
   {"exit": 0, "structured_output": {...}, "model": "claude-fable-5", "cost": 0.5,
    "write_files": {"tests/test_review_x.py": "..."}, "delete_files": ["tests/test_review_y.py"],
    "raw_stdout": "<override>", "read_delay": <seconds before it reads the prompt>,
-   "is_error": false}
+   "is_error": false, "record_tree": true}
+"record_tree" logs every file under the working directory (`tree`) as the session starts.
 The prompt (last argv element) and argv are appended to REVALI_FAKE_LOG.
 Use via REVALI_CLAUDE_CMD="<python> <this file>".
 """
@@ -43,6 +44,17 @@ def next_entry():
     return entries[min(idx, len(entries) - 1)]
 
 
+def working_tree(root):
+    """Every file under `root` but .git, ignored ones included, as sorted relative paths."""
+    found = []
+    for top, dirs, names in os.walk(root):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        for name in names:
+            found.append(os.path.relpath(os.path.join(top, name), root).replace("\\", "/"))
+    return sorted(found)
+
+
 def main(argv):
     entry = next_entry()
     if entry.get("touch"):  # "the session has started": its start time, for ordering checks
@@ -60,6 +72,8 @@ def main(argv):
             # digest only, so the log itself never holds the value a test searches for
             key = os.environ["ANTHROPIC_API_KEY"].encode("utf-8")
             entry_log["api_key_sha256"] = hashlib.sha256(key).hexdigest()
+        if entry.get("record_tree"):  # every file the session could open in its working tree
+            entry_log["tree"] = working_tree(os.getcwd())
         fakelog.record(log, entry_log)
     for rel, content in (entry.get("write_files") or {}).items():
         path = os.path.join(os.getcwd(), rel)
