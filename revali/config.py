@@ -168,6 +168,8 @@ class MergeCfg:
     method: str = ""
     wait_for_checks: bool = False
     checks_timeout_min: int = 0
+    # CI checks that must be reported as passed; a skipped or absent one is waited for
+    required_checks: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -704,6 +706,19 @@ def parse_project_config(
         )
     if merge.method not in ("squash", "merge", "rebase"):
         problems.append("merge.method must be squash, merge or rebase")
+    # names compare exactly, so one with a space at either end would be waited for in vain
+    if not all(
+        isinstance(name, str) and name and name == name.strip() for name in merge.required_checks
+    ):
+        problems.append(
+            "merge.required_checks must list check names, each a non-empty string without "
+            "surrounding spaces (got %r)" % (merge.required_checks,)
+        )
+    if merge.required_checks and not merge.wait_for_checks:
+        problems.append(
+            "merge.required_checks names checks to wait for, but merge.wait_for_checks is false: "
+            "set wait_for_checks = true, or required_checks = []"
+        )
     if validate.issue_assignee not in ("author", ""):
         problems.append(
             'validate.issue_assignee must be "author" or "" (got %r)' % validate.issue_assignee

@@ -29,6 +29,8 @@ DEFAULT = {
     "pr_title": "Add mul to calc",  # the sample change.md title; `pr view` reports it
     "pr_view_exit": 0,
     "title_edit_exit": 0,  # `pr edit --title` only; a body edit always succeeds
+    # `pr checks`: the checks of the PR, or a dict for an answer of another shape: {"exit": n,
+    # "error": <stderr>, "stdout": <text>}; `checks_sequence` lists one answer per call
     "checks": [],
     "merge_exit": 0,
     "comment_exit": 0,
@@ -196,6 +198,10 @@ def main(argv):
             checks = seq[min(idx, len(seq) - 1)]
         else:
             checks = sc["checks"]
+        if isinstance(checks, dict):
+            print(checks.get("stdout", ""), end="")
+            print(checks.get("error", ""), file=sys.stderr)
+            return int(checks.get("exit", 0))
         if not checks:
             print("no checks reported on the '%s' branch" % "x", file=sys.stderr)
             return 1
