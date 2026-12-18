@@ -6,7 +6,10 @@ say so (AC-5), and nothing changes without the file (AC-6).
 The fixture's branch changes 4 lines; its change.md has AC-1 and AC-2.
 """
 
+import contextlib
+import errno
 import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -32,6 +35,28 @@ FINDING = {
 def read(path):
     with open(path, "r", encoding="utf-8", newline="") as fh:
         return fh.read()
+
+
+@contextlib.contextmanager
+def on_another_drive(code, unlink_fails=False):
+    """os.replace of the author's selfcheck.md fails with errno `code` (EXDEV: the user
+    directory is on another drive); with `unlink_fails` deleting it fails too (held open).
+    Every other path goes through the real calls."""
+    real_replace, real_unlink = os.replace, os.unlink
+
+    def replace(src, dest, *a, **kw):
+        if os.path.basename(src) == selfcheck.FILENAME:
+            raise OSError(code, "cross-device" if code == errno.EXDEV else "refused")
+        return real_replace(src, dest, *a, **kw)
+
+    def unlink(path, *a, **kw):
+        if unlink_fails and os.path.basename(path) == selfcheck.FILENAME:
+            raise OSError(errno.EACCES, "in use")
+        return real_unlink(path, *a, **kw)
+
+    with mock.patch("os.replace", side_effect=replace):
+        with mock.patch("os.unlink", side_effect=unlink):
+            yield
 
 
 class _ListLog:
@@ -68,6 +93,9 @@ class MoveCase(RepoCase):
 
     def held(self, name=selfcheck.FILENAME):
         return os.path.join(selfcheck.held_dir(self.rdir()), name)
+
+    def move_out(self, round_no):
+        return selfcheck.move_out(self.rdir(), round_no, self.repo)
 
     def held_root(self):
         return os.path.join(self.home, selfcheck.HELD_DIR)
@@ -142,40 +170,65 @@ class TheReviewerNeverSeesIt(MoveCase):
         # file in the repository, so the run stops before the session
         self.write_selfcheck(BOTH)
         self.claude(claude_entry())
-        real_replace, real_unlink = os.replace, os.unlink
-
-        def replace(src, dest, *a, **kw):
-            if os.path.basename(src) == selfcheck.FILENAME:
-                raise OSError("cross-device")
-            return real_replace(src, dest, *a, **kw)
-
-        def unlink(path, *a, **kw):
-            if os.path.basename(path) == selfcheck.FILENAME:
-                raise OSError("in use")
-            return real_unlink(path, *a, **kw)
-
-        with mock.patch("os.replace", side_effect=replace):
-            with mock.patch("os.unlink", side_effect=unlink):
-                code, out = self.run_fg()
+        with on_another_drive(errno.EXDEV, unlink_fails=True):
+            code, out = self.run_fg()
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertIn("in use", out)
         self.assertEqual(self.fake_calls("claude"), [])
 
+    def test_a_copy_that_cannot_be_deleted_leaves_the_moved_copy_as_it_was(self):
+        # AC-1 (PR #162 r1 F4): the checked copy is not overwritten by a move that failed,
+        # and no partial copy is left behind
+        self.write_selfcheck(BOTH)
+        self.move_out(1)
+        self.write_selfcheck("- AC-1: second\n")
+        with on_another_drive(errno.EXDEV, unlink_fails=True):
+            with self.assertRaises(OSError):
+                self.move_out(1)
+        self.assertEqual(read(self.held()), BOTH)
+        self.assertEqual(os.listdir(selfcheck.held_dir(self.rdir())), [selfcheck.FILENAME])
+        self.assertTrue(self.exists(SHOWN))
+
+    def test_only_another_drive_falls_back_to_a_copy(self):
+        # AC-1 (PR #162 r1 F4): a rename refused for another reason (a file held open) is not
+        # retried as a copy; the moved copy stays as it was
+        self.write_selfcheck(BOTH)
+        self.move_out(1)
+        self.write_selfcheck("- AC-1: second\n")
+        with on_another_drive(errno.EACCES):
+            with self.assertRaises(OSError):
+                self.move_out(1)
+        self.assertEqual(read(self.held()), BOTH)
+        self.assertTrue(self.exists(SHOWN))
+
     def test_a_move_across_drives_copies_and_deletes(self):
         # AC-1: os.replace refused (another drive): the file still leaves the repository
         self.write_selfcheck(BOTH)
-        with mock.patch("revali.selfcheck.os.replace", side_effect=OSError("cross-device")):
-            where = selfcheck.move_out(self.rdir(), 1)
+        with on_another_drive(errno.EXDEV):
+            where = self.move_out(1)
         self.assertEqual(where, self.held())
         self.assertEqual(read(self.held()), BOTH)
+        self.assertEqual(os.listdir(selfcheck.held_dir(self.rdir())), [selfcheck.FILENAME])
         self.assertFalse(self.exists(SHOWN))
+
+    def test_a_user_directory_inside_the_repository_stops(self):
+        # AC-1 (PR #162 r1 F3): the holding directory must lie outside the repository
+        self.write_selfcheck(BOTH)
+        self.claude(claude_entry())
+        os.environ["REVALI_HOME"] = os.path.join(self.repo, ".revali", "home")
+        code, out = self.run_fg()
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("inside the repository", out)
+        self.assertIn("REVALI_HOME", out)
+        self.assertEqual(self.fake_calls("claude"), [])
+        self.assertEqual(self.read(SHOWN), BOTH)
 
     def test_round_1_replaces_an_earlier_moved_copy(self):
         # AC-1
         self.write_selfcheck("- AC-1: first\n")
-        selfcheck.move_out(self.rdir(), 1)
+        self.move_out(1)
         self.write_selfcheck(BOTH)
-        selfcheck.move_out(self.rdir(), 1)
+        self.move_out(1)
         self.assertEqual(read(self.held()), BOTH)
         self.assertEqual(os.listdir(selfcheck.held_dir(self.rdir())), [selfcheck.FILENAME])
 
@@ -209,7 +262,7 @@ class TheReviewerNeverSeesIt(MoveCase):
 class ARestartReadsTheMovedCopy(MoveCase):
     def move(self, text):
         self.write_selfcheck(text)
-        self.assertEqual(selfcheck.move_out(self.rdir(), 1), self.held())
+        self.assertEqual(self.move_out(1), self.held())
         self.assertFalse(self.exists(SHOWN))
 
     def test_the_moved_copy_is_read(self):
@@ -333,6 +386,36 @@ class MergeArchiveClean(MoveCase):
         self.assertEqual(code, EXIT_OK, out)
         self.assertFalse(os.path.exists(self.rdir()))
         self.assert_nothing_held()
+
+    def test_a_file_that_cannot_be_put_back_is_deleted_and_named(self):
+        # AC-3 (PR #162 r1 F2): nothing is left for a later change on this branch to read as
+        # its own self-check, and the merge output says what happened
+        self.ready()
+        with mock.patch("revali.selfcheck._move", side_effect=OSError("disk full")):
+            code, out = run_cli(["merge"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("could not put back into", out)
+        self.assertIn("disk full", out)
+        self.assertIn("deleted from", out)
+        self.assert_nothing_held()
+
+    def test_a_holding_directory_that_cannot_be_deleted_is_named(self):
+        # AC-3 (PR #162 r1 F2): clean says what is left to delete by hand
+        self.ready()
+        held = selfcheck.held_dir(self.rdir())
+        real_rmtree = shutil.rmtree
+
+        def rmtree(path, *a, **kw):
+            if os.path.normcase(os.path.abspath(path)) == os.path.normcase(held):
+                raise OSError(errno.EACCES, "in use")
+            return real_rmtree(path, *a, **kw)
+
+        with mock.patch("shutil.rmtree", side_effect=rmtree):
+            code, out = run_cli(["clean", "feature/mul"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertFalse(os.path.exists(self.rdir()))
+        self.assertIn("WARNING: could not delete %s" % held, out)
+        self.assertIn("delete it by hand", out)
 
 
 class OneHoldingDirectoryPerCheckout(unittest.TestCase):

@@ -13,6 +13,7 @@ Nothing here starts a process or touches git. Removing this module and its calls
 the feature.
 """
 
+import errno
 import hashlib
 import os
 import re
@@ -132,16 +133,22 @@ def _judge(text: str, ac_ids: List[str], shown: str) -> Outcome:
     return out
 
 
-def move_out(rdir: str, round_no: int) -> Optional[str]:
+def move_out(rdir: str, round_no: int, repo_root: str) -> Optional[str]:
     """Move the branch directory's selfcheck.md to the holding directory before a Reviewer
     session; returns where it went, None when there was no file. Before round 1 it replaces
     an earlier held selfcheck.md (the one the check read); before a later round it is kept
     as selfcheck-r<n>.md, so the checked copy stays. Raises OSError when the file could not
-    be moved."""
+    be moved, or when the holding directory is inside `repo_root` (a user directory set
+    inside the checkout), where moving it would hide nothing."""
     src = os.path.join(rdir, FILENAME)
     if not os.path.isfile(src):
         return None
     held = held_dir(rdir)
+    if _inside(held, repo_root):
+        raise OSError(
+            "the holding directory %s is inside the repository; set REVALI_HOME to a "
+            "directory outside it" % held
+        )
     os.makedirs(held, exist_ok=True)
     name = FILENAME if round_no <= 1 else "selfcheck-r%d.md" % round_no
     dest = os.path.join(held, name)
@@ -151,12 +158,13 @@ def move_out(rdir: str, round_no: int) -> Optional[str]:
 
 def restore(rdir: str) -> str:
     """Put every held file back into the branch directory, before it is archived or
-    deleted. A name the branch directory already has takes a `-checked` suffix. Returns ""
-    or a line saying what could not be put back."""
+    deleted. A name the branch directory already has takes a `-checked` suffix. A file
+    that cannot be put back is deleted, so no later change on this branch directory reads
+    it as its own self-check. Returns "" or a line saying what went wrong."""
     held = held_dir(rdir)
     if not os.path.isdir(held):
         return ""
-    left = []
+    failed = []
     for name in sorted(os.listdir(held)):
         src = os.path.join(held, name)
         dest = os.path.join(rdir, name)
@@ -166,27 +174,58 @@ def restore(rdir: str) -> str:
         try:
             _move(src, dest)
         except OSError as exc:
-            left.append("%s (%s)" % (src, exc))
-    if left:
-        return "could not put back into %s: %s" % (rdir, "; ".join(left))
-    shutil.rmtree(held, ignore_errors=True)
+            failed.append("%s (%s)" % (name, exc))
+    left = _delete_dir(held)
+    if not failed:
+        return left
+    line = "could not put back into %s: %s" % (rdir, "; ".join(failed))
+    return line + ("; " + left if left else "; deleted from %s instead" % held)
+
+
+def discard(rdir: str) -> str:
+    """Delete the held files of a branch directory that was deleted. Returns "" or a line
+    saying what is left to delete by hand."""
+    held = held_dir(rdir)
+    if not os.path.isdir(held):
+        return ""
+    return _delete_dir(held)
+
+
+def _delete_dir(path: str) -> str:
+    try:
+        shutil.rmtree(path)
+    except OSError as exc:
+        return "could not delete %s (%s); delete it by hand" % (path, exc)
     return ""
 
 
-def discard(rdir: str) -> None:
-    """Delete the held files of a branch directory that was deleted."""
-    held = held_dir(rdir)
-    if os.path.isdir(held):
-        shutil.rmtree(held, ignore_errors=True)
+def _inside(path: str, root: str) -> bool:
+    path = os.path.normcase(os.path.realpath(path))
+    root = os.path.normcase(os.path.realpath(root))
+    try:
+        return os.path.commonpath([path, root]) == root
+    except ValueError:  # different drives
+        return False
 
 
 def _move(src: str, dest: str) -> None:
-    """os.replace, or copy and delete across drives (the user directory and the repository
-    may be on different ones). Raises OSError when `src` is still there afterwards."""
+    """os.replace, or copy and delete when the two are on different drives (the user
+    directory and the repository may be). Raises OSError when `src` is still there
+    afterwards; `dest` is then as it was."""
     try:
         os.replace(src, dest)
         return
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+    part = dest + ".part"
+    shutil.copyfile(src, part)
+    try:
+        os.unlink(src)
     except OSError:
-        pass
-    shutil.copyfile(src, dest)
-    os.unlink(src)
+        try:
+            os.unlink(part)
+        except OSError:
+            pass
+        raise
+    os.replace(part, dest)

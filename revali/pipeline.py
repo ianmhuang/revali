@@ -618,12 +618,12 @@ def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
             log.detail("the passed baseline could not be recorded: %s" % exc)
 
 
-def _move_selfcheck_out(rdir: str, round_no: int, log: RunLog) -> None:
-    """Before the Reviewer session: the author's selfcheck.md leaves the repository, so no
-    tool the session runs can read it (revali/selfcheck.py)."""
+def _move_selfcheck_out(rdir: str, repo_root: str, round_no: int, log: RunLog) -> None:
+    """Before the Reviewer session: the author's selfcheck.md leaves the repository, so a
+    tool the session runs on the working tree does not find it (revali/selfcheck.py)."""
     src = os.path.join(rdir, selfcheck.FILENAME)
     try:
-        where = selfcheck.move_out(rdir, round_no)
+        where = selfcheck.move_out(rdir, round_no, repo_root)
     except OSError as exc:
         raise Stop(
             EXIT_ERROR,
@@ -710,7 +710,7 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
             os.path.join(rdir, "review-%d.md" % resume_round),
         )
 
-    _move_selfcheck_out(rdir, len(state.rounds) + 1, log)
+    _move_selfcheck_out(rdir, ctx.repo_root, len(state.rounds) + 1, log)
     _stage(state, rdir, log, "review", "reviewer round %d" % (len(state.rounds) + 1))
     outcome = review.run_round(ctx, state, rdir, log, baseline=baseline)
     if outcome.commit_sha:
@@ -1210,8 +1210,10 @@ def cmd_clean(args) -> int:
         print("ERROR: a run is in progress for that branch; `revali stop` first")
         return EXIT_ERROR
     shutil.rmtree(rdir)
-    selfcheck.discard(rdir)
+    left = selfcheck.discard(rdir)
     print("removed %s" % rdir)
+    if left:
+        print("WARNING: " + left)
     return EXIT_OK
 
 
