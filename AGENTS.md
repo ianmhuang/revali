@@ -30,7 +30,8 @@ first review. When the count on its `diff:` line is 300 or more, run:
 - `1`: write `selfcheck.md` in the directory that holds the branch's `change.md`
   (`.revali/feature__x/` for branch `feature/x`), one line per AC:
   `- AC-n: <code location>; <test name>` or `- AC-n: not met: <reason>`.
-  Then run `revali preflight` again: it prints a `selfcheck:` line when it found the file.
+  Then run `revali preflight` again: it prints a `selfcheck:` line when it found the file and
+  every AC has a line.
 - `0`: do not write it.
 
 In the command, `<branch>` is the full name, e.g. `feature/x`. Do not rename a branch to change
