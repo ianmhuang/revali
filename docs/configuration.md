@@ -226,6 +226,18 @@ when it was renamed), so the reviewer still judges its change. When the diff siz
 with the most lines and then the files left out, each with its line count, a file left out
 with its reason (`reviewer test` or `[review] exclude`).
 
+`[review] selfcheck` (default `false`) and `[review] selfcheck_min_lines` (default 300)
+are about the Developer's AC self-check, `.revali/<branch>/selfcheck.md` (its format is in
+[files.md](files.md)). Preflight checks the file before the first review round only, for a
+change that is not `kind: docs` and has at least `selfcheck_min_lines` lines by preflight's
+own count (the `diff:` line); `revali preflight` and `run --dry-run` check it the same way.
+With `selfcheck = true` a missing file stops preflight with exit 2. With either value a file
+that is there must have a line for every AC of `change.md`: preflight names each AC without
+one and stops with exit 2, before lint, the secrets scan and the baseline. A line marked
+`not met` does not stop; preflight notes it and asks for the reason in `change.md`. When the
+check passes, preflight prints `selfcheck: <n> AC, <m> not met`. The file is not in the
+Reviewer prompt.
+
 `[review] doc_roots` (default `["README.md", "CONVENTIONS.md",
 "AGENTS.md", "CLAUDE.md"]`) are the roots of the project's documentation graph: every
 file reachable from them through relative Markdown links, at any depth. The

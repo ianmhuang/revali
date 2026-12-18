@@ -146,6 +146,7 @@ PREFLIGHT_REFUSALS = (
     "state directory",
     "nothing changed",
     "`[review] tests`",
+    "`selfcheck.md` is missing an AC",
 )
 
 

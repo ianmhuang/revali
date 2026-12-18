@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass, field
 from typing import FrozenSet, List, Optional, Sequence, Tuple
 
-from revali import EXIT_ACTION, EXIT_ERROR, V1_KINDS, changedoc, gitops, models
+from revali import EXIT_ACTION, EXIT_ERROR, V1_KINDS, changedoc, gitops, models, selfcheck
 from revali.build import build
 from revali.config import (
     Config,
@@ -517,6 +517,28 @@ def _largest(entries: List[Tuple[int, str, str]]) -> List[str]:
     return out
 
 
+def check_selfcheck(ctx: Context, rounds_done: int) -> None:
+    """The author's AC self-check (revali/selfcheck.py), before lint, the secrets scan and
+    the baseline, so a stop for it starts nothing."""
+    cfg = ctx.cfg.review
+    path = os.path.join(ctx.rdir, selfcheck.FILENAME)
+    out = selfcheck.check(
+        ctx.rdir,
+        ctx.doc.ac_ids,
+        ctx.doc.kind,
+        ctx.diff_lines,
+        rounds_done,
+        cfg.selfcheck,
+        cfg.selfcheck_min_lines,
+        os.path.relpath(path, ctx.repo_root).replace("\\", "/"),
+    )
+    if out.problem:
+        raise Stop(EXIT_ACTION, out.problem)
+    ctx.notes.extend(out.notes)
+    if out.summary:
+        ctx.say(out.summary)
+
+
 def check_secrets(ctx: Context) -> None:
     text = gitops.diff_text(ctx.base_ref, "HEAD", ctx.repo_root)
     hits = scan_diff(text)
@@ -567,6 +589,7 @@ def preflight(
     before_tree=None,
     tolerate: Sequence[str] = (),
     reviewer_model: str = "",
+    rounds_done: int = 0,
 ) -> Context:
     """Run every check. Returns a populated Context or raises Stop.
 
@@ -576,6 +599,8 @@ def preflight(
     it to discard what an interrupted review round left behind). `tolerate`
     lists the paths the clean-tree check accepts dirty (see check_tree). `reviewer_model`
     is `run --reviewer-model`, so the sessions are checked on the model they will use.
+    `rounds_done` is the branch's recorded review rounds: the self-check runs before the
+    first only.
     """
     ctx = locate(cwd, base_override, log)
     ctx.reviewer_model = reviewer_model
@@ -610,6 +635,7 @@ def preflight(
             " (+%d excluded)" % len(ctx.excluded_files) if ctx.excluded_files else "",
         )
     )
+    check_selfcheck(ctx, rounds_done)
     check_secrets(ctx)
     check_lint(ctx)
     if baseline is not None:

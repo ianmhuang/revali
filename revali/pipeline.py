@@ -594,6 +594,7 @@ def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
         before_tree=cleanup_hook,
         tolerate=state.pending_test_files,
         reviewer_model=(getattr(args, "reviewer_model", None) or "").strip(),
+        rounds_done=len(state.rounds),
     )
     job = jobs[0] if jobs else None
     if job is None:
@@ -930,6 +931,7 @@ def cmd_preflight(args) -> int:
             dry_run=True,
             log=log,
             tolerate=state.pending_test_files,
+            rounds_done=len(state.rounds),
         )
     except Stop as stop:
         _print_stop(stop)

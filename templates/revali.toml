@@ -58,6 +58,9 @@ tests = "commit"                  # the reviewer's tests are committed on the br
 #                                 # ~/.claude/settings.json holds how claude logs in)
 # cache_ttl = "5m"                # the sessions write the 5-minute prompt cache;
 #                                 # "default" = the engine's own choice
+# selfcheck = false               # true = before round 1 the author must write .revali/<branch>/selfcheck.md,
+#                                 # one line per AC (docs/files.md); false = checked only when written
+# selfcheck_min_lines = 300       # changes with fewer lines (preflight's count) need no self-check
 
 [validate]
 engine = "claude"                 # which CLI runs the diagnosis session on FAIL

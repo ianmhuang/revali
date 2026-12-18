@@ -85,6 +85,17 @@ Fill in `What` (and `Why` if the request does not already
 say) in `change.md`. Commit everything on the feature branch (with the
 user's go-ahead when their rules require one for commits).
 
+Then, when the project sets `[review] selfcheck = true` or its instructions ask
+for it, check every AC against what you wrote before the first review, and write
+`.revali/<branch>/selfcheck.md`: one line per AC of `change.md`,
+`- AC-n: <file and function>; <test name>` where it is done, or
+`- AC-n: not met: <reason>` where it is not, and say why in `change.md` too. Read
+the code to write each line; an AC you cannot point at is one the review would
+send back. Preflight stops with exit 2 when an AC has no line. The file is for you
+and the record, not for the Reviewer: it is not in the review prompt. Changes
+under `[review] selfcheck_min_lines` lines (300 by default) and `kind: docs` need
+none.
+
 ## Phase 3: the review, when the user asks for it
 
 Say "invoking revali", then:
