@@ -22,7 +22,8 @@ review (types `/revali`, or says so in other words). Details:
 
 ### Self-check trial (temporary, revali M3.65, started 2026-12-18)
 
-For a `kind: feature` or `kind: fix` change of 300 or more changed lines, run this before the first review:
+For a `kind: feature` or `kind: fix` change of 300 or more changed lines, by the count on the
+`diff:` line of `revali preflight`, run this before the first review:
 
     python -c "import hashlib,sys; print(int(hashlib.sha256(sys.argv[1].encode()).hexdigest(),16)%2)" <branch>
 
@@ -32,6 +33,8 @@ For a `kind: feature` or `kind: fix` change of 300 or more changed lines, run th
 
 `<branch>` is the full name, e.g. `feature/x`. Do not rename a branch to change its group,
 and leave `[review] selfcheck` unset in `revali.toml`.
+Remove this section when the trial is decided, after about 80 such changes in each group
+over all the projects that take part.
 
 ## Running the tests
 
