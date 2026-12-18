@@ -201,9 +201,9 @@ rebase, `[project] format` does not name `{files}`, the lint line fails, the
 diff is too large, git tracks files in the state directory, nothing changed
 since a review or validation that asked for a fix, `[review] tests`
 differs from the mode the branch's rounds ran in, or the author's
-`selfcheck.md` is missing an AC (or is missing while `[review] selfcheck`
-requires it; [configuration.md](configuration.md)). `run --dry-run` ends at
-`preflight` with exit 0. A run that dies
+`selfcheck.md` is missing an AC, cannot be read or is not UTF-8 (or is missing
+while `[review] selfcheck` requires it; [configuration.md](configuration.md)).
+`run --dry-run` ends at `preflight` with exit 0. A run that dies
 without recording a result keeps its last stage, and `wait` and `status` report
 it as died (below). `revali archive` records `merged` or `closed` from any stage
 once the branch has a PR. `revali merge` also merges from the stage a later run

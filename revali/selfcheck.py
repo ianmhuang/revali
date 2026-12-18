@@ -26,7 +26,6 @@ FORMAT_NOT_MET = "- AC-n: not met: <reason>"
 class Outcome:
     """What the check found: `problem` stops preflight with exit 2 when not empty."""
 
-    applies: bool = False
     problem: str = ""
     notes: List[str] = field(default_factory=list)
     summary: str = ""  # the line preflight prints when the check passed
@@ -57,9 +56,8 @@ def check(
     path = source(rdir)
     if path is None:
         if not required:
-            return Outcome(applies=True)
+            return Outcome()
         return Outcome(
-            applies=True,
             problem="%s is missing; [review] selfcheck requires it for a change of %d lines "
             "or more before the first review round. Write one line per AC of change.md: "
             '"%s", or "%s"' % (shown, min_lines, FORMAT, FORMAT_NOT_MET),
@@ -68,11 +66,11 @@ def check(
         with open(path, "rb") as fh:
             raw = fh.read()
     except OSError as exc:
-        return Outcome(applies=True, problem="cannot read %s: %s" % (shown, exc))
+        return Outcome(problem="cannot read %s: %s" % (shown, exc))
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return Outcome(applies=True, problem="%s is not valid UTF-8" % shown)
+        return Outcome(problem="%s is not valid UTF-8" % shown)
     return _judge(text, ac_ids, shown)
 
 
@@ -88,7 +86,7 @@ def _judge(text: str, ac_ids: List[str], shown: str) -> Outcome:
             seen.append(ac)
         if NOT_MET_RE.match(rest) and ac not in not_met:
             not_met.append(ac)
-    out = Outcome(applies=True)
+    out = Outcome()
     missing = [ac for ac in ac_ids if ac not in seen]
     if missing:
         out.problem = '%s has no line for %s; each AC of change.md needs one: "%s", or "%s"' % (

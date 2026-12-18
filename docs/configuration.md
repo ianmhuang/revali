@@ -233,7 +233,8 @@ change that is not `kind: docs` and has at least `selfcheck_min_lines` lines by 
 own count (the `diff:` line); `revali preflight` and `run --dry-run` check it the same way.
 With `selfcheck = true` a missing file stops preflight with exit 2. With either value a file
 that is there must have a line for every AC of `change.md`: preflight names each AC without
-one and stops with exit 2, before lint, the secrets scan and the baseline. A line marked
+one and stops with exit 2, before lint, the secrets scan and the baseline; a file that
+cannot be read or is not UTF-8 stops the same way (a BOM is ignored). A line marked
 `not met` does not stop; preflight notes it and asks for the reason in `change.md`. When the
 check passes, preflight prints `selfcheck: <n> AC, <m> not met`. The file is not in the
 Reviewer prompt.
