@@ -265,7 +265,8 @@ check has passed, preflight (`revali preflight`, `run --dry-run` and the
 preflight of `run`, in the run's log) prints the same list without the
 documents the diff changes, at most 10 of them in the prompt's order, then how
 many more there are; it prints nothing when none is left, one line when the
-graph cannot be read or none of the roots exists, and never stops for it.
+graph cannot be read, a git call for it fails or none of the roots exists, and
+never stops for it.
 
 Models: `model = "auto"` (the default) picks the Reviewer one tier above
 the Developer's model (`author_model` in `change.md`) and the diagnosis

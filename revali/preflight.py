@@ -22,7 +22,7 @@ from revali.config import (
     release_problem,
     tool_file,
 )
-from revali.procs import ProcTimeout, run_shell
+from revali.procs import ProcError, ProcTimeout, run_shell
 from revali.runners import wants_files
 from revali.secretscan import format_hits, scan_diff
 from revali.state import RunLog, review_dir
@@ -557,6 +557,12 @@ def remind_related_docs(ctx: Context) -> None:
         ctx.say(
             "related documents: unavailable this time: %s"
             % review._os_error_text(exc, ctx.repo_root)
+        )
+        return
+    except (gitops.GitError, ProcError) as exc:  # a git call that failed or timed out
+        ctx.say(
+            "related documents: unavailable this time: %s"
+            % (str(exc).strip().splitlines() or ["git failed"])[0]
         )
         return
     if not graph.nodes:

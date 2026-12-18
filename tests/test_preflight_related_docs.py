@@ -231,6 +231,28 @@ class NeverStops(ReminderCase):
         self.assertNotIn(os.path.expanduser("~"), said[0])
         self.assertNotIn(self.repo, said[0])
 
+    def test_a_git_failure_or_timeout_is_one_line_and_preflight_passes(self):
+        """PR #163 r1 F3: the list runs git again (the review's diff and paths); a GitError
+        or a ProcError (a timeout) there is said, not raised."""
+        from revali import gitops
+        from revali.procs import ProcTimeout
+
+        self.change_code()
+        self.commit_all("the change")
+        for exc in (
+            gitops.GitError("git diff failed\nsecond line"),
+            ProcTimeout("git diff timed out after 60s"),
+        ):
+            log = _ListLog()
+            with mock.patch.object(gitops, "diff_paths", side_effect=exc):
+                preflight(self.repo, log=log)
+            said = self.reminder(log.lines)
+            first = str(exc).splitlines()[0]
+            self.assertEqual(
+                said, ["preflight: related documents: unavailable this time: %s" % first]
+            )
+            self.assertTrue(log.lines[-1].startswith("preflight: ok: "), log.lines[-1])
+
     def test_roots_that_do_not_exist_are_named_in_one_line(self):
         self.change_code()
         self.set_review('doc_roots = ["NOPE.md", "docs/ALSO-NOPE.md"]\n')
@@ -288,6 +310,14 @@ class Docs(unittest.TestCase):
         snippet = read(os.path.join(ROOT, "templates", "AGENTS-snippet.md"))
         self.assertIn("revali.py preflight`", snippet)
         self.assertIn("Never run revali on your own otherwise", snippet)
+
+    def test_the_repository_entry_file_and_the_workflow_page_name_it(self):
+        """PR #163 r1 F1, F2"""
+        agents = read(os.path.join(ROOT, "AGENTS.md"))
+        self.assertIn("revali.py preflight`", agents)
+        self.assertIn("Never run revali on your own otherwise", agents)
+        workflow = read(os.path.join(ROOT, "docs", "workflow.md"))
+        self.assertRegex(workflow, r"commits, runs `revali preflight`")
 
     def test_configuration_states_the_list_and_its_limit(self):
         conf = read(os.path.join(ROOT, "docs", "configuration.md"))
