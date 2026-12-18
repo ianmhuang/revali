@@ -80,6 +80,26 @@ class Archived(MovedRepo):
         self.assertEqual(self.archived_text("selfcheck-checked.md"), BOTH)
         self.assert_nothing_held()
 
+    def test_a_file_that_cannot_be_put_back_is_not_left_held(self):
+        """AC-3: nothing of the branch is left held after `merge`, also when the moved file
+        cannot be put back: the branch directory has directories (not empty) under both
+        names the file could take, `selfcheck.md` and `selfcheck-checked.md`. The merge
+        still ends with exit 0 and archives the branch directory, its output names the file,
+        and no later change on this branch directory finds a held self-check."""
+        self.reviewed()
+        for name in (NAME, "selfcheck-checked.md"):
+            os.makedirs(os.path.join(self.rdir(), name))
+            path = os.path.join(self.rdir(), name, "keep.txt")
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("a directory where the file would go\n")
+        code, out = run_cli(["merge"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn(NAME, out)
+        self.assertFalse(os.path.exists(self.rdir()))
+        self.assertTrue(os.path.isfile(self.dest("change.md")), out)
+        self.assertTrue(os.path.isdir(self.dest(NAME)), out)
+        self.assert_nothing_held()
+
     def test_an_empty_archive_dir_deletes_it(self):
         """AC-3: `[paths] archive_dir = ""` in the user's config: merge deletes the branch
         directory, archives nothing and leaves nothing held."""

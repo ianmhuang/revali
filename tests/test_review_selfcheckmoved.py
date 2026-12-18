@@ -6,7 +6,8 @@ AC-1: before every Reviewer session of a run that is not a dry run, the author's
       move; a move that fails stops the run with exit 1 before the session and names the
       file; before round 1 the file keeps its name and replaces an earlier moved one, before
       a later round it becomes `selfcheck-r<n>.md`; the run's log says where it went; a dry
-      run moves nothing.
+      run moves nothing. The holding directory lies outside the repository: a user
+      directory inside the checkout stops the run the same way.
 AC-6: without a `selfcheck.md`, run, merge and clean behave as before and make no holding
       directory.
 
@@ -172,6 +173,25 @@ class BeforeTheSession(MovedRepo):
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertIn(NAME, out)
         self.assertEqual(self.fake_calls("claude"), [])
+        with open(self.the_file(), "r", encoding="utf-8", newline="") as fh:
+            self.assertEqual(fh.read(), BOTH)
+
+    def test_a_user_directory_inside_the_repository_stops_before_the_session(self):
+        """AC-1: the holding directory lies outside the repository. With `REVALI_HOME` set
+        to a directory inside the checkout there is no such place: the run ends with exit 1
+        and names the file, no Reviewer session was started, and the only file named after
+        the self-check in the working tree is the author's, unchanged."""
+        self.author_writes(BOTH)
+        self.claude(claude_entry())
+        os.environ["REVALI_HOME"] = os.path.join(self.repo, ".revali", "home")
+        code, out = self.run_fg()
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn(NAME, out)
+        self.assertEqual(self.fake_calls("claude"), [])
+        found = [
+            os.path.relpath(path, self.repo).replace(os.sep, "/") for path in self.in_repository()
+        ]
+        self.assertEqual(found, [".revali/feature__mul/" + NAME])
         with open(self.the_file(), "r", encoding="utf-8", newline="") as fh:
             self.assertEqual(fh.read(), BOTH)
 
