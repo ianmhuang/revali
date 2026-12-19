@@ -125,6 +125,23 @@ class Listed(LongLineCase):
         # line 20 is 20 columns past the lines around it, and no wider than the rest of the file
         self.assertEqual(entries(msgs), [("docs/narrow.md", 20, 90, 70)], msgs)
 
+    def test_a_second_long_line_in_the_paragraph_does_not_hide_the_edited_one(self):
+        # old.md: line 2 is long on the base already, and the change makes line 5 long too
+        old = [W70, LONG, W70, W70, W70, W70, "end."]
+        self.on_base({"old.md": old})
+        edited = list(old)
+        edited[4] = LONG
+        # new.md: two sentences spliced into one new paragraph, lines 2 and 5 of seven
+        self.change({"old.md": edited, "new.md": [W70, LONG, W70, W70, LONG, W70, "end."]})
+        msgs = self.said()
+        # each is 40 columns past the lines of 70 around it; the paragraph's other long line
+        # is not the width around it
+        self.assertEqual(
+            sorted(entries(msgs)),
+            [("new.md", 2, 110, 70), ("new.md", 5, 110, 70), ("old.md", 5, 110, 70)],
+            msgs,
+        )
+
     def test_revali_preflight_prints_the_entry_and_exits_as_before(self):
         self.change({"docs/control.md": PARA})
         code, out = run_cli(["preflight"])
