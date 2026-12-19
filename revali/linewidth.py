@@ -243,7 +243,8 @@ def long_lines(path: str, text: str, changed: Set[int]) -> List[LongLine]:
                 continue
             others = [body[n] for n, _ in b[:-1] if n != no]
             if len(others) >= MIN_SAMPLE:
-                around = _percentile(others, 0.85)
+                # never the widest: it may be a second long line
+                around = min(_percentile(others, 0.85), sorted(others)[-2])
             elif usual:
                 around = max(usual, _percentile(others, 0.5) if others else 0)
             else:  # too little text to know the file's wrap: every neighbour must be narrower

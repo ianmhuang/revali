@@ -41,10 +41,17 @@ class Prose(unittest.TestCase):
 
     def test_a_paragraph_of_some_length_is_measured_against_itself(self):
         w90 = "word " * 17 + "words"
-        wide, narrow = [w90] * 12 + ["end.", ""], [W70] * 5 + [w90, W70, "end."]
-        self.assertEqual(found("a.md", wide + narrow), [20])  # narrower than the file
+        wide, narrow = [w90] * 12 + ["end.", ""], [W70] * 4 + [w90, W70, "end."]
+        self.assertEqual(found("a.md", wide + narrow), [19])  # narrower than the file
         wide, narrow = [w90] * 7 + ["end."], [W70] * 30 + ["end.", ""]
         self.assertEqual(found("a.md", narrow + wide, set(range(33, 41))), [])  # wider
+
+    def test_two_long_lines_in_a_short_paragraph_do_not_hide_each_other(self):
+        """PR #170 r2 F7"""
+        for size in range(3, 9):  # other lines, the second long one among them
+            rows = [W70, LONG] + [W70] * (size - 2) + [LONG, W70, "end."]
+            file = [W70] * 8 + ["end.", ""] + rows
+            self.assertEqual(found("a.md", file), [12, 10 + size + 1], size)
 
     def test_crlf_text_gives_the_same_answer(self):
         self.assertEqual(
