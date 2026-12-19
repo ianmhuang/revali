@@ -6,7 +6,9 @@ AC-1: the shipped `[engines.agy] tiers` is helium, carbon, neon (weakest first),
 diagnosis, and the diagnosis of a Carbon Developer is Helium. AC-3: a Hydrogen Developer gets
 a Neon Reviewer and a Carbon diagnosis, and a role set to Hydrogen by name still passes
 preflight. AC-4: the id `gemini-helium-high` and the display name `Gemini Helium (High)` are
-on Helium's tier.
+on Helium's tier. Round 2: a user file that gives Hydrogen an `auto` level in `[engines.agy]
+tier_effort`, valid while Hydrogen was a tier, still loads and sets the level of a role set to
+Hydrogen by name; a name that never was a tier is still refused there.
 
 The table is read from defaults.toml. The roles are seen through the command: preflight asks
 `agy models` for `<model>-<effort>` of each role on agy, so it passes with a listing of a few
@@ -26,6 +28,11 @@ HELIUM, CARBON, NEON = "gemini-helium", "gemini-4-carbon", "gemini-4-neon"
 HYDROGEN = "gemini-4-hydrogen"
 REVIEW_ON_AGY = '[review]\nengine = "agy"\nbudget_tokens = 1000\n'
 VALIDATE_ON_AGY = '[validate]\nengine = "agy"\nbudget_tokens = 1000\n'
+# a user file written while Hydrogen was a tier: a level of its own for it, Carbon's kept
+HYDROGEN_LEVEL = (
+    "[engines.agy]\n"
+    'tier_effort = { "gemini-4-hydrogen" = "xhigh", "gemini-4-carbon" = "medium" }\n'
+)
 # every id an agy that knows the four models offers
 OFFERED = tuple(
     "%s-%s" % (model, level)
@@ -202,6 +209,32 @@ class RolesAtPreflight(PreflightCase):
         by_name = 'model = "%s"\n' % HYDROGEN
         self.user_config(REVIEW_ON_AGY + by_name + VALIDATE_ON_AGY + by_name)
         self.passes_with_only("gemini-4-hydrogen-high")
+
+    def test_a_level_written_for_hydrogen_while_it_was_a_tier(self):
+        """AC-3 (round 1, F1): a user file that gives Hydrogen an `auto` level of its own was
+        valid while Hydrogen was a tier. It still loads, and a Reviewer set to Hydrogen by
+        name runs at that level, beside the new ladder's diagnosis of a Helium Developer."""
+        self.author(HELIUM)
+        self.user_config(
+            HYDROGEN_LEVEL + REVIEW_ON_AGY + 'model = "%s"\n' % HYDROGEN + VALIDATE_ON_AGY
+        )
+        self.passes_with_only("gemini-4-hydrogen-xhigh", "gemini-helium-high")
+        out = self.stops_without("gemini-4-hydrogen-xhigh")
+        self.assertRegex(out, r"reviewer[^\n]*gemini-4-hydrogen(?![\w-])[^\n]*\bxhigh\b")
+
+    def test_auto_picks_no_hydrogen_though_a_level_names_it(self):
+        """AC-3: with that file a Hydrogen Developer still gets Neon and a Carbon diagnosis,
+        at their own levels; and a level for a name that never was a tier is refused as
+        before, so a misspelled tier does not pass for one that left the ladder."""
+        self.author(HYDROGEN)
+        self.user_config(HYDROGEN_LEVEL + REVIEW_ON_AGY + VALIDATE_ON_AGY)
+        self.passes_with_only("gemini-4-neon-high", "gemini-4-carbon-medium")
+        misspelled = '[engines.agy]\ntier_effort = { "gemini-4-hydrogne" = "xhigh" }\n'
+        self.user_config(misspelled + REVIEW_ON_AGY + VALIDATE_ON_AGY)
+        self.cli(models_out=listing(OFFERED))
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("gemini-4-hydrogne", out)
 
 
 if __name__ == "__main__":
