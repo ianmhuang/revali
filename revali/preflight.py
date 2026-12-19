@@ -599,30 +599,36 @@ def remind_long_lines(ctx: Context) -> None:
     """Once every check has passed: the lines of prose this change left longer than the text
     around them (revali/linewidth.py), in the files the review reads, so the author rewraps
     them before the review. A reminder only: nothing here stops preflight."""
+    from revali import review  # review imports this module
+
     found: List[Tuple[str, linewidth.LongLine]] = []
     try:
         base = gitops.git_ok(["merge-base", ctx.base_ref, "HEAD"], ctx.repo_root).stdout.strip()
         ranges = gitops.changed_line_ranges(base, "HEAD", ctx.repo_root, removals=False)
-        for path in ctx.changed_files:
-            full = os.path.join(ctx.repo_root, path)
-            if path not in ranges or not linewidth.known(path) or os.path.islink(full):
-                continue
-            if not os.path.isfile(full):  # a submodule, or a path this system cannot hold
-                continue
-            with open(full, "r", encoding="utf-8", errors="replace", newline="") as fh:
-                text = fh.read()
-            changed = {n for first, last in ranges[path] for n in range(first, last + 1)}
-            found += [(path, x) for x in linewidth.long_lines(path, text, changed)]
-    except OSError as exc:
-        # strerror alone: the exception's own text carries the absolute path
-        ctx.say("long lines: not checked this time: %s" % (exc.strerror or "a file was not read"))
-        return
     except (gitops.GitError, ProcError) as exc:  # a git call that failed or timed out
         ctx.say(
             "long lines: not checked this time: %s"
             % (str(exc).strip().splitlines() or ["git failed"])[0]
         )
         return
+    unread: List[str] = []
+    for path in ctx.changed_files:
+        full = os.path.join(ctx.repo_root, path)
+        if path not in ranges or not linewidth.known(path) or os.path.islink(full):
+            continue
+        if not os.path.isfile(full):  # a submodule, or a path this system cannot hold
+            continue
+        try:
+            with open(full, "r", encoding="utf-8", errors="replace", newline="") as fh:
+                text = fh.read()
+        except OSError as exc:
+            unread.append(review._os_error_text(exc, ctx.repo_root))
+            continue
+        changed = {n for first, last in ranges[path] for n in range(first, last + 1)}
+        found += [(path, x) for x in linewidth.long_lines(path, text, changed)]
+    if unread:
+        more = " and %d more" % (len(unread) - 1) if len(unread) > 1 else ""
+        ctx.say("long lines: a file was not checked: %s%s" % (unread[0], more))
     if not found:
         return
     ctx.say("lines this change leaves longer than the text around them; rewrap them:")

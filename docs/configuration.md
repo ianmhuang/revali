@@ -218,7 +218,8 @@ the base, an earlier change's reviewer test included, is reviewed and counted li
 other change. So is a file git reports as renamed from a base file the branch deletes
 (renames are found at 50% similarity), even when the reviewer wrote it on this branch.
 The files left out are missing from the reviewer's diff (the prompt names them), from
-preflight's diff size and from the related documents below. A test file already on the
+preflight's diff size and list of long lines ([workflow.md](workflow.md#workflow)), and from
+the related documents below. A test file already on the
 base that `exclude` leaves out stays on the prompt's list of existing test files the
 change modifies, deletes or renames, marked as omitted from the diff (with its new path
 when it was renamed), so the reviewer still judges its change. When the diff size is over

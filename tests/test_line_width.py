@@ -1,7 +1,6 @@
 """feature/line-width-reminder (M3.70.4): preflight lists the lines of prose a change left
 longer than the text around them, and never stops for them."""
 
-import os
 import unittest
 from unittest import mock
 
@@ -39,6 +38,13 @@ class Prose(unittest.TestCase):
 
     def test_a_long_line_the_change_did_not_touch_is_not_listed(self):
         self.assertEqual(found("a.md", [W70, LONG] + [W70] * 5 + [LONG, W70], {8}), [8])
+
+    def test_a_paragraph_of_some_length_is_measured_against_itself(self):
+        w90 = "word " * 17 + "words"
+        wide, narrow = [w90] * 12 + ["end.", ""], [W70] * 5 + [w90, W70, "end."]
+        self.assertEqual(found("a.md", wide + narrow), [20])  # narrower than the file
+        wide, narrow = [w90] * 7 + ["end."], [W70] * 30 + ["end.", ""]
+        self.assertEqual(found("a.md", narrow + wide, set(range(33, 41))), [])  # wider
 
     def test_crlf_text_gives_the_same_answer(self):
         self.assertEqual(
@@ -83,6 +89,9 @@ class NotProse(unittest.TestCase):
         wrapped = [W70, W70, W70, W70, W70, "end.", ""]
         for extra in (
             ["| a | b |", "|---|---|", "| " + LONG + " | b |", "| c | d |"],
+            ["name | text", "---- | :---:", "a | " + LONG, "b | " + W70, "c | d"],
+            ["> | a | b |", "> |---|---|", "> | " + LONG + " | b |", "> | " + W70 + " | d |"],
+            ["> a | b", "> --- | ---", "> " + LONG + " | b", "> " + W70 + " | d"],
             ["```", W70, LONG, W70, "```"],
             ["~~~~", W70, "~~~", LONG, W70, "~~~~"],
             ["    " + W70, "    " + LONG, "    " + W70],
@@ -91,6 +100,9 @@ class NotProse(unittest.TestCase):
         ):
             self.assertEqual(found("a.md", wrapped + extra), [], extra)
         self.assertEqual(found("a.md", ["---", "a: " + W70, "b: " + LONG, "---"] + wrapped), [])
+
+    def test_inline_code_of_three_backticks_opens_no_code_block(self):
+        self.assertEqual(found("a.md", ["```x``` is " + W70, "", W70, LONG, W70, W70, W70]), [4])
 
     def test_one_long_word_cannot_be_wrapped(self):
         url = "see https://example.com/" + "x" * 90
@@ -197,10 +209,6 @@ class Reminder(RepoCase):
         for exc, said in (
             (gitops.GitError("git diff failed\nsecond line"), "git diff failed"),
             (ProcTimeout("git diff timed out after 60s"), "git diff timed out after 60s"),
-            (
-                PermissionError(13, "Permission denied", os.path.join(self.repo, "notes.md")),
-                "Permission denied",
-            ),
         ):
             log = _ListLog()
             with mock.patch.object(gitops, "changed_line_ranges", side_effect=exc):
@@ -210,6 +218,23 @@ class Reminder(RepoCase):
                 ["preflight: long lines: not checked this time: " + said],
             )
             self.assertTrue(log.lines[-1].startswith("preflight: ok: "), log.lines[-1])
+
+    def test_a_file_that_cannot_be_read_is_named_and_the_others_are_checked(self):
+        text = "\n".join([W70, LONG, W70, W70]) + "\n"
+        self.write("a.md", text)
+        self.write("b.md", text)
+        real = open
+
+        def fails(path, *args, **kwargs):
+            if str(path).endswith("a.md"):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, *args, **kwargs)
+
+        with mock.patch("builtins.open", fails):
+            lines = self.passes()
+        said = "preflight: long lines: a file was not checked: Permission denied: a.md"
+        self.assertEqual([x for x in lines if "long lines" in x], [said])
+        self.assertEqual(self.entries(lines), ["b.md:2: 110 columns, the text around it 70"])
 
 
 if __name__ == "__main__":

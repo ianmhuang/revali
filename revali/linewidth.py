@@ -18,7 +18,7 @@ from typing import Callable, Dict, Iterable, List, Set, Tuple
 MARGIN = 8  # columns over the surrounding width before a line counts as long
 MIN_WIDTH = 60  # a narrower line is never reported
 MAX_AROUND = 100  # wider surroundings are text nobody wraps
-MIN_SAMPLE = 5  # wrapped lines a file needs before its own usual width is used
+MIN_SAMPLE = 5  # wrapped lines a paragraph, or else the file, needs to show its own width
 
 HASH = {".py", ".toml", ".yml", ".yaml", ".sh", ".cfg", ".ini", ".cmake", ".mk", ".conf"}
 HASH |= {".ps1", ".rb", ".dts", ".dtsi", ".bb", ".bbappend", ".inc"}
@@ -29,9 +29,12 @@ MARKDOWN = {".md", ".markdown"}
 Line = Tuple[int, str]  # 1-based number, text
 Block = List[Line]
 
-_FENCE = re.compile(r"^\s*(?:>\s*)*(`{3,}|~{3,})")
+# a backtick fence's info string holds no backtick: "```x``` is" opens nothing
+_FENCE = re.compile(r"^\s*(?:>\s*)*(`{3,}(?!.*`)|~{3,})")
 _ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
-_NOT_PROSE = re.compile(r"^\s*(?:#{1,6}\s|\||\[[^\]]+\]:\s|<|={3,}\s*$|-{3,}\s*$|!\[)")
+_NOT_PROSE = re.compile(r"^\s*(?:>\s*)*(?:#{1,6}\s|\||\[[^\]]+\]:\s|<|={3,}\s*$|-{3,}\s*$|!\[)")
+# the second row of a table, the only one that tells a table without outer pipes from prose
+_DELIMITER = re.compile(r"^\s*(?:>\s*)*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
 _HASH_LINE = re.compile(r"^\s*#+(?!!)(?:\s|$)")
 _SETTING = re.compile(r"^\s*#+\s*[\w.\"-]+\s*=\s")  # a setting commented out
 _TAG = re.compile(r"^\s*(?:/\*\*|\*|//+)\s*@\w")  # a JSDoc or Doxygen tag is one line by habit
@@ -74,8 +77,21 @@ def _split(lines: Iterable[Line], blank: Callable[[str], bool]) -> List[Block]:
     return out
 
 
+def _table_rows(lines: List[str]) -> Set[int]:
+    """The 1-based lines of the tables: the header, the delimiter row and the rows under it."""
+    rows: Set[int] = set()
+    for i, text in enumerate(lines):
+        if i and "|" in lines[i - 1] and _DELIMITER.match(text):
+            end = i + 1
+            while end < len(lines) and "|" in lines[end]:
+                end += 1
+            rows.update(range(i, end + 1))
+    return rows
+
+
 def _markdown(lines: List[str]) -> List[Block]:
     keep: List[Line] = []
+    tables = _table_rows(lines)
     fence = ""
     start = 0
     if lines and lines[0].strip() == "---":  # front matter
@@ -101,7 +117,7 @@ def _markdown(lines: List[str]) -> List[Block]:
         elif text.strip() and not text[:1].isspace():
             item = item and bool(before.strip())
         code = not item and text.startswith(("    ", "\t")) and not before.strip()
-        if not _NOT_PROSE.match(text) and not code:
+        if not _NOT_PROSE.match(text) and not code and no not in tables:
             keep.append((no, text))
         before = text if not code else ""
     return _split(keep, lambda t: not t.strip(" \t>"))
@@ -205,9 +221,10 @@ def _breakable(text: str, limit: int) -> bool:
 
 def long_lines(path: str, text: str, changed: Set[int]) -> List[LongLine]:
     """The `changed` lines (1-based) of prose that run more than MARGIN columns past the width
-    of the text around them: the wider of the file's usual wrap, taken from its unchanged
-    lines when it has enough of them, and the middle width of the paragraph's other lines. A
-    paragraph of one line has nothing to be measured against."""
+    of the text around them: the paragraph's own wrap when it has enough other lines, else
+    the wider of the file's usual wrap (from its unchanged lines when there are enough of
+    them) and the middle width of the paragraph's other lines. A paragraph of one line has
+    nothing to be measured against."""
     text = text.replace("\r\n", "\n")
     found = [b for b in blocks(path, text) if len(b) > 1]
     # a paragraph's last line ends where its text does, so it says nothing about the wrap
@@ -225,7 +242,9 @@ def long_lines(path: str, text: str, changed: Set[int]) -> List[LongLine]:
             if no not in changed or w < MIN_WIDTH or _TAG.match(t) or _SETTING.match(t):
                 continue
             others = [body[n] for n, _ in b[:-1] if n != no]
-            if usual:
+            if len(others) >= MIN_SAMPLE:
+                around = _percentile(others, 0.85)
+            elif usual:
                 around = max(usual, _percentile(others, 0.5) if others else 0)
             else:  # too little text to know the file's wrap: every neighbour must be narrower
                 around = max(others) if len(others) > 1 else 0

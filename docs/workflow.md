@@ -64,9 +64,11 @@ past the text around them, the usual trace of a sentence spliced into a wrapped 
 Preflight looks at paragraphs and list items of Markdown, Python docstrings, whole-line
 comments and Kconfig help texts, in the files the review reads, and prints at most 10 as
 `<file>:<line>: <n> columns, the text around it <m>` (an East Asian wide character counts as
-two). It measures against the file's own usual wrap, so there is no width to configure, and
-leaves out tables, code blocks, headings, a line that is mostly one long word (a URL) and
-text that is not wrapped at 100 columns or less. The list is a reminder: it never stops
+two). There is no width to configure: a line is measured against the other lines of its
+paragraph when there are at least five, not counting the paragraph's last, and against the
+wider of the file's usual wrap and the paragraph's middle width when there are fewer. Left
+out are lines under 60 columns, tables, code blocks, headings, a line that is mostly one long
+word (a URL) and text that is not wrapped at 100 columns or less. The list is a reminder: it never stops
 preflight and does not change the exit code. `revali run` prints it too, but goes on to the
 review, so run `revali preflight` before a later round as well.
 
