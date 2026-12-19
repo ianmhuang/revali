@@ -5,6 +5,10 @@
 Unknown keys are errors in every layer: a typo in a command name must not
 silently disable a step. No default value lives in this module; they are all
 in defaults.toml, except `config_version`, whose default is CONFIG_VERSION.
+
+One key is in none of the three: `[engines.claude] api_key_env`, which lets a session bill
+an API key, is read only from `revali.toml` in the repository's common git directory
+(`.git/revali.toml`), so each project switches it on for itself, on this machine.
 """
 
 import os
@@ -14,13 +18,17 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from revali import ALL_KINDS, CONFIG_VERSION, V1_PLATFORMS
+from revali import ALL_KINDS, CONFIG_VERSION, V1_PLATFORMS, gitops
 
 TOOL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS_FILE = os.path.join(TOOL_ROOT, "defaults.toml")
 PROJECT_FILE = "revali.toml"
 USER_DIR_ENV = "REVALI_HOME"
 SECTIONS = ("project", "review", "validate", "merge", "paths", "pr", "engines")
+# the one key of the repository's local file, and the engine it belongs to
+LOCAL_ENGINE, LOCAL_KEY = "claude", "api_key_env"
+LOCAL_LABEL = ".git/revali.toml"
+DEFAULTS_LABEL = "defaults.toml"
 # what `[engines.<name>] api_key_env` may hold: a variable's name. An API key is longer and
 # has dashes, so a key pasted there is refused without being echoed.
 ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
@@ -58,7 +66,8 @@ class EngineCfg:
     tiers: List[str] = field(default_factory=list)
     helper_prefix: str = ""
     # the claude engine: the environment variable holding an API key a session that hits
-    # the subscription's usage limit runs again on; "" = none
+    # the subscription's usage limit runs again on; "" = none. Set from the repository's
+    # local file only (local_api_key_env)
     api_key_env: str = ""
     # the level a role's `effort = "auto"` stands for: `tier_effort[<tier>]` for a model on
     # that tier, else `effort`
@@ -353,6 +362,14 @@ def _check_layer(sections: dict, label: str, problems: list) -> List[str]:
         if not isinstance(table, dict):
             problems.append("%s: engines.%s must be a table" % (label, ename))
             continue
+        if LOCAL_KEY in table and (table[LOCAL_KEY] or label != DEFAULTS_LABEL):
+            # the value is not repeated: it may be the key itself
+            problems.append(
+                "%s: engines.%s.%s is not read from this file: an API key is switched on per "
+                "project, with [engines.%s] %s in the project's %s (docs/configuration.md)"
+                % (label, ename, LOCAL_KEY, LOCAL_ENGINE, LOCAL_KEY, LOCAL_LABEL)
+            )
+            table = {k: v for k, v in table.items() if k != LOCAL_KEY}
         _fill(EngineCfg, table, "%s: engines.%s" % (label, ename), problems, bad, name=ename)
     return bad
 
@@ -525,7 +542,7 @@ def load_defaults(path: str = DEFAULTS_FILE) -> dict:
         raise ConfigError(["%s is missing; the revali checkout is incomplete" % path])
     data = read_toml(path)
     problems: List[str] = []
-    _check_layer(data, "defaults.toml", problems)
+    _check_layer(data, DEFAULTS_LABEL, problems)
     if problems:
         raise ConfigError(problems)
     _DEFAULTS_CACHE[path] = data
@@ -660,14 +677,6 @@ def parse_project_config(
                     'engines.%s.tier_effort.%s must name an effort level (not empty, not "auto")'
                     % (ename, tier)
                 )
-        if eng.api_key_env and not ENV_NAME_RE.match(eng.api_key_env):
-            # the value is not repeated: a key pasted in place of its variable's name must
-            # not reach the logs (PR #137 round 1 F1)
-            problems.append(
-                "engines.%s.api_key_env must be the name of an environment variable (a letter "
-                "or underscore, then letters, digits or underscores, at most 64), not the key "
-                "itself" % ename
-            )
     if review.strategy != "prompt":
         problems.append(
             "review.strategy '%s' is not available in this version (use 'prompt')" % review.strategy
@@ -793,7 +802,62 @@ def parse_project_config(
     )
 
 
-def load_project_config(repo_root: str, user_cfg: Optional[UserConfig] = None) -> Config:
+def local_config_path(repo_root: str) -> str:
+    """The repository's local file: `revali.toml` in the git directory its worktrees share,
+    which git never tracks or lists; "" outside a repository."""
+    common = gitops.common_dir(repo_root)
+    return os.path.join(common, PROJECT_FILE) if common else ""
+
+
+def read_local_config(path: str) -> str:
+    """The name `[engines.claude] api_key_env` gives in a local file, "" for none. Anything
+    else in the file is a ConfigError, and no message repeats the key's value."""
+    try:
+        data = read_toml(path)
+    except OSError as exc:
+        raise ConfigError(["%s: cannot be read (%s)" % (path, exc.strerror or exc)]) from exc
+    only = "%s: unknown key '%%s'; this file holds [engines.%s] %s and nothing else" % (
+        path.replace("%", "%%"),
+        LOCAL_ENGINE,
+        LOCAL_KEY,
+    )
+    problems = [only % name for name in data if name != "engines"]
+    tables = data.get("engines", {})
+    if not isinstance(tables, dict):
+        raise ConfigError(problems + ["%s: engines must be a table" % path])
+    problems += [only % ("engines.%s" % name) for name in tables if name != LOCAL_ENGINE]
+    table = tables.get(LOCAL_ENGINE, {})
+    if not isinstance(table, dict):
+        raise ConfigError(problems + ["%s: engines.%s must be a table" % (path, LOCAL_ENGINE)])
+    problems += [only % name for name in table if name != LOCAL_KEY]
+    value = table.get(LOCAL_KEY, "")
+    where = "%s: engines.%s.%s" % (path, LOCAL_ENGINE, LOCAL_KEY)
+    if not isinstance(value, str):
+        problems.append("%s must be a string" % where)
+    elif value and not ENV_NAME_RE.match(value):
+        # a key pasted in place of its variable's name must not reach the logs (PR #137
+        # round 1 F1)
+        problems.append(
+            "%s must be the name of an environment variable (a letter or underscore, then "
+            "letters, digits or underscores, at most 64), not the key itself" % where
+        )
+    if problems:
+        raise ConfigError(problems)
+    return value
+
+
+def local_api_key_env(repo_root: str) -> str:
+    """The environment variable whose API key this repository's sessions may use, "" when its
+    local file is absent or names none."""
+    path = local_config_path(repo_root)
+    return read_local_config(path) if path and os.path.isfile(path) else ""
+
+
+def load_project_config(
+    repo_root: str, user_cfg: Optional[UserConfig] = None, local: bool = True
+) -> Config:
+    """The layered config with the API key switch of the repository's local file; `local` =
+    False leaves that file unread."""
     path = os.path.join(repo_root, PROJECT_FILE)
     if not os.path.isfile(path):
         raise ConfigError(
@@ -801,9 +865,22 @@ def load_project_config(repo_root: str, user_cfg: Optional[UserConfig] = None) -
         )
     if user_cfg is None:
         user_cfg = load_user_config()
-    return parse_project_config(
-        read_toml_text(path), path, user_sections=user_cfg.sections, repo_root=repo_root
-    )
+    key_env, problems = "", []
+    if local:
+        try:
+            key_env = local_api_key_env(repo_root)
+        except ConfigError as exc:
+            problems = exc.problems
+    try:
+        cfg = parse_project_config(
+            read_toml_text(path), path, user_sections=user_cfg.sections, repo_root=repo_root
+        )
+    except ConfigError as exc:
+        raise ConfigError(exc.problems + problems) from exc
+    if problems:
+        raise ConfigError(problems)
+    cfg.engines[LOCAL_ENGINE].api_key_env = key_env
+    return cfg
 
 
 def load_user_config() -> UserConfig:
@@ -838,9 +915,10 @@ def paths_for(repo_root: str) -> PathsCfg:
     tables of the user's config.toml and then revali.toml, each skipped when its file does
     not parse, over the defaults (so a broken config still points at the right state dir,
     and `merge` still archives where the user or project said). Used by commands that must
-    find the state directory before a full config is required."""
+    find the state directory before a full config is required. The repository's local file
+    holds no paths, so it is not read and a broken one changes nothing here."""
     try:
-        return load_project_config(repo_root).paths
+        return load_project_config(repo_root, local=False).paths
     except ConfigError:
         pass
     paths = _fill(PathsCfg, load_defaults().get("paths", {}), "paths", [])

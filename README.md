@@ -21,7 +21,7 @@ the existing suite, and the merge waits for the result. Three roles take part.
 |---|---|---|
 | Developer: writes the code, starts `/revali` | yes; `revali init --author claude` | yes; `revali init --author agy`; it runs `revali run --foreground`, as agy on Windows ends the detached run ([docs/workflow.md](docs/workflow.md#installing-revali)) |
 | Reviewer and diagnosis (`[review]` and `[validate] engine`) | yes; `"claude"`, the default | yes, as the fallback when Claude is not available: it caught fewer known bugs ([the comparison](docs/configuration.md)); `"agy"`, logged in once (checked on Windows and Linux, not on macOS) and with `budget_tokens` set ([docs/configuration.md](docs/configuration.md)) |
-| An API key when the usage limit is hit | yes, off by default (`[engines.claude] api_key_env`) | no |
+| An API key when the usage limit is hit | yes, off by default; a project switches it on in its own `.git/revali.toml` (`[engines.claude] api_key_env`) | no |
 
 **What it does.**
 
@@ -39,7 +39,7 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | Every round, validation and cost on record: `review-<n>.md`, `tests.md`, logs, a history row, `revali stats` | [docs/files.md](docs/files.md) |
 | Configuration in three layers: revali's defaults, your user file, the project's `revali.toml` | [docs/configuration.md](docs/configuration.md) |
 | A second engine: the Reviewer and the diagnosis can run on agy (Gemini models) instead of Claude, held to a token budget and counted in tokens | [docs/configuration.md](docs/configuration.md) |
-| An API key fallback, claude engine only and off by default (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration.md](docs/configuration.md) |
+| An API key fallback, claude engine only and off by default, switched on per project in its `.git/revali.toml` (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration.md](docs/configuration.md) |
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](bench/README.md) |
 | An audit of every document against the code every third release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
 

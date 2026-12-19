@@ -157,9 +157,12 @@ Acting on the result:
   before running again.
 - `1` (ERROR): report the message to the user and stop; do not retry blindly.
   When the message says a model "hit its usage limit" or "is overloaded", tell
-  the user what it quotes (the reset time for a limit) and the two ways on (run
-  again later, or `revali run --reviewer-model <model>` for this run), and ask
-  which; run with `--reviewer-model` only when the user names the model.
+  the user what it quotes (the reset time for a limit) and the ways on (run
+  again later, or `revali run --reviewer-model <model>` for this run; after a
+  usage limit also an API key, which is billed: `api_key_env` in the
+  project's `.git/revali.toml`, see docs/configuration.md), and ask which;
+  run with `--reviewer-model` only when the user names the model, and switch
+  the API key on only when the user chooses it.
 - `3` (NEEDS A HUMAN): summarise both sides' reasons to the user and stop.
 - `0`: report "ready to merge" with the summary (tests landing or archived, rounds, cost)
   from the end of `.revali/<branch>/logs/run.log`, or from `revali status`.

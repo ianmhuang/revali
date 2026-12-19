@@ -18,7 +18,7 @@ from revali.config import load_project_config, load_user_config
 from revali.engines import claude as claude_engine
 from revali.engines.base import EngineRequest
 from revali.state import State
-from tests.helpers import ROOT, RepoCase, captured, claude_entry, run_cli
+from tests.helpers import ROOT, RepoCase, captured, claude_entry, run_cli, without_status
 
 AUDIT_SPEC = importlib.util.spec_from_file_location(
     "doc_audit", os.path.join(ROOT, "tools", "doc_audit.py")
@@ -107,7 +107,7 @@ class KeyCase(RepoCase):
         self.addCleanup(as_a_new_process)
 
     def name_the_variable(self, name=VAR):
-        path = os.path.join(self.home, "config.toml")
+        path = os.path.join(self.repo, ".git", "revali.toml")
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write('[engines.claude]\napi_key_env = "%s"\n' % name)
 
@@ -151,7 +151,7 @@ class NoVariableNamed(KeyCase):
         out = self.run_it(EXIT_ERROR)
         self.assertIn("reviewer model fable hit its usage limit", out)
         self.assertEqual(self.keys(), [""])  # one session, none started again
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
         state = State.load(self.rdir())
         self.assertEqual(state.stage, "error")
         self.assertAlmostEqual(state.cost_usd, 1.14)
@@ -163,7 +163,7 @@ class NoVariableNamed(KeyCase):
         out = self.run_it(EXIT_ERROR)
         self.assertIn("reviewer model fable hit its usage limit", out)
         self.assertEqual(self.keys(), [""])
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
 
 
 class TheSessionRunsAgain(KeyCase):
@@ -444,7 +444,7 @@ class NamedButNotSet(KeyCase):
         os.environ[VAR] = VALUE
         self.claude(claude_entry())
         out = self.run_it(EXIT_OK)
-        self.assertEqual(self.lines(out, VAR), [], out)
+        self.assertEqual(self.lines(without_status(out), VAR), [], out)
 
 
 class OtherFailuresStayOnTheLogin(KeyCase):
@@ -460,14 +460,14 @@ class OtherFailuresStayOnTheLogin(KeyCase):
         out = self.run_it(EXIT_ERROR)
         self.assertIn("is overloaded", out)
         self.assertEqual(self.keys(), [""], out)
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
 
     def test_a_failed_session(self):
         self.claude(failed(), claude_entry())
         out = self.run_it(EXIT_ERROR)
         self.assertIn("reviewer session failed", out)
         self.assertEqual(self.keys(), [""], out)
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
 
     def test_a_later_session_after_such_a_failure_is_on_the_login_too(self):
         self.runner_scenario({"default": 0, "results": {"validate-r1": {"new_test": 1}}})
@@ -520,7 +520,9 @@ class TheKeyPastedInPlaceOfItsName(KeyCase):
         self.assertNotIn(VALUE, out)
         self.assertNotIn(VALUE, run_cli(["status"])[1])
         # the one file that holds it is the one the user wrote
-        self.assertEqual(self.files_holding_the_value(), [os.path.join(self.home, "config.toml")])
+        self.assertEqual(
+            self.files_holding_the_value(), [os.path.join(self.repo, ".git", "revali.toml")]
+        )
 
     def test_what_is_not_a_variables_name_is_refused(self):
         for value in ("MY-KEY", "A B", "1ABC", "X" * 65):
@@ -591,5 +593,5 @@ class TheSummariesCountTheKey(KeyCase):
     def test_nothing_is_said_without_a_session_on_the_key(self):
         self.claude(claude_entry())
         out = self.run_it(EXIT_OK)
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
         self.assertNotIn("API key", run_cli(["status"])[1])

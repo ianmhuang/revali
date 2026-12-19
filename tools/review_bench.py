@@ -52,7 +52,8 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
 from revali import PROMPT_VERSION, VERSION, engines, gitops  # noqa: E402
-from revali.config import CACHE_TTLS  # noqa: E402
+from revali import config as revali_config  # noqa: E402
+from revali.config import CACHE_TTLS, LOCAL_ENGINE, ConfigError  # noqa: E402
 from revali.engines import ENGINES  # noqa: E402
 from revali.engines.base import (  # noqa: E402
     ModelUnavailable,
@@ -470,6 +471,12 @@ def _run_in(
         os.makedirs(case_out, exist_ok=True)
         clone, default = prepare_clone(case, tmp)
         ctx = locate_case(case, clone, default)
+        try:  # the clone has no .git/revali.toml, so this checkout's decides (M3.74)
+            key_env = revali_config.local_api_key_env(ROOT)
+        except ConfigError as exc:  # the checkout, not the case: every later case would stop
+            stop = "; ".join(exc.problems)
+            return Result(case.name, "not-run", message=stop), stop
+        ctx.cfg.engines[LOCAL_ENGINE].api_key_env = key_env
         if args.model:
             ctx.cfg.review.model = args.model
         if args.effort:  # replaces the case's own, as --model does
