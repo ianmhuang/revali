@@ -6,6 +6,7 @@ import threading
 from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR
+from revali.config import LOCAL_LABEL
 from revali.engines.base import (
     Engine,
     EngineRequest,
@@ -197,6 +198,14 @@ class ClaudeEngine(Engine):
                 "subscription's usage limit stops the run" % (self.name, name)
             )
         return problems, notes
+
+    def api_key_status(self) -> str:
+        name = self.cfg.api_key_env
+        if not name:
+            return "off (no [engines.%s] api_key_env in %s)" % (self.name, LOCAL_LABEL)
+        if not os.environ.get(name):
+            return "off, %s is not set (%s)" % (name, LOCAL_LABEL)
+        return "on, from %s (%s)" % (name, LOCAL_LABEL)
 
     def _settings_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         if user_context:

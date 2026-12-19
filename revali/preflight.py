@@ -183,6 +183,18 @@ def session_scope_problems(ctx: Context) -> List[str]:
     return problems
 
 
+def say_api_key(ctx: Context) -> None:
+    """Whether a session that hits the usage limit may bill an API key, one line per engine in
+    use that can (M3.74): the variable's name, never its value."""
+    from revali import engines  # local: engines imports Stop from this module
+
+    used = {e.name: e for e in (engines.for_role(ctx.cfg, r) for r in ("review", "validate"))}
+    for engine in used.values():
+        status = engine.api_key_status()
+        if status:
+            ctx.say("API key fallback: %s" % status)
+
+
 def planned_session(ctx: Context, role: str) -> models.Resolved:
     """The model a role's session runs on, and why (explicit or auto): the one resolution the
     review and validate stages and preflight share. `run --reviewer-model`
@@ -708,6 +720,7 @@ def preflight(
         raise Stop(EXIT_ERROR, "before revali can run:\n  - " + "\n  - ".join(problems))
     ctx.dry_run = dry_run
     ctx.say("repo %s, branch %s, revali %s" % (ctx.repo_root, ctx.branch, build()))
+    say_api_key(ctx)
     if before_tree is not None:
         before_tree(ctx)
     check_tree(ctx, tolerate)

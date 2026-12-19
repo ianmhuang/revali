@@ -3,7 +3,9 @@
 Three layers, the most specific wins. A key may appear in any of them,
 except the user-level ones: `checklist` and `history_path` at the top level
 and `[paths] history_file` belong in `~/.revali/config.toml`, and revali.toml
-setting one of them is a configuration error.
+setting one of them is a configuration error; and `api_key_env`, which neither of the two
+files may hold under any `[engines.<name>]`: `[engines.claude] api_key_env` goes in a file of
+its own, `.git/revali.toml` ("The API key switch" below).
 
 1. `defaults.toml` in the revali checkout: every key with its default,
    except `[project] config_version`, which must match this revali's config
@@ -334,25 +336,65 @@ of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is
 picked among the other rows.
 
-`[engines.claude] api_key_env` (default empty: off) is the name of an environment variable,
-not the key: the variable holds an Anthropic API key. Sessions start on the user's own
-login; a session whose result is the subscription's usage limit runs again, once, with the
-key as `ANTHROPIC_API_KEY` in that session's environment only (`claude -p` uses that
-variable over a login whenever it is set), and every later session of the same process, the
-rest of the `revali run` or of a tool's items, starts on the key. The next run starts on the
-login again. The key bills the Console organization it belongs to; the monthly API credits
-a Max or Ultra plan gives its linked Console organization cover such sessions, by the plan's
-support pages. A session on the key that fails is not retried. When the variable is unset or
-empty, preflight logs a note and a usage limit stops the run as without the setting. Set it
-in `~/.revali/config.toml`, for every project; revali writes the variable's name in its logs
-and never its value. A value that is not a variable's name (a letter or underscore, then
-letters, digits or underscores, at most 64), such as the key itself pasted in, is a
-configuration error whose message does not repeat it. The runs' summaries (`READY TO
-MERGE`, `revali status`, and a `run: API key` line before the `run: timing` line that
-ends `run.log`; a `run:` line with the tokens without a price, when there are any, comes
-between the two) count the branch's sessions on the key and what they cost. When the session
-on the key reports no cost (a timeout), the login attempt's cost is still counted, and the
-tools charge the key session its cap on top of it.
+**The API key switch.** `[engines.claude] api_key_env` (default empty: off) is the name of
+an environment variable, not the key: the variable holds an Anthropic API key. Sessions
+start on the user's own login; a session whose result is the subscription's usage limit runs
+again, once, with the key as `ANTHROPIC_API_KEY` in that session's environment only (`claude
+-p` uses that variable over a login whenever it is set), and every later session of the same
+process, the rest of the `revali run` or of a tool's items, starts on the key. The next run
+starts on the login again. The key bills the Console organization it belongs to; the monthly
+API credits a Max or Ultra plan gives its linked Console organization cover such sessions,
+by the plan's support pages. A session on the key that fails is not retried. When the
+variable is unset or empty, preflight logs a note and a usage limit stops the run as without
+the setting. revali writes the variable's name in its logs and never its value. A value that
+is not a variable's name (a letter or underscore, then letters, digits or underscores, at
+most 64), such as the key itself pasted in, is a configuration error whose message does not
+repeat it.
+
+Each project switches it on for itself, in `revali.toml` inside its git directory. Git never
+tracks that file, so there is nothing to commit and the working tree stays clean; revali reads
+it and never writes it. On:
+
+```toml
+# <project>/.git/revali.toml
+[engines.claude]
+api_key_env = "REVALI_ANTHROPIC_API_KEY"
+```
+
+Off again: delete the file, or leave the name empty:
+
+```toml
+[engines.claude]
+api_key_env = ""
+```
+
+All worktrees of a repository share the file. In a linked worktree `.git` is a file, not a
+directory: the one to edit is in the main working tree, and `git rev-parse --git-common-dir`
+prints its directory. A new clone starts without the file, so with the fallback off.
+[tools/doc_audit.py](../tools/doc_audit.py) follows the file of the repository it audits;
+[tools/review_bench.py](../tools/review_bench.py), whose cases run in temporary clones,
+follows that of the revali checkout it is in.
+
+The file holds that one key: anything else in it, a file that is not UTF-8 and one that is
+not valid TOML are configuration errors that stop this project's `preflight`, `run`, `merge`
+and `release`; `init`, `status` and `wait` do not read it. `reset` goes on with a broken
+one, but leaves the reviewer's uncommitted test files, if there are any, for you to delete
+by hand, and says so. `preflight` and `run` say which way the switch stands when the
+Reviewer or the diagnosis runs on the claude engine: `API key fallback: on, from <NAME>
+(.git/revali.toml)`, or `off` with the reason.
+
+`api_key_env` is refused in `~/.revali/config.toml` and in the project's `revali.toml`,
+whatever its value and under any `[engines.<name>]`. revali 1.2.0 and older read it from
+those two and ignore `.git/revali.toml`. To move from them, when you update revali: delete
+`api_key_env` from both files, then create `.git/revali.toml` as above in each project that
+should use the key. Left in `~/.revali/config.toml`, it stops every project on that
+configuration error.
+
+The runs' summaries (`READY TO MERGE`, `revali status`, and a `run: API key` line before the
+`run: timing` line that ends `run.log`; a `run:` line with the tokens without a price, when
+there are any, comes between the two) count the branch's sessions on the key and what they
+cost. When the session on the key reports no cost (a timeout), the login attempt's cost is
+still counted, and the tools charge the key session its cap on top of it.
 
 The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
 the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
@@ -380,8 +422,8 @@ set `[validate] engine = "agy"` and `[validate] budget_tokens` too, or it stays 
 `budget_tokens = 3000000` is a value to start from: revali's own trials of the agy Reviewer
 ran with it, and it has not been tuned. To go back to Claude, set both `budget_tokens` to 0
 again along with the engines: a value above 0 is a configuration error there. Past a usage
-limit there are other ways on that keep a Claude Reviewer: `[engines.claude] api_key_env`
-(above), and waiting for the reset or `--reviewer-model`
+limit there are other ways on that keep a Claude Reviewer: `[engines.claude] api_key_env` in
+the project's `.git/revali.toml` (above), and waiting for the reset or `--reviewer-model`
 ([docs/workflow.md](workflow.md)).
 
 The advice rests on one comparison (2026-12-16, `PROMPT_VERSION` 29, effort `high`, the ten

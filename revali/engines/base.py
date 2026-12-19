@@ -184,6 +184,11 @@ class Engine:
         sessions will load the user's own settings. The base engine has nothing to check."""
         return [], []
 
+    def api_key_status(self) -> str:
+        """Whether a session may run again on an API key, and why: "on, ..." or "off ...",
+        naming the variable and never its value. "" for an engine that cannot (the base)."""
+        return ""
+
     def session_problems(
         self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
     ) -> Tuple[List[str], List[str]]:

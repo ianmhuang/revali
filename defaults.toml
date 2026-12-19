@@ -1,8 +1,9 @@
 # revali tool defaults. Lowest layer of three:
 #   defaults.toml (this file) < ~/.revali/config.toml (user) < revali.toml (project)
-# Every key here may be repeated in the other two files; the most specific
-# file wins. Keys that name a file are relative to the project root; empty
-# means "the file revali ships with".
+# Every key here may be repeated in the other two files, except api_key_env
+# under any [engines.<name>] (see there); the most specific file wins. Keys
+# that name a file are relative to the project root; empty means "the file
+# revali ships with".
 
 [paths]
 state_dir = ".revali"            # per-branch state under <repo>/<state_dir>/<branch>/
@@ -21,9 +22,10 @@ write_retry_s = 2.0              # keep retrying a state-file write that a reade
 [engines.claude]
 tiers = ["haiku", "sonnet", "opus", "fable"]
 helper_prefix = "claude-haiku"   # usage rows starting with this are helpers, not the reviewer
-api_key_env = ""                 # the name of an environment variable holding an Anthropic API
-                                 # key: a session that hits the subscription's usage limit runs
-                                 # again on it, and so does the rest of that run; "" = none
+api_key_env = ""                 # leave empty: a project sets it in its .git/revali.toml only, to the
+                                 # name of an environment variable holding an Anthropic API key.
+                                 # A session that hits the subscription's usage limit then runs
+                                 # again on the key, and so does the rest of that run
 effort = "high"                  # the level a role's effort "auto" runs at
 tier_effort = {}                 # tier = level, for the tiers whose "auto" level differs
 retired_tiers = []               # models that left tiers: "auto" picks none, tier_effort may still name them
@@ -36,7 +38,8 @@ retired_tiers = []               # models that left tiers: "auto" picks none, ti
 tiers = ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"]
 retired_tiers = ["gemini-4-hydrogen"]
 helper_prefix = ""
-api_key_env = ""                 # not used by agy: it runs on the login's own quota
+api_key_env = ""                 # not used by agy: it runs on the login's own quota; leave it out
+                                 # when you copy this table to another file
 effort = "high"
 tier_effort = { "gemini-4-carbon" = "medium" }   # Carbon takes low, medium and high
 

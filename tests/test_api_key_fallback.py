@@ -17,7 +17,7 @@ from revali.engines.base import EngineRequest, UsageLimit
 from revali.preflight import Stop
 from revali.state import State
 from tests import test_doc_audit
-from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
+from tests.helpers import ROOT, RepoCase, claude_entry, run_cli, without_status
 from tests.test_usage_limit import limit_payload
 from tests.test_validate import diagnosis
 
@@ -73,7 +73,7 @@ class Case(RepoCase):
         self.addCleanup(reset_process)
 
     def name_the_key(self, name=NAME):
-        with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(self.repo, ".git", "revali.toml"), "w", encoding="utf-8") as fh:
             fh.write('[engines.claude]\napi_key_env = "%s"\n' % name)
 
     def keys(self):
@@ -94,7 +94,7 @@ class NoKeyNamed(Case):
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertIn("reviewer model fable hit its usage limit", out)
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
         self.assertEqual(self.keys(), [""])
 
 
@@ -148,7 +148,7 @@ class RerunOnTheKey(Case):
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
         code, status = run_cli(["status"])
         self.assertNotIn("API key", status)
 
@@ -308,7 +308,7 @@ class OtherFailuresStayOnTheSubscription(Case):
         self.claude(claude_entry(is_error=True, exit=1, write_tests=False), claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
-        self.assertNotIn("API key", out)
+        self.assertNotIn("API key", without_status(out))
         self.assertEqual(self.keys(), [""])
 
 
@@ -387,9 +387,9 @@ class AKeyInPlaceOfItsName(Case):
         self.assertIn("engines.claude.api_key_env must be the name of an environment", out)
         self.assertNotIn(KEY, out)
         self.assertEqual(self.fake_calls("claude"), [])
-        user_file = os.path.join(self.home, "config.toml")  # where the user pasted it
+        local_file = os.path.join(self.repo, ".git", "revali.toml")  # where the user pasted it
         found = TheKeyIsWrittenNowhere.files_holding_the_key(self)
-        self.assertEqual([p for p in found if p != user_file], [])
+        self.assertEqual([p for p in found if p != local_file], [])
 
     def test_names_that_pass_and_names_that_do_not(self):
         from revali.config import ENV_NAME_RE
@@ -547,7 +547,6 @@ class Docs(unittest.TestCase):
 
     def test_defaults_and_template(self):
         self.assertIn('api_key_env = ""', self.flat("defaults.toml"))
-        self.assertIn("api_key_env", self.flat("templates", "user-config.toml"))
 
 
 def _engine_cfg(name=""):

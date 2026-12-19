@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 from revali import EXIT_ERROR, EXIT_OK, engines, procs
-from revali.config import EngineCfg, load_project_config, load_user_config
+from revali.config import EngineCfg, UserConfig, load_project_config
 from revali.engines.claude import ClaudeEngine
 from revali.state import State, cost_per_round, cost_text
 from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
@@ -75,7 +75,7 @@ class EffortAuto(unittest.TestCase):
     """AC-1"""
 
     def test_the_defaults(self):
-        cfg = load_project_config(ROOT, load_user_config())
+        cfg = load_project_config(ROOT, UserConfig(), local=False)  # not the machine's files
         self.assertEqual((cfg.review.effort, cfg.validate.effort), ("auto", "auto"))
         self.assertEqual(cfg.engines["claude"].effort, "high")
         self.assertEqual(cfg.engines["claude"].tier_effort, {})

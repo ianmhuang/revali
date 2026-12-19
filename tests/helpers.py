@@ -9,12 +9,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from revali import config  # noqa: E402
 from tests.fixtures import make_sample_repo  # noqa: E402
 
 FAKE_BIN = os.path.join(HERE, "fixtures", "fake_bin")
@@ -121,6 +123,16 @@ class RepoCase(unittest.TestCase):
         os.environ.pop("FORCE_PROMPT_CACHING_5M", None)
         self._cwd_backup = os.getcwd()
         os.chdir(self.repo)
+        # this checkout's own .git/revali.toml, which review_bench reads (M3.74): the
+        # machine's must not decide either
+        path_of = config.local_config_path
+        patch = mock.patch.object(
+            config,
+            "local_config_path",
+            lambda root: "" if os.path.normcase(root) == os.path.normcase(ROOT) else path_of(root),
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def _cleanup(self):
         os.chdir(self._cwd_backup)
@@ -215,6 +227,12 @@ def run_cli(argv):
         except SystemExit as exc:
             code = int(exc.code or 0)
     return code, out.getvalue()
+
+
+def without_status(out):
+    """`out` without preflight's line on whether the API key fallback is on (M3.74), for a
+    test that nothing else speaks of an API key."""
+    return "\n".join(ln for ln in out.splitlines() if "preflight: API key fallback: " not in ln)
 
 
 def rmtree_force(path):

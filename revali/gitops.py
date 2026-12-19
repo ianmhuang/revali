@@ -539,6 +539,14 @@ def worktree_holding(branch: str, cwd: str) -> str:
     return ""
 
 
+def common_dir(cwd: str) -> str:
+    """The git directory every worktree of the repository shares (the main working tree's
+    `.git`), or "" outside a repository. git may answer relative to `cwd`."""
+    res = _git(["rev-parse", "--git-common-dir"], cwd)
+    path = res.stdout.strip() if res.ok else ""
+    return os.path.normpath(os.path.join(cwd, path)) if path else ""
+
+
 def is_linked_worktree(cwd: str) -> bool:
     """True in a worktree added with `git worktree add`; False in the tree that owns `.git`.
     git answers one of the two relative to `cwd` and the other absolute in its own (long)

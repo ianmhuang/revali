@@ -16,7 +16,7 @@ import unittest
 from unittest import mock
 
 from revali import EXIT_OK, PROMPT_VERSION, engines
-from revali.config import EngineCfg, load_project_config, load_user_config
+from revali.config import EngineCfg, UserConfig, load_project_config
 from revali.engines import agy, agy_hook
 from revali.engines.base import EngineRequest, SessionCancelled
 from revali.preflight import Stop
@@ -141,7 +141,7 @@ class Registered(unittest.TestCase):
 
     def test_agy_is_an_engine_with_its_table(self):
         self.assertIn("agy", engines.available())
-        cfg = load_project_config(ROOT, load_user_config())
+        cfg = load_project_config(ROOT, UserConfig(), local=False)  # not the machine's files
         table = cfg.engines["agy"]
         self.assertEqual(table.tiers, ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"])
         self.assertEqual(table.retired_tiers, ["gemini-4-hydrogen"])
@@ -171,7 +171,7 @@ class EffortAuto(unittest.TestCase):
     """AC-1, the levels"""
 
     def test_the_defaults(self):
-        cfg = load_project_config(ROOT, load_user_config())
+        cfg = load_project_config(ROOT, UserConfig(), local=False)  # not the machine's files
         self.assertEqual((cfg.review.effort, cfg.validate.effort), ("auto", "auto"))
         claude = engines.get_engine("claude", cfg.engines["claude"])
         self.assertEqual(claude.effort_for("auto", "opus"), "high")
