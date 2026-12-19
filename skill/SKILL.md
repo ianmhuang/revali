@@ -103,7 +103,10 @@ that the user asks for the review. When it passes it lists, at most 10, the
 documents of `[review] doc_roots` that link to a file you changed or name
 something you added or removed, and that you left as they were. Read each one:
 update a statement your change has made stale (and commit), leave the ones it has
-not. The Reviewer gets the same list.
+not. The Reviewer gets the same list. It also names, at most 10, the lines of
+prose you left longer than the text around them: rewrap those paragraphs and
+commit. Run preflight again after you fix a round's findings, before the next
+`run`.
 
 ## Phase 3: the review, when the user asks for it
 

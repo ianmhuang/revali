@@ -53,10 +53,24 @@ shows the criteria to the user. Approval means deleting the `status: draft`
 line; preflight refuses a draft (`change.md: status is 'draft'; review it and
 remove the status line`), so nothing runs on unapproved criteria.
 Then the author implements, writes its own tests, runs the existing suite,
-fills in `What`, commits, runs `revali preflight` and updates any document its list of
-related documents shows the change has made stale (committing again), and the user asks
+fills in `What`, commits, runs `revali preflight`, updates any document its list of
+related documents shows the change has made stale and rewraps the long lines it names
+(committing again), and the user asks
 for the review (types `/revali`, or says so in other words). The reviewer's
 acceptance tests come on top of the author's tests, not instead of them.
+
+The long lines are lines of prose the change added or edited that run more than 8 columns
+past the text around them, the usual trace of a sentence spliced into a wrapped paragraph.
+Preflight looks at paragraphs and list items of Markdown, Python docstrings, whole-line
+comments and Kconfig help texts, in the files the review reads, and prints at most 10 as
+`<file>:<line>: <n> columns, the text around it <m>` (an East Asian wide character counts
+as two). There is no width to configure: a line is measured against the other lines of its
+paragraph when there are at least five, not counting the paragraph's last, and against the
+wider of the file's usual wrap and the paragraph's middle width when there are fewer. Left
+out are lines under 60 columns, tables, code blocks, headings, a line that is mostly one
+long word (a URL) and text that is not wrapped at 100 columns or less. The list is a
+reminder: it never stops preflight and does not change the exit code. `revali run` prints
+it too, but goes on to the review, so run `revali preflight` before a later round as well.
 
 Each acceptance criterion is one bullet, `- AC-n: text`, with at least one
 such line and at least eight characters of text in each. A note may stand in
