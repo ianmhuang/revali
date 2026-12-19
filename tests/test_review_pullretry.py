@@ -33,7 +33,7 @@ CHECKOUT_ERROR = "error: Your local changes to src/calc.py would be overwritten 
 CONFLICT_ERROR = "CONFLICT (content): Merge conflict in src/calc.py"
 UNMERGED_ERROR = "error: Pulling is not possible because you have unmerged files."
 
-# Every git call is recorded (argv and wall-clock time); the first len(errors) calls of one
+# Every git call is recorded (argv and monotonic time); the first len(errors) calls of one
 # subcommand exit 1, the n-th with errors[n] on stderr; the rest and every other command go to
 # the real git.
 STAND_IN = """import json, os, subprocess, sys, time
@@ -46,7 +46,7 @@ if os.path.exists(record):
     with open(record, encoding="utf-8") as fh:
         seen = sum(1 for line in fh if line.strip() and sub in json.loads(line)["argv"])
 with open(record, "a", encoding="utf-8") as fh:
-    fh.write(json.dumps({"argv": args, "at": time.time()}) + "\\n")
+    fh.write(json.dumps({"argv": args, "at": time.monotonic()}) + "\\n")
 if sub in args and seen < len(errors):
     sys.stderr.write(errors[seen])
     sys.exit(1)
