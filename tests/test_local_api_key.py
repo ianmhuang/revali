@@ -328,6 +328,7 @@ class Docs(unittest.TestCase):
             ("README.md",),
             ("docs", "configuration.md"),
             ("docs", "workflow.md"),
+            ("docs", "files.md"),
             ("docs", "releasing.md"),
             ("bench", "README.md"),
             ("defaults.toml",),
