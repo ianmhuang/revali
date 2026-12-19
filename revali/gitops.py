@@ -393,10 +393,13 @@ def diff_changed_lines(diff: str) -> Dict[str, List[str]]:
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
-def changed_line_ranges(old: str, new: str, cwd: str) -> Dict[str, List[Tuple[int, int]]]:
+def changed_line_ranges(
+    old: str, new: str, cwd: str, removals: bool = True
+) -> Dict[str, List[Tuple[int, int]]]:
     """file -> the (first, last) lines of `new` that each hunk of `git diff old new` covers,
     1-based. A hunk that only removes lines covers the line before the removal (git's own
-    start for it). The file is the new name; a deleted file is not listed. Raises GitError."""
+    start for it), or nothing without `removals`. The file is the new name; a deleted file is
+    not listed. Raises GitError."""
     res = git_ok(
         [
             "diff",
@@ -427,6 +430,8 @@ def changed_line_ranges(old: str, new: str, cwd: str) -> Dict[str, List[Tuple[in
             m = _HUNK.match(line)
             if m:
                 first, count = int(m.group(1)), int(m.group(2) or 1)
+                if not count and not removals:
+                    continue
                 current.append((first, first + max(count, 1) - 1))
     return found
 
