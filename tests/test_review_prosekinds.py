@@ -130,6 +130,12 @@ class LeftOut(KindCase):
         files = {
             "docs/table.md": WRAPPED
             + ["| name | text |", "| ---- | ---- |", "| a | " + LONG + " |", "| b | short |"],
+            # a table without outer pipes: its second row is what makes it one
+            "docs/bare.md": WRAPPED + ["name | text", "---- | ----", "a | " + LONG, "b | short"],
+            "docs/quoted.md": WRAPPED
+            + ["> | name | text |", "> | ---- | ---- |", "> | a | " + LONG + " |", "> | b | c |"],
+            "docs/quotedbare.md": WRAPPED
+            + ["> name | text", "> ---- | ----", "> a | " + LONG, "> b | short"],
             "docs/fenced.md": WRAPPED + ["```text", W70, LONG, W70, "```"],
             "docs/indented.md": WRAPPED + marked("    ", [W70, LONG, W70]),
             "docs/heading.md": WRAPPED + ["## " + LONG, "", W70, W70, "end."],

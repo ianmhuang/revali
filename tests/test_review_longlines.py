@@ -116,6 +116,15 @@ class Listed(LongLineCase):
         msgs = self.said()
         self.assertEqual(entries(msgs), [("control.md", 3, 110, 70)], msgs)
 
+    def test_a_line_is_measured_against_its_own_paragraph_in_a_file_that_wraps_wider(self):
+        w90 = "word " * 17 + "words"  # 90 columns
+        wide = [w90] * 12 + ["end.", ""]  # lines 1 to 14: most of the file wraps at 90
+        narrow = [W70] * 5 + [w90, W70, "end."]  # lines 15 to 22: this one wraps at 70
+        self.change({"docs/narrow.md": wide + narrow})
+        msgs = self.said()
+        # line 20 is 20 columns past the lines around it, and no wider than the rest of the file
+        self.assertEqual(entries(msgs), [("docs/narrow.md", 20, 90, 70)], msgs)
+
     def test_revali_preflight_prints_the_entry_and_exits_as_before(self):
         self.change({"docs/control.md": PARA})
         code, out = run_cli(["preflight"])
@@ -156,27 +165,15 @@ class AtMostTen(LongLineCase):
 class NeverStops(LongLineCase):
     """AC-4: a file that cannot be read, a git failure"""
 
-    def failing(self, patcher):
-        """Preflight as it is, then with `patcher` active: (the usual lines, the lines then).
-        The change has one long line, so the usual run names it."""
-        self.change({"docs/locked.md": PARA})
-        plain = self.said()
-        self.assertEqual(entries(plain), [("docs/locked.md", 3, 110, 70)], plain)
-        with patcher:
-            msgs = self.said()
-            code, out = run_cli(["preflight"])
-        self.assertEqual(code, EXIT_OK, out)
-        # it ends as it does without the failure
-        self.assertEqual(ok_lines(msgs), ok_lines(plain))
-        return plain, msgs
-
     def assert_one_line(self, plain, msgs):
+        """The one line the failure adds to what preflight says without it."""
         extra = [msg for msg in msgs if msg not in plain]
         self.assertEqual(len(extra), 1, msgs)
         self.assertNotIn("\n", extra[0])
         self.assertEqual(entries(extra), [])
+        return extra[0]
 
-    def test_a_file_that_cannot_be_read_is_one_line_and_preflight_passes(self):
+    def test_a_file_that_cannot_be_read_is_one_line_and_the_other_file_is_still_listed(self):
         real_open = builtins.open
 
         def guarded(file, *args, **kwargs):
@@ -186,9 +183,23 @@ class NeverStops(LongLineCase):
                     raise PermissionError(13, "Permission denied", os.fsdecode(file))
             return real_open(file, *args, **kwargs)
 
-        plain, msgs = self.failing(mock.patch.object(builtins, "open", guarded))
-        self.assert_one_line(plain, msgs)
-        self.assertEqual(entries(msgs), [], msgs)
+        # each file has one long line, so the usual run names both
+        self.change({"docs/locked.md": PARA, "docs/open.md": PARA})
+        plain = self.said()
+        self.assertEqual(
+            sorted(entries(plain)),
+            [("docs/locked.md", 3, 110, 70), ("docs/open.md", 3, 110, 70)],
+            plain,
+        )
+        with mock.patch.object(builtins, "open", guarded):
+            msgs = self.said()
+            code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+        # it ends as it does without the failure
+        self.assertEqual(ok_lines(msgs), ok_lines(plain))
+        line = self.assert_one_line(plain, msgs)
+        self.assertIn("locked.md", line)  # the line says which file
+        self.assertEqual(entries(msgs), [("docs/open.md", 3, 110, 70)], msgs)
 
     def test_a_git_failure_or_a_timeout_is_one_line_and_preflight_passes(self):
         """White-box as far as AC-4 demands: the error is raised where the reminder asks git
