@@ -352,15 +352,18 @@ tools charge the key session its cap on top of it.
 
 The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
 the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
-logged in once. `[engines.agy] tiers` (default `["gemini-4-hydrogen", "gemini-4-carbon",
+logged in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
 "gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a Claude
 developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`. Neon is on top because, on two
 cases of revali's review benchmark, it found what Carbon found in less than half the time,
 while Carbon ran past the 20-minute session limit on the other case; the public coding
 benchmarks read for this (Artificial Analysis, BenchLM, December 2026) rank Neon above Carbon
-too. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
-`gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium` and `high`, Neon and Hydrogen also
-`xhigh`. `[engines.agy] helper_prefix` and `[engines.agy] api_key_env` are empty and unused.
+too. Helium is at the bottom on Google's word: Google names it the successor of Hydrogen, which
+had that place until Helium came out (2026-12-18), and its announcement compares it with
+neither Carbon nor Neon; revali has not measured it. `[engines.agy] effort` is `"high"` and
+`[engines.agy] tier_effort` makes `gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium`
+and `high`, Neon, Helium and Hydrogen also `xhigh`. `[engines.agy] helper_prefix` and
+`[engines.agy] api_key_env` are empty and unused.
 agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
 `preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
 when its running count passes the budget.
@@ -399,8 +402,10 @@ vendor miss, but this comparison did not show it. What limits it:
   8, 6 and 6.
 
 With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer,
-the top of the ladder. A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`, which ran past
-the session limit on one of the two benchmark cases the ladder rests on.
+the top of the ladder. A `gemini-helium` Developer gets `gemini-4-carbon`, which ran past
+the session limit on one of the two benchmark cases the order of Carbon and Neon rests on.
+`gemini-4-hydrogen` is not on the ladder: a Developer on it gets what a Claude developer
+gets, and a role can still be set to it by name.
 
 On agy:
 

@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fakelog  # noqa: E402
 
-MODELS = [  # what `agy models` listed on 2026-12-07 (agy 1.5.25)
+MODELS = [  # what `agy models` listed on 2026-12-19 (agy 1.6.0), one Claude model kept
     "gemini-4-neon-high",
     "gemini-4-neon-xhigh",
     "gemini-4-neon-medium",
@@ -41,6 +41,10 @@ MODELS = [  # what `agy models` listed on 2026-12-07 (agy 1.5.25)
     "gemini-4-carbon-medium",
     "gemini-4-carbon-high",
     "gemini-4-carbon-low",
+    "gemini-helium-high",
+    "gemini-helium-xhigh",
+    "gemini-helium-medium",
+    "gemini-helium-low",
     "gemini-4-hydrogen-high",
     "gemini-4-hydrogen-xhigh",
     "gemini-4-hydrogen-medium",

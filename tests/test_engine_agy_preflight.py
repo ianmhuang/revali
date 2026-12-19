@@ -152,7 +152,7 @@ class Preflight(StubCase):
         self.assertIn('[review] cache_ttl = "5m" has no effect on agy sessions', log)
         self.assertIn(
             "agy has no fallback model: the diagnoser runs once on gemini-4-carbon, not on "
-            "gemini-4-hydrogen",
+            "gemini-helium",
             log,
         )
         # the next preflight asks again: a model agy dropped since is not taken from a cache
