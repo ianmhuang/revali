@@ -14,9 +14,9 @@ fill in the front matter (`title`, `kind`, `author_model`) and `Request`
 acceptance criteria to the user and wait for approval. Delete the
 `status: draft` line only after the user approves; revali refuses drafts.
 Then implement, write your own tests, run the existing suite, fill in
-`What`, and commit. Then run `python <revali dir>/revali.py preflight` (it reviews,
-commits and pushes nothing), update any document it lists that your change has made stale and
-rewrap the long lines it names.
+`What`, and commit. Then run `python <revali dir>/revali.py preflight` (it
+reviews, commits and pushes nothing), update any document it lists that your
+change has made stale and rewrap the long lines it names.
 Never run revali on your own otherwise; the user asks for the
 review (types `/revali`, or says so in other words). Details:
 [skill/SKILL.md](skill/SKILL.md).
