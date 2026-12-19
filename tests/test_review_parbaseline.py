@@ -308,14 +308,14 @@ class TheRunEndsForAnotherReason(ParallelCase):
 
         def failing_pr_stage(*args, **kw):
             with open(pushed, "w", encoding="utf-8") as fh:
-                fh.write(json.dumps(time.time()))
+                fh.write(json.dumps(time.monotonic()))
             raise Stop(EXIT_ERROR, "git push failed: the remote said no")
 
         self.baseline_runner(until=pushed, delay=1.0)
         self.claude(self.reviewer())
         with mock.patch("revali.pr.ensure_pr", failing_pr_stage):
             code, out = run_cli(RUN)
-        returned = time.time()
+        returned = time.monotonic()
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertIn("ERROR: git push failed: the remote said no", out)
         self.assertNotIn(BROKEN, out)

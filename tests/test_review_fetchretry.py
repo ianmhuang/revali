@@ -19,7 +19,7 @@ from tests.helpers import RepoCase, _quote, git, run_cli
 LOCK_ERROR = "error: cannot lock ref 'refs/remotes/origin/main': is at 3fca889 but expected a0c52e3"
 SECOND_LINE = " ! a0c52e3..3fca889  main -> origin/main  (unable to update local ref)"
 
-# Every fetch is recorded (argv and wall-clock time) before it fails or is forwarded.
+# Every fetch is recorded (argv and monotonic time) before it fails or is forwarded.
 FLAKY_GIT = """import json, os, subprocess, sys, time
 args = sys.argv[1:]
 if "fetch" in args:
@@ -29,7 +29,7 @@ if "fetch" in args:
         with open(record, encoding="utf-8") as fh:
             seen = sum(1 for line in fh if line.strip())
     with open(record, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps({"argv": args, "at": time.time()}) + "\\n")
+        fh.write(json.dumps({"argv": args, "at": time.monotonic()}) + "\\n")
     if seen < %(fails)d:
         sys.stderr.write(%(stderr)r)
         sys.exit(1)
