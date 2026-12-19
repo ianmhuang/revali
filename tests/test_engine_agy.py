@@ -144,6 +144,7 @@ class Registered(unittest.TestCase):
         cfg = load_project_config(ROOT, load_user_config())
         table = cfg.engines["agy"]
         self.assertEqual(table.tiers, ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"])
+        self.assertEqual(table.retired_tiers, ["gemini-4-hydrogen"])
         self.assertEqual(table.helper_prefix, "")
         engine = engines.get_engine("agy", table)
         self.assertFalse(engine.priced)

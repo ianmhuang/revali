@@ -1,7 +1,8 @@
 """Stand-in for `agy`, driven by the scenario JSON's "agy" list (M3.28.3).
 
-`agy models` prints the scenario's "agy_models" (default: the ids agy 1.5.25 listed, after
-its "Fetching available models..." line) and `agy --version` prints "1.5.25"; both are
+`agy models` prints the scenario's "agy_models" (default: the ids agy 1.6.0 listed, after
+its "Fetching available models..." line) and `agy --version` prints "1.5.25" (tests pin it;
+the two differ on purpose); both are
 logged with exe "agy-query", so they are not sessions. Any other invocation is a session
 and consumes the next entry:
   {"structured_output": {...}, "model": "gemini-4-neon-high",

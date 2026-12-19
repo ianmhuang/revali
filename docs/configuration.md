@@ -303,7 +303,10 @@ differ, and `[engines.<name>] effort` the level for the rest (`[engines.claude] 
 "high"` with no exceptions, the level every claude session ran at before `auto`). A role
 left at `auto` on an engine table that names no `effort` is a configuration error, and so
 is `auto` as an engine's level. The run log and the benchmark record the resolved level,
-never `auto`.
+never `auto`. A name in `tier_effort` that is not a tier is a configuration error too, unless
+it is in the engine's `retired_tiers` (`[engines.claude] retired_tiers` is empty): the models
+that left the ladder, none of which `auto` picks. A configuration written while such a model
+was a tier stays valid, and a role set to it by name still runs at the level it gives.
 `[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
 session in tokens, for an engine that reports tokens but no price; such an engine
 stops the session past the cap, as `budget_usd` does for a priced one. The claude
@@ -405,7 +408,8 @@ With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neo
 the top of the ladder. A `gemini-helium` Developer gets `gemini-4-carbon`, which ran past
 the session limit on one of the two benchmark cases the order of Carbon and Neon rests on.
 `gemini-4-hydrogen` is not on the ladder: a Developer on it gets what a Claude developer
-gets, and a role can still be set to it by name.
+gets, and a role can still be set to it by name. It is in `[engines.agy] retired_tiers`, so
+`tier_effort` may still name it.
 
 On agy:
 
