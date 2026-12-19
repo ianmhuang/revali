@@ -1,10 +1,12 @@
 """Review tests for feature/agy-ladder-docs: the agy ladder revali ships, and what `auto`
 gives a role on agy with it.
 
-AC-1: `[engines.agy] tiers` is hydrogen, carbon, neon (weakest first) and `tier_effort` is
+AC-1: `[engines.agy] tiers` is helium, carbon, neon (weakest first; hydrogen had helium's
+place until feature/agy-helium) and `tier_effort` is
 what it was. With `model = "auto"` an author who is not on the agy ladder (a Claude model,
 or none) gets a Reviewer on `gemini-4-neon` at `high` and a diagnosis on `gemini-4-carbon`
-at `medium`; an author on `gemini-4-hydrogen` gets a Reviewer on `gemini-4-carbon`.
+at `medium`, and so does one on `gemini-4-hydrogen`, which is no longer on it; an author on
+`gemini-helium` gets a Reviewer on `gemini-4-carbon`.
 
 The table is read from defaults.toml. The roles are seen through the command: preflight
 asks `agy models` for `<model>-<effort>` of each role on agy, so a listing that holds one id
@@ -20,7 +22,8 @@ from revali import EXIT_ERROR, EXIT_OK, models
 from tests.helpers import ROOT, git, run_cli
 from tests.test_review_agypreflight import LISTED, PreflightCase, listing
 
-HYDROGEN, CARBON, NEON = "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"
+HELIUM, CARBON, NEON = "gemini-helium", "gemini-4-carbon", "gemini-4-neon"
+HYDROGEN = "gemini-4-hydrogen"  # off the ladder since feature/agy-helium
 REVIEW_ON_AGY = '[review]\nengine = "agy"\nbudget_tokens = 1000\n'
 VALIDATE_ON_AGY = '[validate]\nengine = "agy"\nbudget_tokens = 1000\n'
 CLAUDE_AUTHOR = "claude-opus-5-5"
@@ -43,20 +46,27 @@ class ShippedTable(unittest.TestCase):
         return models.resolve(role, "auto", "auto", author, self.agy["tiers"], self.foreign)
 
     def test_the_order_weakest_first(self):
-        self.assertEqual(self.agy["tiers"], [HYDROGEN, CARBON, NEON])
+        self.assertEqual(self.agy["tiers"], [HELIUM, CARBON, NEON])
 
     def test_the_effort_levels_are_what_they_were(self):
         self.assertEqual(self.agy["tier_effort"], {CARBON: "medium"})
         self.assertEqual(self.agy["effort"], "high")
 
     def test_an_author_who_is_not_on_the_ladder(self):
-        for author in (CLAUDE_AUTHOR, "Claude Opus 5.5", ""):
+        for author in (CLAUDE_AUTHOR, "Claude Opus 5.5", "", HYDROGEN):
             with self.subTest(author=author):
                 self.assertEqual(self.resolve(models.REVIEWER, author).model, NEON)
                 self.assertEqual(self.resolve(models.DIAGNOSER, author).model, CARBON)
 
-    def test_a_hydrogen_author_gets_a_carbon_reviewer(self):
-        self.assertEqual(self.resolve(models.REVIEWER, HYDROGEN).model, CARBON)
+    def test_a_helium_author_gets_a_carbon_reviewer_and_a_helium_diagnosis(self):
+        for author in (HELIUM, "gemini-helium-high", "Gemini Helium (High)"):
+            with self.subTest(author=author):
+                self.assertEqual(self.resolve(models.REVIEWER, author).model, CARBON)
+                self.assertEqual(self.resolve(models.DIAGNOSER, author).model, HELIUM)
+
+    def test_the_diagnosis_of_a_carbon_author_is_helium(self):
+        self.assertEqual(self.resolve(models.REVIEWER, CARBON).model, NEON)
+        self.assertEqual(self.resolve(models.DIAGNOSER, CARBON).model, HELIUM)
 
 
 class RolesAtPreflight(PreflightCase):
@@ -126,12 +136,28 @@ class RolesAtPreflight(PreflightCase):
         self.assertRegex(out, r"diagnos\w*[^\n]*gemini-4-carbon(?![\w-])[^\n]*\bmedium\b")
         self.assertNotIn("reviewer would run on", out)
 
-    def test_the_reviewer_of_a_hydrogen_author_is_carbon(self):
-        self.author(HYDROGEN)
+    def test_the_reviewer_of_a_helium_author_is_carbon(self):
+        self.author(HELIUM)
         self.user_config(REVIEW_ON_AGY)
         self.passes_with_only("gemini-4-carbon-medium")
         out = self.stops_without("gemini-4-carbon-medium")
         self.assertRegex(out, r"reviewer[^\n]*gemini-4-carbon(?![\w-])[^\n]*\bmedium\b")
+
+    def test_the_diagnosis_of_a_helium_author_is_helium_at_high(self):
+        self.author("Gemini Helium (High)")
+        self.user_config(VALIDATE_ON_AGY)
+        self.passes_with_only("gemini-helium-high")
+
+    def test_a_hydrogen_author_gets_neon_and_a_carbon_diagnosis(self):
+        self.author(HYDROGEN)
+        self.user_config(REVIEW_ON_AGY + VALIDATE_ON_AGY)
+        self.offered("gemini-4-neon-high", "gemini-4-carbon-medium")
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+
+    def test_hydrogen_set_by_name_still_runs(self):
+        self.user_config(REVIEW_ON_AGY + 'model = "%s"\n' % HYDROGEN)
+        self.passes_with_only("gemini-4-hydrogen-high")
 
 
 if __name__ == "__main__":

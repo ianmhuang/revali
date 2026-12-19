@@ -303,7 +303,10 @@ differ, and `[engines.<name>] effort` the level for the rest (`[engines.claude] 
 "high"` with no exceptions, the level every claude session ran at before `auto`). A role
 left at `auto` on an engine table that names no `effort` is a configuration error, and so
 is `auto` as an engine's level. The run log and the benchmark record the resolved level,
-never `auto`.
+never `auto`. A name in `tier_effort` that is not a tier is a configuration error too, unless
+it is in the engine's `retired_tiers` (`[engines.claude] retired_tiers` is empty): the models
+that left the ladder, none of which `auto` picks. A configuration written while such a model
+was a tier stays valid, and a role set to it by name still runs at the level it gives.
 `[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
 session in tokens, for an engine that reports tokens but no price; such an engine
 stops the session past the cap, as `budget_usd` does for a priced one. The claude
@@ -352,15 +355,18 @@ tools charge the key session its cap on top of it.
 
 The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
 the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
-logged in once. `[engines.agy] tiers` (default `["gemini-4-hydrogen", "gemini-4-carbon",
+logged in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
 "gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a Claude
 developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`. Neon is on top because, on two
 cases of revali's review benchmark, it found what Carbon found in less than half the time,
 while Carbon ran past the 20-minute session limit on the other case; the public coding
 benchmarks read for this (Artificial Analysis, BenchLM, December 2026) rank Neon above Carbon
-too. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
-`gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium` and `high`, Neon and Hydrogen also
-`xhigh`. `[engines.agy] helper_prefix` and `[engines.agy] api_key_env` are empty and unused.
+too. Helium is at the bottom on Google's word: Google names it the successor of Hydrogen, which
+had that place until Helium came out (2026-12-18), and its announcement compares it with
+neither Carbon nor Neon; revali has not measured it. `[engines.agy] effort` is `"high"` and
+`[engines.agy] tier_effort` makes `gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium`
+and `high`, Neon, Helium and Hydrogen also `xhigh`. `[engines.agy] helper_prefix` and
+`[engines.agy] api_key_env` are empty and unused.
 agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
 `preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
 when its running count passes the budget.
@@ -399,8 +405,11 @@ vendor miss, but this comparison did not show it. What limits it:
   8, 6 and 6.
 
 With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer,
-the top of the ladder. A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`, which ran past
-the session limit on one of the two benchmark cases the ladder rests on.
+the top of the ladder. A `gemini-helium` Developer gets `gemini-4-carbon`, which ran past
+the session limit on one of the two benchmark cases the order of Carbon and Neon rests on.
+`gemini-4-hydrogen` is not on the ladder: a Developer on it gets what a Claude developer
+gets, and a role can still be set to it by name. It is in `[engines.agy] retired_tiers`, so
+`tier_effort` may still name it.
 
 On agy:
 

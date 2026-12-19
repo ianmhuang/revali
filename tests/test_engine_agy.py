@@ -41,7 +41,7 @@ BUDGET = 500000
 def agy_cfg():
     return EngineCfg(
         name="agy",
-        tiers=["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
+        tiers=["gemini-helium", "gemini-4-carbon", "gemini-4-neon"],
         effort="high",
         tier_effort={"gemini-4-carbon": "medium"},
     )
@@ -143,7 +143,8 @@ class Registered(unittest.TestCase):
         self.assertIn("agy", engines.available())
         cfg = load_project_config(ROOT, load_user_config())
         table = cfg.engines["agy"]
-        self.assertEqual(table.tiers, ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"])
+        self.assertEqual(table.tiers, ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"])
+        self.assertEqual(table.retired_tiers, ["gemini-4-hydrogen"])
         self.assertEqual(table.helper_prefix, "")
         engine = engines.get_engine("agy", table)
         self.assertFalse(engine.priced)
@@ -178,7 +179,8 @@ class EffortAuto(unittest.TestCase):
         engine = engines.get_engine("agy", cfg.engines["agy"])
         self.assertEqual(engine.effort_for("auto", "gemini-4-carbon"), "medium")
         self.assertEqual(engine.effort_for("auto", "gemini-4-neon"), "high")
-        self.assertEqual(engine.effort_for("auto", "gemini-4-hydrogen"), "high")
+        self.assertEqual(engine.effort_for("auto", "gemini-helium"), "high")
+        self.assertEqual(engine.effort_for("auto", "gemini-4-hydrogen"), "high")  # by name
         self.assertEqual(engine.effort_for("AUTO", "gemini-4-carbon"), "medium")
         self.assertEqual(engine.effort_for("low", "gemini-4-carbon"), "low")  # as written
 

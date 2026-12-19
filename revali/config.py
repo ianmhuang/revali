@@ -64,6 +64,8 @@ class EngineCfg:
     # that tier, else `effort`
     effort: str = ""
     tier_effort: Dict[str, str] = field(default_factory=dict)
+    # models that left `tiers`: `auto` picks none of them, and `tier_effort` may still name them
+    retired_tiers: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -648,7 +650,7 @@ def parse_project_config(
         if eng.effort and not _effort_level(eng.effort):
             problems.append('engines.%s.effort must name an effort level, not "auto"' % ename)
         for tier, level in eng.tier_effort.items():
-            if tier not in eng.tiers:
+            if tier not in eng.tiers and tier not in eng.retired_tiers:
                 problems.append(
                     "engines.%s.tier_effort names %s, which is not one of its tiers (%s)"
                     % (ename, tier, ", ".join(eng.tiers))

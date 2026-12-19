@@ -194,12 +194,14 @@ class Engine:
 
     def effort_for(self, effort: str, model: str) -> str:
         """The level a session on `model` runs at: `effort` as written, or for "auto" the
-        engine's level for the model's tier (`[engines.<name>] tier_effort`, else `effort`)."""
+        engine's level for the model's tier, a retired one included (`[engines.<name>]
+        tier_effort`, else `effort`)."""
         if (effort or "").strip().lower() != models.AUTO:
             return effort
-        idx = models.tier_index(model, self.tiers)
-        if idx is not None and self.tiers[idx] in self.cfg.tier_effort:
-            return self.cfg.tier_effort[self.tiers[idx]]
+        for names in (self.tiers, self.cfg.retired_tiers):
+            idx = models.tier_index(model, names)
+            if idx is not None:
+                return self.cfg.tier_effort.get(names[idx], self.cfg.effort)
         return self.cfg.effort
 
     def model_family(self, model: str) -> str:

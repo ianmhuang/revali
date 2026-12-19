@@ -152,7 +152,7 @@ class Preflight(StubCase):
         self.assertIn('[review] cache_ttl = "5m" has no effect on agy sessions', log)
         self.assertIn(
             "agy has no fallback model: the diagnoser runs once on gemini-4-carbon, not on "
-            "gemini-4-hydrogen",
+            "gemini-helium",
             log,
         )
         # the next preflight asks again: a model agy dropped since is not taken from a cache
@@ -170,6 +170,28 @@ class Preflight(StubCase):
         log = self.logged(out)
         self.assertNotIn("cache_ttl", log)
         self.assertNotIn("no fallback model", log)
+
+    def test_a_level_for_the_retired_tier(self):
+        """feature/agy-helium r1 F1: a file written while Hydrogen was a tier loads, and the
+        level it gives Hydrogen is the one a role set to Hydrogen runs at"""
+        levels = (
+            '[engines.agy]\ntier_effort = { "gemini-4-hydrogen" = "xhigh", '
+            '"gemini-4-carbon" = "medium" }\n'
+        )
+        self.user_config(levels)  # both roles on claude: every engine table is checked
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.user_config(levels + ON_AGY + 'model = "gemini-4-hydrogen"\n')
+        self.scenario({"agy_models": ["gemini-4-hydrogen-xhigh"]})
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+
+    def test_a_level_for_a_name_that_never_was_a_tier(self):
+        """r1 F1: a misspelled tier is still an error"""
+        self.user_config('[engines.agy]\ntier_effort = { "gemini-4-hydrogne" = "low" }\n')
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_ERROR, out)
+        self.assertIn("engines.agy.tier_effort names gemini-4-hydrogne", out)
 
     def test_a_model_id_with_its_effort(self):
         """AC-4"""

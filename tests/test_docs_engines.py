@@ -27,7 +27,7 @@ def h2(text, title):
     return m.group(1) if m else None
 
 
-LADDER = ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"]
+LADDER = ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"]
 
 
 class Ladder(unittest.TestCase):
@@ -43,12 +43,15 @@ class Ladder(unittest.TestCase):
     def test_configuration_md(self):
         text = flat(raw("docs", "configuration.md"))
         self.assertIn(
-            '`[engines.agy] tiers` (default `["gemini-4-hydrogen", "gemini-4-carbon", '
+            '`[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon", '
             '"gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a '
             "Claude developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`.",
             text,
         )
         self.assertNotIn("first guess", text)
+        # feature/agy-helium AC-5: what Helium's place rests on
+        self.assertIn("Helium is at the bottom on Google's word", text)
+        self.assertIn("revali has not measured it", text)
 
 
 class Pairing(unittest.TestCase):
@@ -74,7 +77,12 @@ class Pairing(unittest.TestCase):
             "Reviewer",
             text,
         )
-        self.assertIn("A `gemini-4-hydrogen` Developer gets `gemini-4-carbon`", text)
+        self.assertIn("A `gemini-helium` Developer gets `gemini-4-carbon`", text)
+        self.assertIn(
+            "`gemini-4-hydrogen` is not on the ladder: a Developer on it gets what a Claude "
+            "developer gets",
+            text,
+        )
         self.assertIn(
             "`budget_tokens = 3000000` is a value to start from: revali's own trials of the agy "
             "Reviewer ran with it, and it has not been tuned.",
@@ -112,7 +120,8 @@ class Pairing(unittest.TestCase):
     def test_the_models_are_what_auto_picks(self):
         for author, reviewer in (
             ("gemini-4-neon", "gemini-4-neon"),
-            ("gemini-4-hydrogen", "gemini-4-carbon"),
+            ("gemini-helium", "gemini-4-carbon"),
+            ("gemini-4-hydrogen", "gemini-4-neon"),
         ):
             with self.subTest(author=author):
                 picked = models.resolve(models.REVIEWER, "auto", "auto", author, LADDER)
