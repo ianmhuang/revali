@@ -127,7 +127,9 @@ class RepoCase(unittest.TestCase):
         # machine's must not decide either
         path_of = config.local_config_path
         patch = mock.patch.object(
-            config, "local_config_path", lambda root: "" if root == ROOT else path_of(root)
+            config,
+            "local_config_path",
+            lambda root: "" if os.path.normcase(root) == os.path.normcase(ROOT) else path_of(root),
         )
         patch.start()
         self.addCleanup(patch.stop)

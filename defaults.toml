@@ -1,7 +1,7 @@
 # revali tool defaults. Lowest layer of three:
 #   defaults.toml (this file) < ~/.revali/config.toml (user) < revali.toml (project)
-# Every key here may be repeated in the other two files, except
-# [engines.claude] api_key_env (see there); the most specific file wins. Keys
+# Every key here may be repeated in the other two files, except api_key_env
+# under any [engines.<name>] (see there); the most specific file wins. Keys
 # that name a file are relative to the project root; empty means "the file
 # revali ships with".
 
@@ -38,7 +38,8 @@ retired_tiers = []               # models that left tiers: "auto" picks none, ti
 tiers = ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"]
 retired_tiers = ["gemini-4-hydrogen"]
 helper_prefix = ""
-api_key_env = ""                 # not used by agy: it runs on the login's own quota
+api_key_env = ""                 # not used by agy: it runs on the login's own quota; leave it out
+                                 # when you copy this table to another file
 effort = "high"
 tier_effort = { "gemini-4-carbon" = "medium" }   # Carbon takes low, medium and high
 

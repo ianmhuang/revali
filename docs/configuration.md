@@ -3,8 +3,9 @@
 Three layers, the most specific wins. A key may appear in any of them,
 except the user-level ones: `checklist` and `history_path` at the top level
 and `[paths] history_file` belong in `~/.revali/config.toml`, and revali.toml
-setting one of them is a configuration error; and `[engines.claude] api_key_env`, which goes
-in a file of its own, `.git/revali.toml` ("The API key switch" below).
+setting one of them is a configuration error; and `api_key_env`, which neither of the two
+files may hold under any `[engines.<name>]`: `[engines.claude] api_key_env` goes in a file of
+its own, `.git/revali.toml` ("The API key switch" below).
 
 1. `defaults.toml` in the revali checkout: every key with its default,
    except `[project] config_version`, which must match this revali's config
@@ -376,15 +377,18 @@ follows that of the revali checkout it is in.
 
 The file holds that one key: anything else in it, a file that is not UTF-8 and one that is
 not valid TOML are configuration errors that stop this project's `preflight`, `run`, `merge`
-and `release`; `init`, `status` and `wait` do not read it. `preflight` and `run` say which
-way the switch stands when the Reviewer or the diagnosis runs on the claude engine: `API key
-fallback: on, from <NAME> (.git/revali.toml)`, or `off` with the reason.
+and `release`; `init`, `status` and `wait` do not read it. `reset` goes on with a broken
+one, but leaves the reviewer's uncommitted test files, if there are any, for you to delete
+by hand, and says so. `preflight` and `run` say which way the switch stands when the
+Reviewer or the diagnosis runs on the claude engine: `API key fallback: on, from <NAME>
+(.git/revali.toml)`, or `off` with the reason.
 
-The key is refused in `~/.revali/config.toml` and in the project's `revali.toml`, whatever its
-value. revali 1.2.0 and older read it from those two and ignore `.git/revali.toml`. To move
-from them, when you update revali: delete `api_key_env` from both files, then create
-`.git/revali.toml` as above in each project that should use the key. Left in
-`~/.revali/config.toml`, it stops every project on that configuration error.
+`api_key_env` is refused in `~/.revali/config.toml` and in the project's `revali.toml`,
+whatever its value and under any `[engines.<name>]`. revali 1.2.0 and older read it from
+those two and ignore `.git/revali.toml`. To move from them, when you update revali: delete
+`api_key_env` from both files, then create `.git/revali.toml` as above in each project that
+should use the key. Left in `~/.revali/config.toml`, it stops every project on that
+configuration error.
 
 The runs' summaries (`READY TO MERGE`, `revali status`, and a `run: API key` line before the
 `run: timing` line that ends `run.log`; a `run:` line with the tokens without a price, when
