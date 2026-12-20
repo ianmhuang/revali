@@ -388,7 +388,8 @@ The Windows jobs put the real `git.exe` before Git for Windows' launcher on PATH
 a process on every git call.
 The shards are balanced by the seconds per test class recorded in
 [tests/durations.json](../tests/durations.json) (the runner's docstring says how to refresh
-it). revali's own
+it), and [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the same seconds
+add up to more than the suite's budget. revali's own
 `revali.toml` raises `checks_timeout_min` above the job's `timeout-minutes`; its comment has
 the measured times. A leg's time depends on the runner it lands on, so every leg
 prints the CPU model and the logical processor count before the suite
