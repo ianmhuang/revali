@@ -18,6 +18,15 @@ status: draft
      under an AC joins it); other sections are not checked. A
      paragraph that merely begins with an AC id, without a bullet or a
      colon, is prose.
+     When the changed behaviour depends on something outside the repository
+     that the tests replace with a fake or a hand-made sample (real files,
+     hardware, another program or service), add an AC for trying it on the
+     real thing, such as "AC-3: the section list of two real PDFs from
+     different publishers matches their printed contents". Record the result
+     in What; when you cannot try it, write "unverified" and what is missing
+     there and tell the user before the review. The AC and What go
+     into the PR description: no confidential or personal data. When tests
+     in the repository show the behaviour in full, write nothing about this.
      Optional front matter: "release: <label>" gives the PR that release
      label instead of the one [pr] kind_labels maps the kind to (a fix that
      adds a flag is "minor", say); it must be one of [pr] release_labels,
