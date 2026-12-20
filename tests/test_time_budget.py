@@ -19,9 +19,9 @@ from tests.run_parallel import DURATIONS_FILE, SHARD_ENV, class_of, load_duratio
 RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 RECORD = "python tests/run_parallel.py --durations-out tests/%s" % DURATIONS_FILE
 
-# 1.25 times the total recorded on 2026-12-20. Raise it only with the user's approval
+# 1.25 times the 12965 s recorded on 2026-12-20. Raise it only with the user's approval
 # (CONVENTIONS.md, Test time).
-BUDGET_S = 16600
+BUDGET_S = 16200
 
 
 def over_budget(ids: Sequence[str], durations: Dict[str, float], budget: float) -> str:
