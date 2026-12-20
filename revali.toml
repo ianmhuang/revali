@@ -62,8 +62,13 @@ method = "squash"
 # on an EPYC 7763 (762 s and 769 s, 12.8 and 13.3 minutes; run 44707599776). Since
 # ubuntu-shards each Ubuntu leg runs as two jobs: 256 s (EPYC 9V45), 341 s (EPYC 7763),
 # 247 s (EPYC 9V45) and 306 s (EPYC 9V74), the slowest 5.8 minutes, against 10.6 for
-# Windows and 9.4 for macOS (run 44712377382), so merge waits about 11. The docs and the
-# workflow point here instead of repeating the figures.
+# Windows and 9.4 for macOS (run 44712377382), so merge waits about 11. Since
+# ci-windows-8-shards Windows runs as eight jobs, by class seconds recorded again: 389 s
+# (EPYC 9V45), 510 s (EPYC 9V74), 550 s (Xeon 8573C), 433 s (EPYC 9V45), 703 s (EPYC 7763),
+# 708 s (EPYC 7763), 615 s (Xeon 8573C) and 602 s (EPYC 9V74) for shards 1 to 8. The slowest
+# Windows job took 12.1 minutes, macOS 13.8 and Ubuntu 8.7, and the whole run 14.3 (run
+# 50602503552), so macOS is now the last to finish. The docs and the workflow point here
+# instead of repeating the figures.
 # Keep this above the job's timeout-minutes in .github/workflows/test.yml, so a hung leg is
 # cancelled and reported as failed before merge stops waiting.
 checks_timeout_min = 75
