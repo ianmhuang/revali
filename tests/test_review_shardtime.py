@@ -5,7 +5,8 @@ records for it (a class the file does not list: its test count times the median 
 test of the listed ones) and places the classes heaviest first onto the least loaded shard
 or worker. A file that gives no weights leaves the split by test count, and fails nothing.
 `--durations-out FILE` writes the seconds of each class the run ran. The repository commits
-such a file, and CI runs the Windows leg as six shards.
+such a file, and CI runs the Windows leg as eight shards
+(six until ci-windows-8-shards).
 
 The script is driven in a fresh interpreter against throwaway trees. Where it matters that a
 test ran, and in which worker, each test of the tree appends its process id to a file named
@@ -500,9 +501,10 @@ class Committed(unittest.TestCase):
         return data
 
     # ubuntu-shards AC-2 (author's change), review F1: renamed from
-    # test_the_windows_leg_is_six_shard_jobs_and_ubuntu_stays
-    def test_the_windows_leg_is_six_shard_jobs_and_ubuntu_two_per_version(self):
-        self.assertEqual(self.values, ["%d/6" % k for k in range(1, 7)])
+    # test_the_windows_leg_is_six_shard_jobs_and_ubuntu_stays; ci-windows-8-shards AC-6
+    # (author's change), renamed from ..._is_six_shard_jobs_and_ubuntu_two_per_version
+    def test_the_windows_leg_is_eight_shard_jobs_and_ubuntu_two_per_version(self):
+        self.assertEqual(self.values, ["%d/8" % k for k in range(1, 9)])
         for leg in self.windows:
             self.assertEqual((leg["os"], leg["python"]), ("windows-latest", "3.x"))
         # macos-ci AC-4 (author's change): the two macOS shard jobs, apart from "others";
@@ -561,7 +563,7 @@ class Committed(unittest.TestCase):
         per_test = statistics.median(listed[name] / counts[name] for name in listed)
         weight = {name: listed.get(name, counts[name] * per_test) for name in counts}
         loads = [sum(weight[name] for name in {class_of(t) for t in part}) for part in self.parts]
-        self.assertEqual(len(loads), 6)
+        self.assertEqual(len(loads), 8)  # ci-windows-8-shards AC-6 (author's change): was 6
         # each class went onto the least loaded shard, so no shard is ahead of another by
         # more than one class; and with this many classes the heaviest is close to the mean
         self.assertLessEqual(max(loads) - min(loads), max(weight.values()) + 1e-6, loads)

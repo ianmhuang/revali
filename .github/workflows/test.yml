@@ -3,7 +3,7 @@
 # `revali merge` waits for these checks, so every leg runs as jobs that are each one shard
 # of the suite (`RUN_PARALLEL_SHARD`, see tests/run_parallel.py, which balances them by
 # tests/durations.json) and together run every test once: two for each Ubuntu Python
-# version, six on Windows and three on macOS. Lint runs on the first Ubuntu 3.x job only.
+# version, eight on Windows and three on macOS. Lint runs on the first Ubuntu 3.x job only.
 # The macOS jobs install GNU coreutils first: the sandbox runs each
 # step under `timeout`, and the suite stands this machine's bash in for the sandbox host.
 # revali.toml raises checks_timeout_min above the job's timeout-minutes (its comment has the
@@ -52,27 +52,35 @@ jobs:
           - os: windows-latest
             python: "3.x"
             shard: 1
-            shards: 6
+            shards: 8
           - os: windows-latest
             python: "3.x"
             shard: 2
-            shards: 6
+            shards: 8
           - os: windows-latest
             python: "3.x"
             shard: 3
-            shards: 6
+            shards: 8
           - os: windows-latest
             python: "3.x"
             shard: 4
-            shards: 6
+            shards: 8
           - os: windows-latest
             python: "3.x"
             shard: 5
-            shards: 6
+            shards: 8
           - os: windows-latest
             python: "3.x"
             shard: 6
-            shards: 6
+            shards: 8
+          - os: windows-latest
+            python: "3.x"
+            shard: 7
+            shards: 8
+          - os: windows-latest
+            python: "3.x"
+            shard: 8
+            shards: 8
           - os: macos-latest
             python: "3.x"
             shard: 1

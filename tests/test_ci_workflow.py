@@ -57,14 +57,14 @@ class Workflow(unittest.TestCase):
         # AC-2; ci/windows-job AC-1 added the Windows leg; ci-windows-shards AC-3 runs it as
         # four shards, ci-shard-time AC-6 as six; macos-ci AC-2 adds macOS as two,
         # macos-three-shards AC-1 makes it three; ubuntu-shards AC-1 runs each Ubuntu leg
-        # as two
+        # as two; ci-windows-8-shards AC-1 runs Windows as eight
         target = tomllib.loads(read("pyproject.toml"))["tool"]["black"]["target-version"]
         self.assertEqual(target, ["py311"])
         self.assertEqual(
             [(leg["os"], leg["python"]) for leg in legs(self.text)],
             [("ubuntu-latest", "3.11")] * 2
             + [("ubuntu-latest", "3.x")] * 2
-            + [("windows-latest", "3.x")] * 6
+            + [("windows-latest", "3.x")] * 8
             + [("macos-latest", "3.x")] * 3,
         )
         self.assertRegex(self.text, r"fail-fast:\s*false")
@@ -73,8 +73,9 @@ class Workflow(unittest.TestCase):
         # renamed from test_the_windows_shards_cover_the_suite_once (macos-ci review F2)
         # ci-windows-shards AC-3, AC-4: shards 1..N of one N, each once, only on Windows;
         # the suite step hands the leg's shard to the runner, and the job name shows it.
-        # macos-ci AC-2: macOS the same way, as two; macos-three-shards AC-1: as three
-        for system, n in (("windows", 6), ("macos", 3)):
+        # macos-ci AC-2: macOS the same way, as two; macos-three-shards AC-1: as three.
+        # ci-windows-8-shards AC-1: Windows as eight
+        for system, n in (("windows", 8), ("macos", 3)):
             these = [leg for leg in legs(self.text) if leg["os"].startswith(system)]
             self.assertEqual({leg.get("shards") for leg in these}, {str(n)}, system)
             self.assertEqual(
@@ -102,8 +103,8 @@ class Workflow(unittest.TestCase):
         # ci-windows-shards AC-4: the check above, fed a workflow whose shards are wrong
         good = self.text
         broken = {
-            "a shard missing": good.replace("shard: 6\n", "shard: 3\n"),
-            "two Ns": good.replace("shards: 6\n", "shards: 5\n", 1),
+            "a shard missing": good.replace("shard: 8\n", "shard: 3\n"),
+            "two Ns": good.replace("shards: 8\n", "shards: 5\n", 1),
             # macos-ci AC-2; macos-three-shards AC-1: the macOS shards are 1..3 of 3
             "a macOS shard missing": good.replace(
                 "shard: 3\n            shards: 3\n", "shard: 2\n            shards: 3\n"

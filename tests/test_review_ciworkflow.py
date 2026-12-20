@@ -138,7 +138,8 @@ class Matrix(WorkflowCase):
         # latest 3.x is back.
         # ci-windows-shards AC-4 (author's change, renamed from test_three_legs): the
         # Windows leg runs as four jobs, one shard of the suite each.
-        # ci-shard-time AC-6 (author's change): six jobs.
+        # ci-shard-time AC-6 (author's change): six jobs; ci-windows-8-shards AC-6 (author's
+        # change): eight.
         # macos-ci AC-2 (author's change): macOS on the latest 3.x is back, as two jobs;
         # macos-three-shards AC-2 (author's change): three.
         # ubuntu-shards AC-2 (author's change): each Ubuntu leg is two shard jobs.
@@ -150,7 +151,7 @@ class Matrix(WorkflowCase):
             [(leg["os"], leg["python"]) for leg in self.legs],
             [("ubuntu-latest", pinned)] * 2  # ubuntu-shards AC-2 (author's change)
             + [("ubuntu-latest", "3.x")] * 2  # ubuntu-shards AC-2 (author's change)
-            + [("windows-latest", "3.x")] * 6
+            + [("windows-latest", "3.x")] * 8
             + [("macos-latest", "3.x")] * 3,  # macos-three-shards AC-2 (author's change)
         )
 

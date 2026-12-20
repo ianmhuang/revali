@@ -221,8 +221,8 @@ class ThreeMacosJobs(unittest.TestCase):
         self.assertEqual(
             sorted(windows, key=lambda leg: int(leg["shard"])),
             [
-                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "6"}
-                for k in range(1, 7)
+                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "8"}
+                for k in range(1, 9)
             ],
         )
         # ubuntu-shards AC-2 (author's change): was ["", ""]
@@ -231,11 +231,12 @@ class ThreeMacosJobs(unittest.TestCase):
         )
         self.assertEqual(
             sorted(shard_value(self.text, leg) for leg in windows),
-            ["%d/6" % k for k in range(1, 7)],
+            ["%d/8" % k for k in range(1, 9)],
         )
-        # four Ubuntu, six Windows and three macOS jobs, and no other
-        # (ubuntu-shards AC-2 (author's change): was two Ubuntu jobs, 11 in all)
-        self.assertEqual(len(self.legs), 13, self.legs)
+        # four Ubuntu, eight Windows and three macOS jobs, and no other
+        # (ubuntu-shards AC-2 (author's change): was two Ubuntu jobs, 11 in all;
+        # ci-windows-8-shards AC-6 (author's change): was six Windows jobs, 13 in all)
+        self.assertEqual(len(self.legs), 15, self.legs)
         every = steps(self.text)
         brew = [i for i, step in enumerate(every) if any("brew " in ln for ln in step)]
         self.assertEqual(len(brew), 1, every)

@@ -7,7 +7,7 @@ leg by a small evaluator of GitHub's `${{ }}` expressions (literals, `matrix.<ke
 `tests/run_parallel.py` on a throwaway tree whose tests each leave a file named by their id.
 
 AC-4 is checked on the repository's own workflow tests: they pass on the workflow as it is
-and stop passing on a copy whose Windows shards no longer cover 1..N of one N once, the six
+and stop passing on a copy whose Windows shards no longer cover 1..N of one N once, the
 legs unchanged.
 """
 
@@ -42,7 +42,8 @@ def ran(test):
     with open(os.path.join(os.environ["%s"], test.id()), "w"):
         pass
 """ % RAN_DIR
-CLASSES = (("A", 3), ("B", 2), ("C", 2), ("D", 1), ("E", 1), ("F", 1))
+# ci-windows-8-shards AC-6 (author's change): G and H added, so each of eight shards has a class
+CLASSES = (("A", 3), ("B", 2), ("C", 2), ("D", 1), ("E", 1), ("F", 1), ("G", 1), ("H", 1))
 EVERYTHING = sorted(
     "tests.test_parts.%s.test_%d" % (name, i) for name, size in CLASSES for i in range(size)
 )
@@ -346,7 +347,8 @@ class Tree:
 
 
 class Wiring(unittest.TestCase):
-    """AC-3: the Windows leg as four shard jobs (six since ci-shard-time), the rest as it was.
+    """AC-3: the Windows leg as four shard jobs (eight since ci-windows-8-shards), the rest as
+    it was.
 
     Since ubuntu-shards AC-2 (author's change): each Ubuntu leg as two shard jobs, and the
     macOS leg as three (macos-ci, macos-three-shards)."""
@@ -361,11 +363,12 @@ class Wiring(unittest.TestCase):
         template = self.wf.shard_template()
         return [render(template, leg).strip() for leg in legs]
 
-    def test_the_windows_leg_is_six_jobs_one_shard_each(self):
+    def test_the_windows_leg_is_eight_jobs_one_shard_each(self):
         # ci-shard-time AC-6 (author's change, renamed from ..._is_four_jobs_...): six jobs,
-        # eight legs in all
-        self.assertEqual(len(self.windows), 6)
-        self.assertEqual(sorted(self.shard_values(self.windows)), ["%d/6" % k for k in range(1, 7)])
+        # eight legs in all; ci-windows-8-shards AC-6 (author's change), renamed from
+        # ..._is_six_jobs_...: eight jobs
+        self.assertEqual(len(self.windows), 8)
+        self.assertEqual(sorted(self.shard_values(self.windows)), ["%d/8" % k for k in range(1, 9)])
         self.assertEqual(
             {(leg["os"], leg["python"]) for leg in self.windows}, {("windows-latest", "3.x")}
         )
@@ -383,7 +386,9 @@ class Wiring(unittest.TestCase):
         )
         # macos-ci AC-4 (author's change): was 8; macos-three-shards AC-2 (author's change): was 10
         # ubuntu-shards AC-2 (author's change): was 11, and the Ubuntu values were ["", ""]
-        self.assertEqual(len(self.wf.legs), 13)
+        self.assertEqual(
+            len(self.wf.legs), 15
+        )  # ci-windows-8-shards AC-6 (author's change): was 13
         self.assertEqual(self.shard_values(self.ubuntu), ["1/2", "2/2", "1/2", "2/2"])
         # the suite step is README's command, on every leg; a failing shard fails the run
         suite = self.wf.suite_steps()
@@ -397,12 +402,15 @@ class Wiring(unittest.TestCase):
         strategy = dict(pair(ln) for ln in under(self.wf.job, "strategy") if pair(ln))
         self.assertEqual(strategy.get("fail-fast"), "false")
 
-    def test_lint_stays_on_the_one_ubuntu_leg_among_thirteen(self):
+    def test_lint_stays_on_the_one_ubuntu_leg_among_fifteen(self):
         # ci-shard-time AC-6 (author's change, renamed from ..._among_six); macos-ci AC-4
         # (author's change, renamed from ..._among_eight): the two macOS jobs;
         # macos-three-shards AC-2 (author's change), renamed from ..._among_ten: three;
-        # ubuntu-shards AC-2 (author's change), renamed from ..._among_eleven: four Ubuntu jobs
-        self.assertEqual(len(self.wf.legs), 13)
+        # ubuntu-shards AC-2 (author's change), renamed from ..._among_eleven: four Ubuntu jobs;
+        # ci-windows-8-shards AC-6 (author's change), renamed from ..._among_thirteen: eight Windows
+        self.assertEqual(
+            len(self.wf.legs), 15
+        )  # ci-windows-8-shards AC-6 (author's change): was 13
         lint_steps = [
             step for step in self.wf.steps if re.search(r"\b(ruff|black)\b", step.get("run", ""))
         ]
@@ -419,7 +427,7 @@ class Wiring(unittest.TestCase):
         template = unquote(self.wf.scalars.get("name", ""))
         names = [render(template, leg) for leg in self.windows]
         self.assertEqual(
-            sorted(names), ["windows-latest / python 3.x / shard %d of 6" % k for k in range(1, 7)]
+            sorted(names), ["windows-latest / python 3.x / shard %d of 8" % k for k in range(1, 9)]
         )
         others = [render(template, leg) for leg in self.ubuntu]
         # ubuntu-shards AC-2 (author's change): the Ubuntu names show their shard too (none did)
@@ -438,8 +446,9 @@ class Wiring(unittest.TestCase):
         self.assertEqual(
             sorted(macos), ["macos-latest / python 3.x / shard %d of 3" % k for k in (1, 2, 3)]
         )
-        # ubuntu-shards AC-2 (author's change): was 11
-        self.assertEqual(len(set(names + others + macos)), 13, "thirteen jobs, thirteen names")
+        # ubuntu-shards AC-2 (author's change): was 11; ci-windows-8-shards AC-6 (author's
+        # change): was 13
+        self.assertEqual(len(set(names + others + macos)), 15, "fifteen jobs, fifteen names")
 
     # ubuntu-shards AC-2 (author's change): renamed from
     # test_the_rendered_values_run_every_test_once_on_windows_and_all_on_ubuntu
@@ -447,8 +456,8 @@ class Wiring(unittest.TestCase):
         windows = sorted(self.shard_values(self.windows))
         ubuntu = self.shard_values(self.ubuntu)
         self.assertEqual(
-            (len(windows), len(ubuntu)), (6, 4)
-        )  # ubuntu-shards AC-2 (author's change): was (6, 2)
+            (len(windows), len(ubuntu)), (8, 4)
+        )  # ubuntu-shards AC-2 (author's change): was (6, 2); ci-windows-8-shards AC-6: (6, 4)
         tree = Tree()
         self.addCleanup(rmtree_force, tree.root)
         seen = []
@@ -459,7 +468,7 @@ class Wiring(unittest.TestCase):
                 self.assertTrue(ran, "a Windows job with nothing to run")
                 self.assertIn("(shard %s of %s)" % tuple(value.split("/")), out)
             seen.extend(ran)
-        self.assertEqual(sorted(seen), EVERYTHING)  # the six jobs: all, none twice
+        self.assertEqual(sorted(seen), EVERYTHING)  # the eight jobs: all, none twice
         # macos-ci AC-4 (author's change): the two macOS jobs the same way;
         # macos-three-shards AC-2 (author's change): three
         macos = sorted(self.shard_values(self.macos))
@@ -558,7 +567,7 @@ class Coverage(unittest.TestCase):
         for what, broken in broken_shards(text).items():
             with self.subTest(what=what):
                 self.assertNotEqual(broken, text)
-                # the legs are the same six: only a check of the shards can tell
+                # the legs are the same: only a check of the shards can tell
                 self.assertEqual(
                     [(leg.get("os"), leg.get("python")) for leg in Parsed(broken).legs], legs
                 )
