@@ -48,6 +48,19 @@ Things a linter cannot check; formatting is not listed.
 - Existing tests are not weakened to make a change pass; if an assertion
   must change, the change description says why.
 
+## Test time
+CI runs the whole suite on three systems for every push, and most of that time goes into
+starting git, the fakes and revali itself. So, for the author's and the reviewer's tests alike:
+- Call the function when the process itself is not what is tested. Start revali or a fake as
+  a process only for what shows in a real one: exit codes, output, locks, detaching.
+- Do not sleep through a wait. Patch its window to a fraction of a second, or wait for the
+  condition.
+- Build a fixture that no test of a class changes once, in `setUpClass`.
+- [tests/test_time_budget.py](tests/test_time_budget.py) fails when the recorded time of the
+  suite's tests is over `BUDGET_S`, and its message says what to do. Raising `BUDGET_S` needs
+  the user's approval. The recorded time leaves out class and module fixtures, so keep
+  `setUpClass` cheap yourself: the budget does not notice it.
+
 ## Interfaces
 - CLI flags, `revali.toml` keys, exit codes, and the files under
   `.revali/<branch>/` are public interface: a change updates the page
