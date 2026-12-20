@@ -9,7 +9,6 @@ Use via REVALI_GH_CMD="<python> <this file>".
 import json
 import os
 import sys
-import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -109,6 +108,8 @@ def main(argv):
         if int(sc["label_view_exit"]):
             print("gh_stub: label lookup failed (HTTP 502)", file=sys.stderr)
             return int(sc["label_view_exit"])
+        import urllib.parse  # only here: it adds to the start of every other call
+
         name = urllib.parse.unquote(argv[1].rsplit("/", 1)[1])
         if name.lower() not in {n.lower() for n in sc["labels"]}:
             print("gh: Not Found (HTTP 404)", file=sys.stderr)

@@ -384,6 +384,8 @@ for any project's checks. Every leg runs as jobs in parallel, each one shard of 
 run every test once on each: two for each Ubuntu Python version (lint on the first 3.x job
 only), eight on Windows and three on macOS, and `revali merge` waits for all of them. The
 macOS jobs install GNU coreutils first, since the sandbox runs each step under `timeout`.
+The Windows jobs put the real `git.exe` before Git for Windows' launcher on PATH, which saves
+a process on every git call.
 The shards are balanced by the seconds per test class recorded in
 [tests/durations.json](../tests/durations.json) (the runner's docstring says how to refresh
 it). revali's own

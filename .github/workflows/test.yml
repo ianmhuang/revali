@@ -111,5 +111,19 @@ jobs:
         run: |
           brew install coreutils
           echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      # `git` on a Windows runner's PATH is a launcher that starts the real git.exe as a second
+      # process, and the suite runs git tens of thousands of times. On a Windows host the suite
+      # still runs through the launcher, as revali's users do.
+      - name: git without its launcher
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          bin="$(dirname "$(dirname "$(git --exec-path)")")/bin"
+          if [ -x "$bin/git.exe" ]; then
+            echo "$(cygpath -w "$bin")" >> "$GITHUB_PATH"
+            echo "git: $bin/git.exe"
+          else
+            echo "::warning::no git.exe in $bin, the suite runs git through its launcher"
+          fi
       - name: suite
         run: python tests/run_parallel.py
