@@ -1,9 +1,14 @@
-"""feature/ci-time-budget (M3.76): the suite fails once its test time passes a budget.
+"""feature/ci-time-budget (M3.76): the suite fails once the recorded time of its tests passes a
+budget.
 
 CI slows down one cheap-looking test class at a time: in the 30 days to 2026-12-20 the class
 seconds grew by 37% and nothing said so. `BUDGET_S` is the one place that holds the limit. It
 is in the seconds of tests/durations.json, the sum over the test classes as the Windows host
 recorded them, so it does not depend on the machine the suite runs on.
+
+A class's seconds run from the start of its first test to the end of its last one
+(`TimedResult` in tests/run_parallel.py), so `setUpClass`, `tearDownClass` and module fixtures
+are not in them, and the budget does not see what they cost.
 """
 
 import os

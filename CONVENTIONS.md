@@ -56,9 +56,10 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
 - Do not sleep through a wait. Patch its window to a fraction of a second, or wait for the
   condition.
 - Build a fixture that no test of a class changes once, in `setUpClass`.
-- [tests/test_time_budget.py](tests/test_time_budget.py) fails when the suite's test time is
-  over `BUDGET_S`, and its message says what to do. Raising `BUDGET_S` needs the user's
-  approval.
+- [tests/test_time_budget.py](tests/test_time_budget.py) fails when the recorded time of the
+  suite's tests is over `BUDGET_S`, and its message says what to do. Raising `BUDGET_S` needs
+  the user's approval. The recorded time leaves out class and module fixtures, so keep
+  `setUpClass` cheap yourself: the budget does not notice it.
 
 ## Interfaces
 - CLI flags, `revali.toml` keys, exit codes, and the files under
