@@ -25,7 +25,7 @@ change the discovery start and top-level directories (the defaults are this repo
 `--shard K/N`, else the environment variable RUN_PARALLEL_SHARD, runs only shard K of N:
 the collected classes are split into N shards the way they are split over workers, so N
 runs with K = 1..N on the same tree run every test exactly once (CI runs every leg this
-way: two jobs per Ubuntu Python version, six on Windows, three on macOS). A module that
+way: two jobs per Ubuntu Python version, eight on Windows, three on macOS). A module that
 does not import is reported by shard 1 only. The variable is not passed on to the workers,
 so a test that starts this runner itself is not sharded by it.
 

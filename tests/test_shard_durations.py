@@ -252,7 +252,7 @@ class Runner(unittest.TestCase):
 
 
 class ThisRepository(unittest.TestCase):
-    """AC-3, AC-5, AC-6: the committed file and the six CI shards of this suite."""
+    """AC-3, AC-5, AC-6: the committed file and the eight Windows CI shards of this suite."""
 
     @classmethod
     def setUpClass(cls):
@@ -272,9 +272,9 @@ class ThisRepository(unittest.TestCase):
     def test_the_committed_file_gives_weights(self):
         self.assertIsNotNone(class_weights(self.everything, self.durations))
 
-    def test_six_weighted_shards_hold_the_suite_once_and_none_is_empty(self):
+    def test_eight_weighted_shards_hold_the_suite_once_and_none_is_empty(self):
         weights = class_weights(self.everything, self.durations)
-        parts = [select_shard(self.everything, k, 6, weights) for k in range(1, 7)]
+        parts = [select_shard(self.everything, k, 8, weights) for k in range(1, 9)]
         self.assertEqual(sorted(t for p in parts for t in p), sorted(self.everything))
         self.assertTrue(all(parts))
 

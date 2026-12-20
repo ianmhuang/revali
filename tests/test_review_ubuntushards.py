@@ -5,8 +5,8 @@ The workflow is read from its text with the standard library (no YAML library).
 AC-1: two `ubuntu-latest` jobs for Python 3.11 and two for 3.x, whose `RUN_PARALLEL_SHARD`
 is 1/2 and 2/2. Each version's two values are handed to `tests/run_parallel.py --list` on a
 throwaway tree: no list is empty, no test is in both, and together they are the whole tree.
-Lint is on the 3.x shard 1 job and on no other. The Windows and macOS legs are the six and
-three shard jobs they were, thirteen jobs in all.
+Lint is on the 3.x shard 1 job and on no other. The Windows and macOS legs are eight and
+three shard jobs (Windows was six until ci-windows-8-shards), fifteen jobs in all.
 
 AC-2: `tests/test_ci_workflow.py` passes on the workflow as committed and reports a failure
 on copies whose Ubuntu jobs are another layout (a leg back on the whole suite, a shard
@@ -240,8 +240,8 @@ class FourUbuntuJobs(unittest.TestCase):
         self.assertEqual(
             sorted(windows, key=lambda leg: int(leg["shard"])),
             [
-                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "6"}
-                for k in range(1, 7)
+                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "8"}
+                for k in range(1, 9)
             ],
         )
         self.assertEqual(
@@ -253,14 +253,15 @@ class FourUbuntuJobs(unittest.TestCase):
         )
         self.assertEqual(
             sorted(shard_value(self.text, leg) for leg in windows),
-            ["%d/6" % k for k in range(1, 7)],
+            ["%d/8" % k for k in range(1, 9)],
         )
         self.assertEqual(
             sorted(shard_value(self.text, leg) for leg in macos), ["1/3", "2/3", "3/3"]
         )
-        # four Ubuntu, six Windows and three macOS jobs, and no other
+        # four Ubuntu, eight Windows and three macOS jobs, and no other
+        # (ci-windows-8-shards AC-6 (author's change): was six Windows jobs, 13 in all)
         self.assertEqual(len(self.ubuntu), 4, self.ubuntu)
-        self.assertEqual(len(self.legs), 13, self.legs)
+        self.assertEqual(len(self.legs), 15, self.legs)
 
 
 # --- AC-2: copies of the workflow whose Ubuntu jobs are another layout -------------------

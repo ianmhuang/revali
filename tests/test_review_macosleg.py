@@ -237,8 +237,8 @@ class MacosLeg(unittest.TestCase):
         self.assertEqual(
             sorted(windows, key=lambda leg: int(leg["shard"])),
             [
-                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "6"}
-                for k in range(1, 7)
+                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "8"}
+                for k in range(1, 9)
             ],
         )
         # ubuntu-shards AC-2 (author's change): was ["", ""]
@@ -247,13 +247,14 @@ class MacosLeg(unittest.TestCase):
         )
         self.assertEqual(
             sorted(shard_value(self.text, leg) for leg in windows),
-            ["%d/6" % k for k in range(1, 7)],
+            ["%d/8" % k for k in range(1, 9)],
         )
         # and the macOS jobs are the only other ones
         self.assertEqual(len(self.legs), len(ubuntu) + len(windows) + len(self.macos))
         # macos-three-shards AC-2 (author's change): was 10;
-        # ubuntu-shards AC-2 (author's change): was 11
-        self.assertEqual(len(self.legs), 13)
+        # ubuntu-shards AC-2 (author's change): was 11;
+        # ci-windows-8-shards AC-6 (author's change): was 13
+        self.assertEqual(len(self.legs), 15)
 
     def test_lint_stays_on_the_one_ubuntu_leg(self):
         self.assertEqual(len(self.macos), 3)  # macos-three-shards AC-2 (author's change)

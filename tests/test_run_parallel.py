@@ -381,12 +381,12 @@ class Shards(unittest.TestCase):
         everything = listed(res.stdout)
         self.assertGreater(len(everything), 1000)
         weights = class_weights(everything, load_durations(os.path.join(ROOT, "tests", DURATIONS)))
-        for n in range(1, 8):
+        for n in range(1, 10):
             for how, w in (("count", None), ("time", weights)):
                 with self.subTest(n=n, by=how):
                     parts = [select_shard(everything, k, n, w) for k in range(1, n + 1)]
                     self.assertEqual(sorted(t for part in parts for t in part), sorted(everything))
-                    if n <= 6:  # every shard CI runs (six, ci-shard-time) has work
+                    if n <= 8:  # every shard CI runs (eight, ci-windows-8-shards) has work
                         self.assertTrue(all(parts))
 
 
