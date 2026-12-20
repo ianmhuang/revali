@@ -5,6 +5,7 @@ without its launcher.
 What the lock on the call log protects is tested from outside the writers in
 test_fake_log_append.py and test_review_fakelogwriters.py."""
 
+import errno
 import json
 import os
 import re
@@ -15,8 +16,10 @@ import time
 import unittest
 from unittest import mock
 
+from revali import state
 from revali.state import FAKE_LOG_WINDOW_S, append_line
 from tests.helpers import FAKE_BIN, GH_STUB, ROOT, rmtree_force
+from tests.test_fake_log_append import append_mode_opens
 
 if FAKE_BIN not in sys.path:
     sys.path.insert(0, FAKE_BIN)
@@ -50,6 +53,12 @@ class NoRevaliImport(unittest.TestCase):
         for name in STUBS:
             with self.subTest(stub=name):
                 self.assertEqual(self.loaded(name), "", "%s.py imports revali" % name)
+
+    def test_no_stub_opens_a_log_for_append_itself(self):
+        for name in STUBS:
+            with self.subTest(stub=name):
+                with open(os.path.join(FAKE_BIN, name + ".py"), "r", encoding="utf-8") as fh:
+                    self.assertEqual(append_mode_opens(fh.read()), [])
 
     def test_the_probe_sees_revali(self):
         # the check above would pass on anything if the probe could not see an import
@@ -98,8 +107,24 @@ class Append(unittest.TestCase):
         with open(path, "rb") as fh:
             return fh.read()
 
-    def test_same_window_as_revali(self):
+    def test_same_window_and_errors_as_revali(self):
         self.assertEqual(fakelog.WINDOW_S, FAKE_LOG_WINDOW_S)
+        self.assertEqual(fakelog.HELD_ERRNOS, state._LOCK_HELD_ERRNOS)
+
+    def test_only_a_held_lock_is_waited_for(self):
+        # PermissionError is both: EACCES is a held lock on Windows, EPERM is not
+        for code, waits in ((errno.EACCES, True), (errno.EDEADLK, True), (errno.EPERM, False)):
+            with self.subTest(errno=errno.errorcode[code]):
+                refusal = OSError(code, "refused")
+                with mock.patch.object(fakelog, "WINDOW_S", 0.3):
+                    with mock.patch.object(fakelog, "lock", side_effect=refusal) as lock:
+                        self.assertFalse(fakelog.wait_for_lock(0))
+                self.assertEqual(lock.call_count > 1, waits)
+
+    def test_an_unlock_that_fails_does_not_raise(self):
+        fd = os.open(self.log, os.O_RDWR | os.O_CREAT, 0o644)
+        os.close(fd)
+        fakelog.unlock(fd)
 
     def test_same_bytes_and_lock_file_as_append_line(self):
         other = os.path.join(self.tmp, "other.log")
