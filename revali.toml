@@ -67,8 +67,17 @@ method = "squash"
 # (EPYC 9V45), 510 s (EPYC 9V74), 550 s (Xeon 8573C), 433 s (EPYC 9V45), 703 s (EPYC 7763),
 # 708 s (EPYC 7763), 615 s (Xeon 8573C) and 602 s (EPYC 9V74) for shards 1 to 8. The slowest
 # Windows job took 12.1 minutes, macOS 13.8 and Ubuntu 8.7, and the whole run 14.3 (run
-# 50602503552), so macOS is now the last to finish. The docs and the workflow point here
-# instead of repeating the figures.
+# 50602503552), so macOS is now the last to finish. Five complete runs of that workflow
+# (that one, 50603903862 and three attempts of 50605079172) took 14.3, 12.5, 12.7, 15.5 and
+# 20.4 minutes, a median of 14.3, against 14.6 over the 81 runs with six Windows jobs; the
+# 20.4 includes a wait for macOS machines another run held, and without it the median is
+# 13.5. Since lighter-test-processes the fakes start faster on every leg and Windows runs
+# git without its launcher: 560 s (Xeon 8370C), 546 s (EPYC 7763), 495 s (EPYC 9V74), 400 s
+# (Xeon 6973P), 437 s (EPYC 9V74), 454 s (Xeon 8573C), 512 s (Xeon 8573C) and 566 s (EPYC
+# 7763) for shards 1 to 8. The median Windows shard of the five runs took 704 s on an EPYC
+# 7763, 643 s on a Xeon 8573C and 517 s on an EPYC 9V74. The slowest Windows job took 9.7
+# minutes, macOS 10.1 and Ubuntu 6.3, and the whole run 10.2 (run 50609905789). The docs and
+# the workflow point here instead of repeating the figures.
 # Keep this above the job's timeout-minutes in .github/workflows/test.yml, so a hung leg is
 # cancelled and reported as failed before merge stops waiting.
 checks_timeout_min = 75
