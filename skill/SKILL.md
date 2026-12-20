@@ -60,6 +60,13 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      AC stops preflight (inside an AC's text only a list item or an `AC-n:` line does, so
      `-AC-2 text` right under an AC joins it); other sections are not checked. A paragraph
      that merely begins with an AC id, without a bullet or a colon, is prose.
+     When the changed behaviour depends on something outside the repository that
+     the tests replace with a fake or a hand-made sample (real files or data,
+     hardware, an operating system, another program or service, a live model),
+     add an AC for trying it on the real thing: what will be tried, which and
+     how many, and the result expected. Phase 2 says how to record it. When
+     tests in the repository can show the changed behaviour in full, write
+     nothing about this, not even "not applicable".
    - `Out of scope`, `Dependencies`.
    Leave `What` and `Why` for phase 2.
 3. Show the acceptance criteria to the user and wait. When you are writing
@@ -84,6 +91,14 @@ pushed with its draft PR open. Later runs do not repeat it before review.
 Fill in `What` (and `Why` if the request does not already
 say) in `change.md`. Commit everything on the feature branch (with the
 user's go-ahead when their rules require one for commits).
+
+When an AC asks for a try on the real thing, do it before the user asks for the
+review, and record in `What` what you used and what came out, compared with the
+result the AC expects: that it ran without an error is not enough. Try it again
+when a later fix changes the code it covers. `What` goes into the PR
+description, so keep confidential and personal data out of it. When you cannot
+try it, write "unverified" and what is missing in `What`, and tell the user
+before the review; the user decides whether to go on.
 
 Then, when the project sets `[review] selfcheck = true` or its instructions ask
 for it, check every AC against what you wrote before the first review, and write

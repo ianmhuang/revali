@@ -85,6 +85,16 @@ that merely begins with an AC id, without a bullet or a colon, is prose.
 Preflight's `ok:` line lists the ids it parsed, so a criterion that was not
 read is visible before anything is pushed.
 
+The Reviewer sees the repository and the sandbox runs its tests, so neither notices when a
+fake or a hand-made sample differs from the real thing. When the changed behaviour depends on
+something outside the repository that the tests replace that way (real files or data,
+hardware, an operating system, another program or service, a live model), one criterion says
+what will be tried on the real thing, which and how many, and the result expected. The author
+tries it before the review and records what came out in `What`, or "unverified" and what is
+missing, and tells the user, who decides whether to go on. A change that tests in the
+repository can show in full needs no such criterion. Preflight does not check any of this: it
+cannot tell whether a change depends on something outside.
+
 To make an authoring session do this without being asked each time, paste
 [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,
 and the entry block of each author tool into that tool's file:
