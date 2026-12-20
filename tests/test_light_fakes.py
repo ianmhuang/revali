@@ -5,6 +5,7 @@ without its launcher.
 What the lock on the call log protects is tested from outside the writers in
 test_fake_log_append.py and test_review_fakelogwriters.py."""
 
+import json
 import os
 import re
 import subprocess
@@ -15,7 +16,7 @@ import unittest
 from unittest import mock
 
 from revali.state import FAKE_LOG_WINDOW_S, append_line
-from tests.helpers import FAKE_BIN, ROOT, rmtree_force
+from tests.helpers import FAKE_BIN, GH_STUB, ROOT, rmtree_force
 
 if FAKE_BIN not in sys.path:
     sys.path.insert(0, FAKE_BIN)
@@ -60,6 +61,29 @@ class NoRevaliImport(unittest.TestCase):
             check=True,
         )
         self.assertIn("revali.state", res.stdout.split())
+
+
+class LabelLookup(unittest.TestCase):
+    """AC-2: the fake gh decodes a label's name, as GitHub does; its import of urllib.parse
+    moved to this one call."""
+
+    def test_a_quoted_name_is_decoded(self):
+        tmp = tempfile.mkdtemp(prefix="revali lightfakes ")
+        self.addCleanup(rmtree_force, tmp)
+        scenario = os.path.join(tmp, "scenario.json")
+        with open(scenario, "w", encoding="utf-8") as fh:
+            json.dump({"labels": ["good first issue"]}, fh)
+        env = dict(os.environ, REVALI_FAKE_SCENARIO=scenario)
+        env.pop("REVALI_FAKE_LOG", None)
+        res = subprocess.run(
+            [sys.executable, GH_STUB, "api", "repos/{owner}/{repo}/labels/good%20first%20issue"],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout), {"name": "good first issue"})
 
 
 class Append(unittest.TestCase):
