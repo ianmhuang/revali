@@ -64,9 +64,10 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      the tests replace with a fake or a hand-made sample (real files or data,
      hardware, an operating system, another program or service, a live model),
      add an AC for trying it on the real thing: what will be tried, which and
-     how many, and the result expected. Phase 2 says how to record it. When
-     tests in the repository can show the changed behaviour in full, write
-     nothing about this, not even "not applicable".
+     how many, and the result expected. No test in the repository has to check
+     this AC; Phase 2 says how to record it. When tests in the repository can
+     show the changed behaviour in full, write nothing about this, not even
+     "not applicable".
    - `Out of scope`, `Dependencies`.
    Leave `What` and `Why` for phase 2.
 3. Show the acceptance criteria to the user and wait. When you are writing
@@ -95,10 +96,10 @@ user's go-ahead when their rules require one for commits).
 When an AC asks for a try on the real thing, do it before the user asks for the
 review, and record in `What` what you used and what came out, compared with the
 result the AC expects: that it ran without an error is not enough. Try it again
-when a later fix changes the code it covers. `What` goes into the PR
-description, so keep confidential and personal data out of it. When you cannot
-try it, write "unverified" and what is missing in `What`, and tell the user
-before the review; the user decides whether to go on.
+when a later fix changes the code it covers. The AC and `What` both go into the
+PR description, so keep confidential and personal data out of them. When you
+cannot try it, write "unverified" and what is missing in `What`, and tell the
+user before the review; the user decides whether to go on.
 
 Then, when the project sets `[review] selfcheck = true` or its instructions ask
 for it, check every AC against what you wrote before the first review, and write

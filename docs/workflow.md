@@ -90,10 +90,11 @@ fake or a hand-made sample differs from the real thing. When the changed behavio
 something outside the repository that the tests replace that way (real files or data,
 hardware, an operating system, another program or service, a live model), one criterion says
 what will be tried on the real thing, which and how many, and the result expected. The author
-tries it before the review and records what came out in `What`, or "unverified" and what is
-missing, and tells the user, who decides whether to go on. A change that tests in the
-repository can show in full needs no such criterion. Preflight does not check any of this: it
-cannot tell whether a change depends on something outside.
+tries it before the review and records what came out in `What`. When it cannot be tried,
+`What` says "unverified" and what is missing, and the author tells the user before the review;
+the user decides whether to go on. A change that tests in the repository can show in full
+needs no such criterion. Preflight does not check any of this: it cannot tell whether a
+change depends on something outside.
 
 To make an authoring session do this without being asked each time, paste
 [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,
