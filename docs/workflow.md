@@ -96,6 +96,12 @@ the user decides whether to go on. A change that tests in the repository can sho
 needs no such criterion. Preflight does not check any of this: it cannot tell whether a
 change depends on something outside.
 
+The Reviewer cannot repeat the try either, so it compares the result in `What` with the one the
+criterion expects and lists the criterion as not testable, with the result as the reason. A
+result that contradicts the criterion blocks the merge, and so does a missing one: no result,
+only that it ran, or less tried than the criterion asks. "Unverified" does not block; the
+review's summary says what was not tried.
+
 To make an authoring session do this without being asked each time, paste
 [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,
 and the entry block of each author tool into that tool's file:

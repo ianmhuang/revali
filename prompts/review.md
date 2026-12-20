@@ -42,6 +42,16 @@ $bounce_section
    AC that is missing or watered down is a `correctness` finding at
    severity `high`.
 3. Check every AC against the diff. An AC not met is `correctness` / `high`.
+   An AC may ask for a try on the real thing (a real file, hardware, another
+   program or service, a live model) because the tests replace it with a
+   stand-in. You cannot repeat the try: compare the result recorded in `What`
+   with the one the AC expects.
+   - it agrees with the AC: no finding.
+   - it contradicts the AC: the AC is not met, `correctness` / `high`.
+   - there is no result, only that it ran, or less was tried than the AC
+     asks: `correctness` / `medium`, asking for the result or "unverified".
+   - `What` says "unverified": no finding, the user decides about it. Say in
+     `summary` what was not tried.
 4. Report `scope_mismatch`: things the diff does that the description does
    not mention, and things the description claims that the diff does not do.
 5. For every existing test file the diff modifies, deletes or renames, add a
@@ -99,6 +109,11 @@ Every AC must appear in some `covers` list or in `not_testable` with a
 reason. An AC about the wording of documentation (a README sentence, a
 docstring, a comment) goes into `not_testable` with the reason
 `documentation`; do not write a test that pins strings of a document.
+An AC that asks for a try on the real thing (step 3) goes into `not_testable`
+whatever the change kind, with one of these reasons: `tried by the author: `
+and what was tried with its result, `unverified: ` and what is missing, or
+`not shown: ` and what the record lacks or contradicts. A test against a
+stand-in does not cover it.
 Do not run the tests; the script runs them in a sandbox.
 $lint_section
 $test_guide_section
