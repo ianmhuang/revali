@@ -21,8 +21,9 @@ status: draft
      When the changed behaviour depends on something outside the repository
      that the tests replace with a fake or a hand-made sample (real files,
      hardware, another program or service), add an AC for trying it on the
-     real thing, such as "AC-3: the section list of two real PDFs from
-     different publishers matches their printed contents". Record the result
+     real thing and mark it "(real)", such as "AC-3 (real): the section list
+     of two real PDFs from different publishers matches their printed
+     contents"; the Reviewer judges only a marked AC this way. Record the result
      in What; when you cannot try it, write "unverified" and what is missing
      there and tell the user before the review. The AC and What go
      into the PR description: no confidential or personal data. When tests
