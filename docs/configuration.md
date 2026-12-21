@@ -261,10 +261,7 @@ depth, at most `doc_map_max` of them (default 100; 0 leaves the map out).
 The checklist's documentation item then asks the reviewer to compare those
 documents with the new behaviour. A project's own `[review] prompt` gets
 the section through `$related_docs_section`; one written before the
-placeholder existed leaves it out. The same holds for `$real_step_section` and
-`$real_tests_section`, which carry the rules for an AC marked `(real)`
-([workflow.md](workflow.md)): without them such an AC is reviewed like any other.
-`doc_roots = []` turns all of it off; a
+placeholder existed leaves it out. `doc_roots = []` turns all of it off; a
 root that does not exist is skipped, and a graph that cannot be read is
 logged and noted in the prompt without stopping the review. When every other
 check has passed, preflight (`revali preflight`, `run --dry-run` and the
@@ -273,6 +270,11 @@ documents the diff changes, at most 10 of them in the prompt's order, then how
 many more there are; it prints nothing when none is left, one line when the
 graph cannot be read, a git call for it fails or none of the roots exists, and
 never stops for it.
+
+A project's own `[review] prompt` also needs `$real_step_section` and
+`$real_tests_section`, which carry the rules for an AC marked `(real)`
+([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
+AC is reviewed like any other.
 
 Models: `model = "auto"` (the default) picks the Reviewer one tier above
 the Developer's model (`author_model` in `change.md`) and the diagnosis
