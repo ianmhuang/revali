@@ -102,6 +102,8 @@ The Reviewer cannot repeat the try either, so for a marked criterion it compares
 `What` with the one the criterion expects and lists the criterion as not testable, with the
 result as the reason. The prompt carries these rules only when change.md marks a criterion; an
 unmarked one is reviewed like any other, and every other review gets the prompt it got before. A
+project's own `[review] prompt` needs the two placeholders for them
+([configuration.md](configuration.md)). A
 result that contradicts the criterion blocks the merge, and so does a missing one: no result,
 only that it ran, or less tried than the criterion asks. "Unverified" does not block; the
 review's summary says what was not tried.

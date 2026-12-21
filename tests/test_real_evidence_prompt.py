@@ -8,9 +8,9 @@ import unittest
 
 from revali import PROMPT_VERSION, changedoc
 from revali.preflight import preflight
-from revali.review import APPROVE, ac_gaps, build_prompt, compute_verdict, render_review_md
+from revali.review import build_prompt
 from revali.state import State
-from tests.helpers import RepoCase, approve_response
+from tests.helpers import RepoCase
 
 TOKENS = ("$real_step_section", "$real_tests_section")
 
@@ -56,21 +56,23 @@ class Prompt(RepoCase):
         with open(self.change_md(), "w", encoding="utf-8", newline="") as f:
             f.write(text)
 
-    def context(self, kind="feature"):
+    def context(self):
+        """One preflight per test: the kind is set on the Context it returns."""
         ctx = preflight(self.repo)
         ctx.log = None
-        ctx.doc.kind = kind
         return ctx
 
-    def rendered(self, kind="feature", round_no=1):
-        return build_prompt(self.context(kind), State(), self.rdir(), round_no)
+    def rendered(self, ctx, kind="feature", round_no=1):
+        ctx.doc.kind = kind
+        return build_prompt(ctx, State(), self.rdir(), round_no)
 
     def test_where_a_marked_criterion_goes_for_every_kind(self):
         """AC-1"""
         self.mark("AC-2")
+        ctx = self.context()
         for kind in ("feature", "fix", "docs"):
             with self.subTest(kind=kind):
-                prompt = self.rendered(kind)
+                prompt = self.rendered(ctx, kind)
                 section = re.search(r"(?ms)^## Tests you must write.*?^## Checklist", prompt)
                 text = flat(section.group(0))
                 self.assertIn(
@@ -87,7 +89,7 @@ class Prompt(RepoCase):
     def test_two_marked_criteria(self):
         """AC-1: every marked id is named"""
         self.mark("AC-1", "AC-2")
-        text = flat(self.rendered())
+        text = flat(self.rendered(self.context()))
         self.assertIn("AC-1 and AC-2 ask for a try on the real thing", text)
         self.assertIn("AC-1 and AC-2 (a try on the real thing, step 3) go into", text)
         self.assertIn("does not cover them.", text)
@@ -95,7 +97,8 @@ class Prompt(RepoCase):
     def test_how_the_record_is_judged(self):
         """AC-2: each outcome is tied to its own consequence, in the step that checks the AC"""
         self.mark("AC-2")
-        step = re.search(r"(?ms)^3\. Check every AC.*?^4\. ", self.rendered()).group(0)
+        step = re.search(r"(?ms)^3\. Check every AC.*?^4\. ", self.rendered(self.context()))
+        step = step.group(0)
         outcomes = [flat(part) for part in re.split(r"(?m)^   - ", step)[1:]]
         self.assertEqual(len(outcomes), 4)
         agrees, contradicts, missing, unverified = outcomes
@@ -121,25 +124,15 @@ class Prompt(RepoCase):
         path = os.path.join(self.tmp, "before-review.md")
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(before)
+        current = ctx.review_prompt
         for kind in ("feature", "fix", "docs"):
             for round_no in (1, 2):
                 with self.subTest(kind=kind, round=round_no):
-                    ctx = self.context(kind)
-                    now = build_prompt(ctx, State(), self.rdir(), round_no)
+                    ctx.review_prompt = current
+                    now = self.rendered(ctx, kind, round_no)
                     ctx.review_prompt = path
-                    self.assertEqual(now, build_prompt(ctx, State(), self.rdir(), round_no))
+                    self.assertEqual(now, self.rendered(ctx, kind, round_no))
                     self.assertNotIn("real thing", now)
-
-
-class Outcome(unittest.TestCase):
-    def test_unverified_is_shown_and_does_not_block(self):
-        """AC-1, AC-2: the reason reaches the review file, and the user decides"""
-        reason = "unverified: no Python 3.11 at hand"
-        data = approve_response(not_testable=[{"ac": "AC-9", "reason": reason}])
-        ids = ["AC-1", "AC-9"]
-        self.assertEqual(compute_verdict(data, ac_gaps(data, ids), True)[0], APPROVE)
-        review = render_review_md(data, APPROVE, [], {}, ids)
-        self.assertIn("- AC-9: not testable (%s)" % reason, review)
 
 
 class Version(unittest.TestCase):

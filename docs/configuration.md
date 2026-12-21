@@ -261,7 +261,10 @@ depth, at most `doc_map_max` of them (default 100; 0 leaves the map out).
 The checklist's documentation item then asks the reviewer to compare those
 documents with the new behaviour. A project's own `[review] prompt` gets
 the section through `$related_docs_section`; one written before the
-placeholder existed leaves it out. `doc_roots = []` turns all of it off; a
+placeholder existed leaves it out. The same holds for `$real_step_section` and
+`$real_tests_section`, which carry the rules for an AC marked `(real)`
+([workflow.md](workflow.md)): without them such an AC is reviewed like any other.
+`doc_roots = []` turns all of it off; a
 root that does not exist is skipped, and a graph that cannot be read is
 logged and noted in the prompt without stopping the review. When every other
 check has passed, preflight (`revali preflight`, `run --dry-run` and the
