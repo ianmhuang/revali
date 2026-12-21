@@ -519,6 +519,46 @@ def _related_docs_section(
     return head + "\n".join(lines) + "\n"
 
 
+def _id_list(ids: List[str]) -> str:
+    """ "AC-3", "AC-3 and AC-5", "AC-1, AC-3 and AC-5"."""
+    return ids[0] if len(ids) == 1 else "%s and %s" % (", ".join(ids[:-1]), ids[-1])
+
+
+def _real_step_section(doc) -> str:
+    """How to judge the ACs marked `(real)`, appended to step 3; "" when none is, so the prompt
+    of every other change stays as it was (M3.77)."""
+    if not doc.real_acs:
+        return ""
+    ids = _id_list(doc.real_acs)
+    one = len(doc.real_acs) == 1
+    return (
+        "\n   %s %s for a try on the real thing (marked `(real)`: a real file,\n"
+        "   hardware, another program or service, a live model) because the tests\n"
+        "   replace it with a stand-in. You cannot repeat the try: compare the result\n"
+        "   recorded in `What` with the one the AC expects.\n"
+        "   - it agrees with the AC: no finding.\n"
+        "   - it contradicts the AC: the AC is not met, `correctness` / `high`.\n"
+        "   - there is no result, only that it ran, or less was tried than the AC\n"
+        '     asks: `correctness` / `medium`, asking for the result or "unverified".\n'
+        '   - `What` says "unverified": no finding, the user decides about it. Say in\n'
+        "     `summary` what was not tried."
+    ) % (ids, "asks" if one else "ask")
+
+
+def _real_tests_section(doc) -> str:
+    """Where the ACs marked `(real)` go in the answer; "" when none is."""
+    if not doc.real_acs:
+        return ""
+    one = len(doc.real_acs) == 1
+    return (
+        "\n%s (a try on the real thing, step 3) %s into `not_testable`\n"
+        "whatever the change kind, with one of these reasons: `tried by the author: `\n"
+        "and what was tried with its result, `unverified: ` and what is missing, or\n"
+        "`not shown: ` and what the record lacks or contradicts. A test against a\n"
+        "stand-in does not cover %s."
+    ) % (_id_list(doc.real_acs), "goes" if one else "go", "it" if one else "them")
+
+
 def _bounce_section(notes: str) -> str:
     if not notes:
         return ""
@@ -564,6 +604,8 @@ def build_prompt(
         "response_section": _response_section(rdir, round_no),
         "bounce_section": _bounce_section(bounce_notes),
         "lint_section": _lint_section(ctx),
+        "real_step_section": _real_step_section(ctx.doc),
+        "real_tests_section": _real_tests_section(ctx.doc),
         "test_dir": cfg.project.test_dir,
         "tests_required": tests_required,
         "test_guide_section": guide,

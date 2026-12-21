@@ -271,6 +271,11 @@ many more there are; it prints nothing when none is left, one line when the
 graph cannot be read, a git call for it fails or none of the roots exists, and
 never stops for it.
 
+A project's own `[review] prompt` also needs `$real_step_section` and
+`$real_tests_section`, which carry the rules for an AC marked `(real)`
+([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
+AC is reviewed like any other.
+
 Models: `model = "auto"` (the default) picks the Reviewer one tier above
 the Developer's model (`author_model` in `change.md`) and the diagnosis
 session one tier below, on the ladder of the configured engine

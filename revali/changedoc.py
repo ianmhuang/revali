@@ -54,6 +54,8 @@ BARE_DEF_RE = re.compile(r"^\s*[*_`]*AC-\d+[*_`]*\s*(?:" + _NOTE + r")?\s*[:：]
 NOTE_START_RE = re.compile(r"^\s*[-*]\s*AC-\d+\s*\(")
 NOTE_CLOSED_RE = re.compile(r"^\s*[-*]\s*AC-\d+\s*" + _NOTE)
 AC_FORM = '"- AC-n: text"'
+# the note part that marks an AC as a try on the real thing
+REAL_MARK = "real"
 HEADING_RE = re.compile(r"^##\s+(.+?)\s*$")  # a section heading, on a line without its newline
 
 
@@ -81,6 +83,9 @@ class ChangeDoc:
     acs: List[Tuple[str, str]] = field(default_factory=list)
     # per AC, the text without its note (what the length check measures)
     ac_bodies: List[str] = field(default_factory=list)
+    # the ids of the ACs marked as a try on the real thing: `real` is one of the
+    # comma-separated parts of the note ("- AC-3 (real): ...", "- AC-3 (real, PR #30 F1): ...")
+    real_acs: List[str] = field(default_factory=list)
     # (1-based line number, line) of each line that starts like an AC but is not one
     malformed_acs: List[Tuple[int, str]] = field(default_factory=list)
     raw: str = ""
@@ -222,6 +227,8 @@ def _parse_acs(doc: ChangeDoc, lines: List[Tuple[int, str]]) -> None:
         body = " ".join(p for p in parts if p)
         doc.ac_bodies.append(body)
         doc.acs.append((ac_id, ("(%s) %s" % (note, body)).strip() if note else body))
+        if note and REAL_MARK in (part.strip().lower() for part in note.split(",")):
+            doc.real_acs.append(ac_id)
 
 
 def validate(doc: ChangeDoc, allowed_kinds=V1_KINDS) -> List[str]:

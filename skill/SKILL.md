@@ -64,7 +64,10 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      the tests replace with a fake or a hand-made sample (real files or data,
      hardware, an operating system, another program or service, a live model),
      add an AC for trying it on the real thing: what will be tried, which and
-     how many, and the result expected. No test in the repository has to check
+     how many, and the result expected. Mark it `(real)`, as in
+     `- AC-3 (real): the section list of two real PDFs matches their printed
+     contents`; the Reviewer treats an unmarked one as an ordinary AC. No test
+     in the repository has to check
      this AC; Phase 2 says how to record it. When tests in the repository can
      show the changed behaviour in full, write nothing about this, not even
      "not applicable".

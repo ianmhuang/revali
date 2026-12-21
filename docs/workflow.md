@@ -89,12 +89,24 @@ The Reviewer sees the repository and the sandbox runs its tests, so neither noti
 fake or a hand-made sample differs from the real thing. When the changed behaviour depends on
 something outside the repository that the tests replace that way (real files or data,
 hardware, an operating system, another program or service, a live model), one criterion says
-what will be tried on the real thing, which and how many, and the result expected. The author
+what will be tried on the real thing, which and how many, and the result expected, and is
+marked `(real)` in the note before its colon: `- AC-3 (real): ...`, or `(real, PR #30 F1)`
+beside another note. The author
 tries it before the review and records what came out in `What`. When it cannot be tried,
 `What` says "unverified" and what is missing, and the author tells the user before the review;
 the user decides whether to go on. A change that tests in the repository can show in full
 needs no such criterion. Preflight does not check any of this: it cannot tell whether a
 change depends on something outside.
+
+The Reviewer cannot repeat the try either, so for a marked criterion it compares the result in
+`What` with the one the criterion expects and lists the criterion as not testable, with the
+result as the reason. The prompt carries these rules only when change.md marks a criterion; an
+unmarked one is reviewed like any other, and every other review gets the prompt it got before. A
+project's own `[review] prompt` needs the two placeholders for them
+([configuration.md](configuration.md)). A
+result that contradicts the criterion blocks the merge, and so does a missing one: no result,
+only that it ran, or less tried than the criterion asks. "Unverified" does not block; the
+review's summary says what was not tried.
 
 To make an authoring session do this without being asked each time, paste
 [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,

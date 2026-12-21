@@ -43,7 +43,9 @@ budget_usd = 2.0
                                   # reports tokens but no price (agy), and 0 on the claude engine
 checklist = "CONVENTIONS.md"      # project layer; built-in and user layers are prepended
 # prompt = "docs/review-prompt.md"       # replace the built-in reviewer prompt (same $placeholders;
-                                         # no $related_docs_section, no related documents)
+                                         # no $related_docs_section, no related documents;
+                                         # no $real_step_section / $real_tests_section, no
+                                         # rules for an AC marked (real))
 # schema = "docs/review.schema.json"     # replace the built-in answer schema
 timeout_min = 20
 exclude = ["*.lock", "dist/**", "vendor/**"]   # the whole path, the file name, or dir/**
