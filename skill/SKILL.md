@@ -213,59 +213,66 @@ asks for it, and say so in `response-<n>.md`.
 
 ## One authorization up to the merge
 
-When the user approves the acceptance criteria, they may also authorize the rest of the item,
-in words that name the item and the actions, for example "M4.2: I authorize commit, push,
-running revali and the merge". Approving the acceptance criteria alone, with "OK" say,
-authorizes nothing more. Several items can be authorized at once: do them in the order given,
-one merged before the next starts. For an authorized item this section replaces the user's
-request for the review and "Do not merge" above. Every other rule stays, the project's own
-included; a project can add stops of its own.
+When the user approves the acceptance criteria, they may also authorize the
+rest of the item, in words that name the item and the actions, for example
+"M4.2: I authorize commit, push, running revali and the merge". Approving the
+acceptance criteria alone, with "OK" say, authorizes nothing more. Several
+items can be authorized at once: do them in the order given, one merged before
+the next starts. For an authorized item this section replaces the user's
+request for the review and "Do not merge" above. Every other rule stays, the
+project's own included; a project can add stops of its own.
 
-The authorization covers, for the named items only: commits and pushes on the item's branch,
-every revali run with the draft PR, comments and test commits it makes, fixing findings and
-running again, and the merge. It does not cover tags or releases, deleting or overwriting
-anything outside the branch's own changes, installing tools, or any other item.
+The authorization covers, for the named items only: commits and pushes on the
+item's branch, every revali run with the draft PR, comments and test commits it
+makes, fixing findings and running again, and the merge. It does not cover tags
+or releases, deleting or overwriting anything outside the branch's own changes,
+installing tools, or any other item.
 
 Merge without asking only when all of these hold:
 
 - revali says READY TO MERGE for the current head.
-- Every CI check on the current head shows `pass` in `gh pr checks <n>`, read right before the
-  merge. revali lets a skipped check through, so look yourself: a skipped check is fine only
-  when the project's workflow skips it on purpose for this kind of change. Otherwise it is
-  stop 6.
+- Every CI check on the current head shows `pass` in `gh pr checks <n>`, read
+  right before the merge. revali lets a skipped check through, so look
+  yourself: a skipped check is fine only when the project's workflow skips it
+  on purpose for this kind of change. Otherwise it is stop 6.
 - No finding is left unanswered.
 - No acceptance criterion is marked unverified.
 
-Fix low findings in the same PR and run again, unless revali printed a `hint:` line (stop 5).
+Fix low findings in the same PR and run again, unless revali printed a `hint:`
+line (stop 5).
 
-When a finding leads to a test file that the reviewer wrote and the user has not approved for
-editing, you may change comments without asking, and name that in the report after the merge.
-A change to what the test checks (an assertion, its data, a skip) needs the user's approval
-first.
+When a finding leads to a test file that the reviewer wrote and the user has
+not approved for editing, you may change comments without asking, and name that
+in the report after the merge. A change to what the test checks (an assertion,
+its data, a skip) needs the user's approval first.
 
 Stop and ask the user when:
 
 1. An acceptance criterion has to change or cannot be met, or the scope grows.
 2. You disagree with a blocking finding, or revali exits 3 (NEEDS A HUMAN).
-3. Two rounds in a row did not pass (changes requested, or a failed validation).
-4. The change adds or upgrades a dependency, touches CI permissions or credentials, deletes
-   user data, or loosens a test or a check.
+3. Two rounds in a row did not pass (changes requested, or a failed
+   validation).
+4. The change adds or upgrades a dependency, touches CI permissions or
+   credentials, deletes user data, or loosens a test or a check.
 5. revali passed with a `hint:` line: give your verdict on each low finding.
-6. CI failed, or skipped a check it should have run. A job that never got a machine ("not
-   acquired by Runner") may be rerun once.
-7. A model hit its usage limit, or revali stopped with an error whose message names no fix.
+6. CI failed, or skipped a check it should have run. A job that never got a
+   machine ("not acquired by Runner") may be rerun once.
+7. A model hit its usage limit, or revali stopped with an error whose message
+   names no fix.
 8. An acceptance criterion needs hardware or real data that is not at hand.
-9. The merge publishes by itself and people who use the result would see the change: stop before
-   the merge and show it to the user. Changes to tests, tools and documents alone go on.
+9. The merge publishes by itself and people who use the result would see the
+   change: stop before the merge and show it to the user. Changes to tests,
+   tools and documents alone go on.
 
-Every question to the user, at these stops or anywhere else in the item, comes with what you
-recommend and why.
+Every question to the user, at these stops or anywhere else in the item, comes
+with what you recommend and why.
 
-Before asking, write the state and the options into the project's progress file, if it has one.
-Then go on with the next authorized item that does not depend on the stopped one, in a git
-worktree of its own if the stopped one leaves uncommitted work. Commit on the branch after each
-finished step and keep the progress file current, so that a session that ends without warning
-can be picked up.
+Before asking, write the state and the options into the project's progress
+file, if it has one. Then go on with the next authorized item that does not
+depend on the stopped one, in a git worktree of its own if the stopped one
+leaves uncommitted work. Commit on the branch after each finished step and keep
+the progress file current, so that a session that ends without warning can be
+picked up.
 
 ## Ending the day
 
