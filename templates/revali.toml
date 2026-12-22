@@ -40,7 +40,7 @@ max_fixes = 2                     # fix cycles the author may make before a huma
 max_diff_lines = 800
 budget_usd = 2.0
 # budget_tokens = 0               # tokens one session may use; has to be above 0 on an engine that
-                                  # reports tokens but no price (agy), and 0 on the claude engine
+                                  # reports tokens but no price, and 0 on the claude engine
 checklist = "CONVENTIONS.md"      # project layer; built-in and user layers are prepended
 # prompt = "docs/review-prompt.md"       # replace the built-in reviewer prompt (same $placeholders;
                                          # no $related_docs_section, no related documents;
@@ -62,7 +62,7 @@ tests = "commit"                  # the reviewer's tests are committed on the br
 #                                 # "default" = the engine's own choice
 # selfcheck = false               # true = before round 1 the author must write .revali/<branch>/selfcheck.md,
 #                                 # one line per AC (docs/files.md); false = checked only when written
-# selfcheck_min_lines = 300       # changes with fewer lines (preflight's count) need no self-check
+# selfcheck_min_lines = 300       # changes with fewer lines (preflight's count) and `kind: docs` changes need none
 
 [validate]
 engine = "claude"                 # which CLI runs the diagnosis session on FAIL
@@ -74,6 +74,8 @@ reuse_baseline = true             # skip the existing suite in validation when o
                                   # test commits followed the baseline; false = run it every time
 guard_tests = []                  # suite test files that check the test files themselves (e.g. every
                                   # test registered); added to new_test's {files} in every validation
+                                  # that names a reviewer test file; with none, new_test is skipped
+                                  # and so are these
 parallel_baseline = true          # run the baseline while the PR stage and round 1 review run; false =
                                   # baseline first, nothing pushed and no reviewer paid when it fails
 rerun_on_base = true              # when the reviewer's tests fail in validation, run the same files

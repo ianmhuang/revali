@@ -11,8 +11,9 @@ status: draft
      refuses a draft. After implementation: fill in What and Why.
      Each AC is "- AC-n: text", optionally with a note before the colon
      ("- AC-2 (PR #30 F1): text"); its continuation lines, indented or
-     not, join its text up to a blank line, a "## " section heading or a
-     list item indented no deeper than the AC. Under "Acceptance criteria",
+     not, join its text up to a blank line, a "## " section heading, a
+     list item indented no deeper than the AC, or another AC line at any
+     indent, which starts a new AC. Under "Acceptance criteria",
      any other line that starts like an AC stops preflight (inside an AC's
      text only a list item or an "AC-n:" line does, so "-AC-2 text" right
      under an AC joins it); other sections are not checked. A

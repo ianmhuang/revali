@@ -55,11 +55,13 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      know of the code; list edge and failure cases, not only the happy path.
      Write each as `- AC-n: text`; a note in parentheses before the colon
      (`- AC-2 (PR #30 F1): text`) is fine, and continuation lines, indented
-     or not, join the AC's text up to a blank line, a `## ` section heading or a
-     list item indented no deeper than it. In that section, any other line that starts like an
-     AC stops preflight (inside an AC's text only a list item or an `AC-n:` line does, so
-     `-AC-2 text` right under an AC joins it); other sections are not checked. A paragraph
-     that merely begins with an AC id, without a bullet or a colon, is prose.
+     or not, join the AC's text up to a blank line, a `## ` section heading, a
+     list item indented no deeper than it, or another AC line at any indent,
+     which starts a new AC. In that section, any other line that starts like an
+     AC stops preflight (inside an AC's text only a list item or an `AC-n:` line
+     does, so `-AC-2 text` right under an AC joins it); other sections are not
+     checked. A paragraph that merely begins with an AC id, without a bullet or
+     a colon, is prose.
      When the changed behaviour depends on something outside the repository that
      the tests replace with a fake or a hand-made sample (real files or data,
      hardware, an operating system, another program or service, a live model),
@@ -122,7 +124,8 @@ that the user asks for the review. When it passes it lists, at most 10, the
 documents of `[review] doc_roots` that link to a file you changed or name
 something you added or removed, and that you left as they were. Read each one:
 update a statement your change has made stale (and commit), leave the ones it has
-not. The Reviewer gets the same list. It also names, at most 10, the lines of
+not. The Reviewer gets the full list: these, any past the 10, and the related
+documents you did change. Preflight also names, at most 10, the lines of
 prose you left longer than the text around them: rewrap those paragraphs and
 commit. Run preflight again after you fix a round's findings, before the next
 `run`.
@@ -160,7 +163,10 @@ Acting on the result:
   and the path of `review-<n>.md`; read the findings or the question there
   (for a failed validation, in `tests.md`; a rebase request or a lint
   failure is in the line itself; the full ACTION NEEDED text is at the end
-  of `.revali/<branch>/logs/run.log`). Do what it says, commit, run again. If a question needs the user, ask them.
+  of `.revali/<branch>/logs/run.log`). Do what it says, commit what you
+  changed, run again. If a question needs the user, ask them. A question from the
+  reviewer is answered in `response-<n>.md` and needs no commit before the next run;
+  do not commit the reviewer's draft test files that the message lists.
   An answer that changes an AC goes back to the user before the rerun.
   Answer each finding you do not fix in
   `.revali/<branch>/response-<n>.md` (`- F1: wontfix: <reason>`).

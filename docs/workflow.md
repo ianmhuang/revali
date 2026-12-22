@@ -76,8 +76,9 @@ Each acceptance criterion is one bullet, `- AC-n: text`, with at least one
 such line and at least eight characters of text in each. A note may stand in
 parentheses before the colon (`- AC-2 (PR #30 F1): text`), and the text goes
 on over the lines after it, indented continuation lines or unindented ones, up
-to a blank line, a `## ` section heading or a list item indented no deeper than the AC. Only
-the Acceptance criteria section is checked: any other line in it that starts like an AC
+to a blank line, a `## ` section heading, a list item indented no deeper than the AC, or
+another AC line at any indent, which starts a new AC. Only the Acceptance criteria
+section is checked: any other line in it that starts like an AC
 (`- **AC-3**: ...`, `- AC-3 text`, `1. AC-4: ...`) stops preflight with exit 1,
 listed with the line's number among the other change.md problems (inside an AC's text only a
 list item or an `AC-n:` line does, so `-AC-2 text` right under an AC joins it); a paragraph
@@ -126,11 +127,13 @@ state and locks, so runs in different worktrees are independent. A second
 `run` in the same checkout, whatever branch it is on, is refused by
 `tree.lock` with the running branch and pid; `wait --branch <b>` waits for
 that run and `stop` stops it, from any branch or a detached HEAD. Sandbox
-clones are keyed `<repo>/<branch>-<key>/<label>` on the WSL distro or the ssh
-host, where `<key>` comes from the checkout's path and the exact branch
-name (earlier revali versions used `<repo>/<branch>/<label>`), so validations
-of different branches, and of different repositories whose directories
-share a name, never share a directory.
+clones are keyed `<repo>/<branch>-<key>/<label>` on the WSL distro and
+`<repo>/<branch>-<key>/<label>-<id>` on the ssh host (a new `<id>` for each
+session, [sandbox.md](sandbox.md)), where `<key>` comes from the checkout's
+path and the exact branch name (earlier revali versions used
+`<repo>/<branch>/<label>`), so validations of different branches, and of
+different repositories whose directories share a name, never share a
+directory.
 `merge` from a linked worktree merges the PR, deletes the remote branch,
 detaches the worktree at the merged base and drops the local branch; the
 worktree itself stays until you run `git worktree remove <path>` from the

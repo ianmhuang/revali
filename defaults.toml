@@ -89,7 +89,7 @@ cache_ttl = "5m"                 # the prompt cache those sessions write: "5m" =
                                  # "default" = whatever the engine and the environment choose
 selfcheck = false                # true = before round 1 the author must write <state_dir>/<branch>/selfcheck.md,
                                  # one line per AC; false = it is checked only when the author wrote one
-selfcheck_min_lines = 300        # changes with fewer lines (preflight's count) need no self-check
+selfcheck_min_lines = 300        # changes with fewer lines (preflight's count) and `kind: docs` changes need none
 
 [validate]
 engine = "claude"
@@ -104,7 +104,8 @@ reuse_baseline = true            # validation skips `test` when every commit sin
                                  # a reviewer test commit touching only test_dir (the suite it
                                  # would run is the one the baseline ran); false = always run it
 guard_tests = []                 # repository-relative suite test files that check the test files
-                                 # (a registration guard, say); every validation adds them to
+                                 # (a registration guard, say); every validation that names a
+                                 # reviewer test file adds them to
                                  # new_test's {files} after the reviewer's files, so they run next
                                  # to the new tests also when `test` is skipped
 parallel_baseline = true         # the baseline starts at the end of preflight and runs while the
