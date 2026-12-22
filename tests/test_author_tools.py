@@ -47,7 +47,7 @@ class AuthorFlag(InitCase):
         )
         agents = self.read("AGENTS.md")
         self.assertTrue(agents.startswith(HEADING), agents)
-        self.assertIn("Read `CONVENTIONS.md` before any task", agents)
+        self.assertIn("Before any change in this repository, read `CONVENTIONS.md`", agents)
         self.assertFalse(self.exists("GEMINI.md"))
 
     def test_agy_alone(self):
@@ -311,7 +311,64 @@ class NeutralText(unittest.TestCase):
     def test_agents_block_names_the_trigger(self):
         flat = " ".join(snippet_block("AGENTS-snippet.md").split())
         self.assertIn("types `/revali`, or says so in other words", flat)
-        self.assertIn("fill in the front matter (`title`, `kind`, `author_model`)", flat)
+        self.assertIn("authorizes a named item up to the merge", flat)
+
+    def test_agents_block_is_short_and_keeps_the_three_rules(self):
+        # M3.69.2: the flow itself is only in skill/SKILL.md
+        block = snippet_block("AGENTS-snippet.md")
+        self.assertLessEqual(len(block.strip().splitlines()), 15)
+        flat = " ".join(block.split())
+        self.assertIn("read `CONVENTIONS.md`", flat)
+        self.assertIn("`<revali dir>/skill/SKILL.md`", flat)
+        self.assertIn("from `<revali dir>/templates/change.md` before any code", flat)
+        self.assertIn("Write no code until the user has approved the acceptance criteria", flat)
+        self.assertIn("Never run revali on your own", flat)
+        self.assertIn("never merge", flat)
+
+    def test_this_repository_uses_the_same_block(self):
+        text = template_path_text("AGENTS.md")
+        own = text[text.index("## Changes go through revali") : text.index("### Self-check")]
+        own = re.sub(r"\[([^\]]+)\]\(\1\)", r"`\1`", own)
+        block = snippet_block("AGENTS-snippet.md").replace("<revali dir>/", "")
+        self.assertEqual(own.split(), block.split())
+
+
+class OneAuthorization(unittest.TestCase):
+    """M3.69.2: the authorization up to the merge is written once, in the skill."""
+
+    def setUp(self):
+        self.text = template_path_text("skill", "SKILL.md")
+        start = self.text.index("\n## One authorization up to the merge\n")
+        self.section = self.text[start : self.text.index("\n## Ending the day", start)]
+        self.flat = " ".join(self.section.split())
+
+    def test_nine_stops_and_four_merge_conditions(self):
+        self.assertEqual(
+            re.findall(r"^(\d+)\. ", self.section, re.M), [str(n) for n in range(1, 10)]
+        )
+        merge = self.section[self.section.index("Merge without asking only") :]
+        merge = merge[: merge.index("\nFix low findings")]
+        self.assertEqual(len(re.findall(r"^- ", merge, re.M)), 4)
+
+    def test_how_it_is_given_and_what_it_leaves_out(self):
+        self.assertIn("in words that name the item and the actions", self.flat)
+        self.assertIn("authorizes nothing more", self.flat)
+        self.assertIn("It does not cover tags or releases", self.flat)
+
+    def test_a_question_comes_with_a_recommendation(self):
+        self.assertIn("Every question to the user", self.flat)
+        self.assertIn("comes with what you recommend and why", self.flat)
+
+    def test_the_rules_it_overrides_name_the_exception(self):
+        flat = " ".join(self.text.split())
+        self.assertIn("The user can also authorize a named item in advance", flat)
+        self.assertIn("Do not merge, unless the user has authorized this item", flat)
+        description = [ln for ln in self.text.splitlines() if ln.startswith("description:")][0]
+        self.assertIn("has authorized a named item up to the merge", description)
+
+    def test_the_real_exception_stands_next_to_the_rule(self):
+        flat = " ".join(self.text.split())
+        self.assertIn("one test can check, except one marked `(real)`", flat)
 
 
 class SessionsKnowTheirRole(unittest.TestCase):

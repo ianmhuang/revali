@@ -116,7 +116,16 @@ and the entry block of each author tool into that tool's file:
 which reads `AGENTS.md` only when the project has no `CLAUDE.md`, and
 [templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md) into `GEMINI.md` for agy, which
 reads `AGENTS.md` itself but only includes the checklist through that file;
-`revali init` does that (Project setup below).
+`revali init` does that (Project setup below). The `AGENTS.md` block is short: it sends the
+session to [skill/SKILL.md](../skill/SKILL.md), the one place that holds the whole flow, and
+keeps three rules that hold even before the session has read it.
+
+The user can authorize the rest of an item while approving its acceptance criteria, in words
+that name the item and the actions: commit, push, the revali runs and the merge. The session
+then goes on to the merge by itself and stops to ask in the cases that
+[skill/SKILL.md](../skill/SKILL.md) lists. This is a rule for the authoring session; revali
+itself does not check it, and `revali merge` runs whenever it is called. Without such words the
+user asks for the review and decides on the merge.
 
 ## Several agents on one repository
 

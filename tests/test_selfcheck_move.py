@@ -519,8 +519,8 @@ class Docs(unittest.TestCase):
         side = read(os.path.join(ROOT, "docs", "side-effects.md"))
         self.assertIn("selfcheck.md", side)
         self.assertIn("held/", side)
-        for doc in ("skill/SKILL.md", "templates/AGENTS-snippet.md"):
-            self.assertIn("out of the repository", read(os.path.join(ROOT, *doc.split("/"))), doc)
+        # M3.69.2: the AGENTS.md block points to the skill and no longer repeats it
+        self.assertIn("out of the repository", read(os.path.join(ROOT, "skill", "SKILL.md")))
 
     def test_the_readme_stays_short(self):
         # AC-5

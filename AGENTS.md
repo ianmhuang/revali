@@ -2,24 +2,16 @@
 
 ## Changes go through revali
 
-Read [CONVENTIONS.md](CONVENTIONS.md) before any task in this repository: it holds the
-project's rules.
+Before any change in this repository, read [CONVENTIONS.md](CONVENTIONS.md) (the project's
+rules) and [skill/SKILL.md](skill/SKILL.md) (the whole flow), and follow both.
+Three rules hold even before you have read them:
 
-Before implementing any change in this repository, write
-`.revali/<branch>/change.md` from [templates/change.md](templates/change.md)
-(branch `feature/x` maps to directory `feature__x`). Keep `status: draft`,
-fill in the front matter (`title`, `kind`, `author_model`) and `Request`
-(the user's words, verbatim), `Goal`, numbered `Acceptance criteria`,
-`Out of scope`, and `Dependencies`, then show the
-acceptance criteria to the user and wait for approval. Delete the
-`status: draft` line only after the user approves; revali refuses drafts.
-Then implement, write your own tests, run the existing suite, fill in
-`What`, and commit. Then run `python <revali dir>/revali.py preflight` (it
-reviews, commits and pushes nothing), update any document it lists that your
-change has made stale and rewrap the long lines it names.
-Never run revali on your own otherwise; the user asks for the
-review (types `/revali`, or says so in other words). Details:
-[skill/SKILL.md](skill/SKILL.md).
+- Write `.revali/<branch>/change.md` from [templates/change.md](templates/change.md) before
+  any code (branch `feature/x` maps to directory `feature__x`).
+- Write no code until the user has approved the acceptance criteria in it.
+- Never run revali on your own (`preflight` aside: it reviews, commits and pushes nothing) and
+  never merge. The user asks for the review (types `/revali`, or says so in other words), or
+  authorizes a named item up to the merge, as the skill describes.
 
 ### Self-check trial (temporary, revali M3.65, started 2026-12-18)
 
