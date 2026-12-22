@@ -502,7 +502,7 @@ On agy:
 - `user_context = false` keeps the user's own `~/.gemini/GEMINI.md` out (the home directory
   does not hold it); `true` copies it in. agy still reads the project's `AGENTS.md` and
   `GEMINI.md`. In a project set up by `revali init`, `AGENTS.md` holds the author's
-  workflow; the review and diagnosis prompts tell the session that those files are the
+  rules and points to the skill; the review and diagnosis prompts tell the session that those files are the
   author's, not its own (a claude session reads the same text through `CLAUDE.md`).
 - `cache_ttl` has no effect (preflight notes `"5m"`); agy has no fallback model, so a
   diagnosis whose `fallback_model` resolves to tiers below runs once on its own model (noted

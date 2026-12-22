@@ -588,11 +588,16 @@ A project set up by an earlier init has the whole workflow in `CLAUDE.md` under 
 heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as
 `kept CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place:
 until you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which
-other tools read) repeats it. The same holds for a `CLAUDE.md` with that heading in your
+other tools read) repeats its main rules. The same holds for a `CLAUDE.md` with that heading in your
 own wording. A `CLAUDE.md` that has an `@AGENTS.md` line, with or without the heading, is
 kept as it is too, since another block would import `AGENTS.md` twice; when it lacks
 `@CONVENTIONS.md`, the `next:` text names that line for you to add, without which Claude
 Code reads the checklist only because `AGENTS.md` tells it to.
+
+An `AGENTS.md` whose block still spells out the whole flow is kept as well, and init reports
+it as a plain `kept AGENTS.md`. Replace that block by hand with the one in
+[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md): the long one does not know
+the authorization up to the merge, and falls behind when the skill changes.
 
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.

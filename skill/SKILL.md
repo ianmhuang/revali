@@ -183,7 +183,8 @@ Acting on the result:
   nothing: fix or answer the findings (after a failed validation: fix the failure, or
   correct the test when the diagnosis says the test is wrong), commit, and tell the user
   before running again.
-- `1` (ERROR): report the message to the user and stop; do not retry blindly.
+- `1` (ERROR): report the message to the user and stop; do not retry blindly
+  (for an authorized item, stop 7 of the next section says when to go on).
   When the message says a model "hit its usage limit" or "is overloaded", tell
   the user what it quotes (the reset time for a limit) and the ways on (run
   again later, or `revali run --reviewer-model <model>` for this run; after a
@@ -218,9 +219,10 @@ rest of the item, in words that name the item and the actions, for example
 "M4.2: I authorize commit, push, running revali and the merge". Approving the
 acceptance criteria alone, with "OK" say, authorizes nothing more. Several
 items can be authorized at once: do them in the order given, one merged before
-the next starts. For an authorized item this section replaces the user's
-request for the review and "Do not merge" above. Every other rule stays, the
-project's own included; a project can add stops of its own.
+the next starts, except when one is stopped (the end of this section). For an
+authorized item this section replaces the user's request for the review and "Do
+not merge" above. Every other rule stays, the project's own included; a project
+can add stops of its own.
 
 The authorization covers, for the named items only: commits and pushes on the
 item's branch, every revali run with the draft PR, comments and test commits it
@@ -257,8 +259,10 @@ Stop and ask the user when:
 5. revali passed with a `hint:` line: give your verdict on each low finding.
 6. CI failed, or skipped a check it should have run. A job that never got a
    machine ("not acquired by Runner") may be rerun once.
-7. A model hit its usage limit, or revali stopped with an error whose message
-   names no fix.
+7. A model hit its usage limit, or revali stopped with an error (exit 1) whose
+   message names no fix. When it names a cause you can remove within the
+   authorization (a dirty tree, a red baseline), remove it and run again once;
+   stop when the same error comes back.
 8. An acceptance criterion needs hardware or real data that is not at hand.
 9. The merge publishes by itself and people who use the result would see the
    change: stop before the merge and show it to the user. Changes to tests,
