@@ -4,7 +4,8 @@ Where the Validator runs the existing suite and the Reviewer's tests, and
 what the three runners need.
 
 `[validate.linux] runner = "wsl"` clones the branch into the WSL distro's own
-filesystem, at `<sandbox_dir>/<repo>/<branch>-<key>/<label>/` (`sandbox_dir`
+filesystem, as `repo/` in the session's directory, which is
+at `<sandbox_dir>/<repo>/<branch>-<key>/<label>/` (`sandbox_dir`
 defaults to `~/.revali/sandbox`; `<repo>` is the
 checkout's directory name, `<branch>` is the run's branch with `/` written
 as `__` and any other character outside `[A-Za-z0-9._-]` as `_`, and `<key>`
@@ -98,14 +99,15 @@ no results came back or they stop early (a row cut off while being
 written included), the message adds that the script may
 still be running on the host until its steps time out: revali has no
 connection left to stop it. Every ssh session therefore works in
-directories of its own on the host: the clone, the uploaded inputs and the
-remote logs are `<label>-<id>`, `<label>-<id>-in` and `<label>-<id>-logs`
-under `<repo>/<branch>-<key>`, where `<id>` is 8 random hex characters new
-for each session, so a later session of the same checkout, branch and label
-never reads that script's results or deletes its clone, and its cleanup
-removes only its own directories. The message names this session's three
-directories and says whether revali removed them; when the removal failed
-they are left on the host, and you delete them once the script has ended.
+directories of its own on the host: the session's directory (the clone is
+`repo/` in it), the uploaded inputs and the remote logs are `<label>-<id>`,
+`<label>-<id>-in` and `<label>-<id>-logs` under `<repo>/<branch>-<key>`,
+where `<id>` is 8 random hex characters new for each session, so a later
+session of the same checkout, branch and label never reads that script's
+results or deletes its clone, and its cleanup removes only its own
+directories. The message names this session's three directories and says
+whether revali removed them; when the removal failed they are left on the
+host, and you delete them once the script has ended.
 A script still running can create them again after revali removed them,
 so check for them once it has ended in that case too.
 The names in your logs directory (`<label>.results`, `<label>-<step>.log`)
@@ -193,7 +195,7 @@ throwaway private repository's `revali.toml`. One run went APPROVE, PASS,
 staging directories under `sandbox_dir` were gone afterwards. The WSL runner was verified the same
 way on 2026-08-30, and again on 2026-09-04 with two worktrees of one
 repository validating at the same time in separate `<repo>/<branch>/<label>`
-directories.
+directories (the layout of that time).
 
 A Windows host over ssh has not been run end to end: the `windows`
 platform, alone or listed with `linux`, has only been exercised with the
