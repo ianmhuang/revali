@@ -187,7 +187,7 @@ python tests/run_parallel.py tests.test_pipeline    # a module, a class or a tes
 python -m unittest discover -s tests -t .           # the same tests, serially
 python tests/fixtures/make_sample_repo.py "<dir>"   # throwaway sample project
 python tools/backfill_archive.py owner/name         # rebuild the archive of PRs merged before archive_dir existed
-python tools/review_bench.py --dry-run              # the reviewer benchmark over bench/cases/; without --dry-run it spends and needs --budget-usd
+python tools/review_bench.py --dry-run              # the reviewer benchmark over bench/cases/; without --dry-run it spends and needs --budget-usd (or --budget-tokens, bench/README.md)
 python tools/bench_case.py --list <repo archive>    # the rounds a benchmark case can be built from (bench/README.md)
 python tools/doc_audit.py --dry-run                 # the documentation audit; without --dry-run it spends and needs --budget-usd (docs/releasing.md)
 ```

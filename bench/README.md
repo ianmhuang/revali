@@ -24,8 +24,9 @@ the run before anything starts.
 `--dry-run` does everything up to the session for each case (clone, isolate, configuration,
 prompt, written to `<case>/prompt.md`), spends nothing and needs no budget; each case is
 `ready`, `error` or `malformed` (a case directory that does not load), or `not-run` when the
-check of the sessions' scope or an `--effort` its review engine does not take (below)
-stops it and the cases after it, and exit 1 means one is not ready. Run it after adding a case.
+check of the sessions' scope, an `--effort` its review engine does not take or a
+`.git/revali.toml` of this checkout that revali does not accept (all below) stops it and the
+cases after it, and exit 1 means one is not ready. Run it after adding a case.
 
 `--cases` may be given more than once; the cases of every directory run under one budget,
 and a case name found in two directories stops the run before anything starts.
@@ -70,13 +71,16 @@ is charged (0 included), and `--resume` after the reset, or later, runs them. Wi
 `[engines.claude] api_key_env` in this checkout's `.git/revali.toml` naming a variable that
 holds an API key, a usage limit does not stop the bench: the session runs again on the key,
 a line says so, and the later cases start on the key
-([docs/configuration.md](../docs/configuration.md)). Each case's line is printed and
-`results.json` rewritten as soon as the case ends, and once more just before its session
-starts, with the case marked `started` and its session cap charged. A run stopped with
-Ctrl-C marks the case `interrupted` (its cap charged if the session had started, since the
-session never reports what it spent) and the rest `not-run`; a run that ends without Python
-noticing (the machine shuts down) leaves the case `started`. No case found (a mistyped
-`--cases`) is exit 1, and so is a case named twice on the command line.
+([docs/configuration.md](../docs/configuration.md)). When revali does not accept that file
+(it cannot be read, holds anything else, or its value is not a variable's name), the case and
+every later one are `not-run` with the file's problem as the message, nothing is charged, and
+`--resume` runs them once it is fixed. Each case's line is printed and `results.json`
+rewritten as soon as the case ends, and once more just before its session starts, with the
+case marked `started` and its session cap charged. A run stopped with Ctrl-C marks the case
+`interrupted` (its cap charged if the session had started, since the session never reports
+what it spent) and the rest `not-run`; a run that ends without Python noticing (the machine
+shuts down) leaves the case `started`. No case found (a mistyped `--cases`) is exit 1, and so
+is a case named twice on the command line.
 
 Before a case's session the tool runs the checks `revali run` runs on the sessions' scope
 ([configuration.md](../docs/configuration.md)), with the case's configuration after

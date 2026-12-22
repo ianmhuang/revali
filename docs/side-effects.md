@@ -117,14 +117,19 @@ stated.
   restored from HEAD (`git checkout HEAD -- <path>`, index and working
   tree) before the commit and the reviewer is sent back with the names already
   taken; after the round's one bounce (for this or any other reason) such a
-  change ends the run with exit 1 and no test commit. After every reviewer attempt, any change
-  outside `test_dir` and the state directory that `git status` reports is
-  undone: a tracked file is restored with `git checkout HEAD -- <path>`, a
-  new file or directory is deleted (a staged one is unstaged first with
-  `git rm --cached`), and the run stops with exit 1, "the reviewer modified
-  files outside <test_dir> (reverted)". revali cannot tell who made the
-  change, so an edit or new file of yours outside `test_dir` made while the
-  reviewer session runs is lost; ignored files are not touched.
+  change ends the run with exit 1 and no test commit. After every reviewer
+  attempt that gave a usable answer, any change outside `test_dir` and the
+  state directory that `git status` reports is undone: a tracked file is
+  restored with `git checkout HEAD -- <path>`, a new file or directory is
+  deleted (a staged one is unstaged first with `git rm --cached`), and the
+  run stops with exit 1, "the reviewer modified files outside <test_dir>
+  (reverted)". revali cannot tell who made the change, so an edit or new
+  file of yours outside `test_dir` made while the reviewer session runs is
+  lost; ignored files are not touched. A round that stops before this check
+  (the session failed, timed out or gave unusable output, or the baseline
+  running alongside it failed) cleans up under `test_dir` only: a change the
+  session made elsewhere stays in the working tree, and the next `run`
+  refuses the tree until you commit or remove it.
   A NEEDS_INFO round keeps its test files
   uncommitted in `test_dir`: the state file lists them, the clean-tree check
   tolerates exactly those paths, and the next round commits or removes
@@ -148,7 +153,7 @@ stated.
   stops with exit 2 before it pushes anything
 - posts review and validation results as PR comments; on a repository that
   is not private the comments are summaries (verdict, model, with
-  `run --reviewer-model` also the reason, which names the author's model,
+  `run --reviewer-model` also the reason, which may name the author's model,
   cost (and the token count, for an engine that reports no price), the number of questions, finding ids with severity, kind and
   location, the previous findings' ids and status, counts of scope notes,
   changed existing test files (and how many are not justified) and
