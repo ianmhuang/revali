@@ -794,8 +794,9 @@ def append_history(path: str, record: dict, retry_s: Optional[float] = None) -> 
     return append_line(path, json.dumps(record, ensure_ascii=False), retry_s)
 
 
-# the window the test call logs' writers (the fake runner, tests/fixtures/fake_bin/fakelog.py)
-# give append_line: the lock is held for one write, so a writer still waiting this long writes
+# the window the fake runner gives append_line for the test call log: the lock is held for one
+# write, so a writer still waiting this long writes. tests/fixtures/fake_bin/fakelog.py, the
+# log's other writer, does not import revali and keeps the same number of its own
 FAKE_LOG_WINDOW_S = 10.0
 
 
