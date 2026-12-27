@@ -21,7 +21,8 @@ Upgrading from 1.2.0, in this order:
    the two lines `[engines.claude]` and `api_key_env = "<NAME>"`, the name of the variable that
    holds the key. In a linked worktree the file belongs in the directory that
    `git rev-parse --git-common-dir` prints. Without the file the fallback is off and a usage
-   limit stops the run. 1.2.0 and older ignore this file, so do both steps when you update.
+   limit stops the run; `revali preflight` prints `API key fallback:` and which way it stands.
+   1.2.0 and older ignore this file, so do both steps when you update.
 3. Replace the revali block of a project set up before 2.0.0 by hand; `revali init` leaves it
    as it is. In `AGENTS.md`, or in `CLAUDE.md` when an init before 1.0.0 wrote the block there,
    replace the text from the heading `## Changes go through revali` up to the next heading of
@@ -70,9 +71,9 @@ sections of this file, which are not rewritten; this section says what changed.
 Tests and CI only: #168, #172, #173 and #174.
 
 Known issues:
-- With agy 1.6.1 or newer the line a finding names can be one off, as agy's file tool no longer
-  numbers the lines it returns. Of 6 findings checked on agy 1.6.4, two were one line off and
-  none further.
+- The line an agy Reviewer's finding names can be one off: of 6 findings checked on agy 1.6.4,
+  two were one line off and none further. The likely cause is that agy's file tool stopped
+  numbering the lines it returns by default in 1.6.1, by agy's release notes.
 - agy's login has been checked on Windows and Linux only. On macOS preflight may find no
   login and then stops before anything is pushed.
 - Moving `selfcheck.md` out of the repository keeps it only from tools that read the working

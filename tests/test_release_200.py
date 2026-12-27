@@ -63,7 +63,7 @@ class Section200(unittest.TestCase):
 
     def test_known_issues(self):
         known = self.body.split("Known issues:")[1]
-        self.assertIn("agy 1.6.1 or newer the line a finding names can be one off", known)
+        self.assertIn("The line an agy Reviewer's finding names can be one off", known)
         self.assertIn("On macOS preflight may find no login", known)
         self.assertIn("`selfcheck.md`", known)
 
