@@ -4,6 +4,79 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 2.0.0 - 2026-12-27
+
+Not compatible with 1.2.0: `api_key_env` is refused in `~/.revali/config.toml` and in a
+project's `revali.toml`, whatever its value; a project switches the API key fallback on in its
+own `.git/revali.toml` (#171). Who has the key in neither file has nothing to change. Also new:
+`revali merge` can wait for named CI checks, preflight names long lines, and the author's flow
+has one original, the skill (PR #167 to #178).
+
+Upgrading from 1.2.0, in this order:
+1. Delete every `api_key_env` line from `~/.revali/config.toml` and from the `revali.toml` of
+   each project, also one that is `""` or under `[engines.agy]`. One left in
+   `~/.revali/config.toml` stops every project with a configuration error (exit 1), one in a
+   `revali.toml` stops that project.
+2. In each project that should use the key after a usage limit, create `.git/revali.toml` with
+   the two lines `[engines.claude]` and `api_key_env = "<NAME>"`, the name of the variable that
+   holds the key. In a linked worktree the file belongs in the directory that
+   `git rev-parse --git-common-dir` prints. Without the file the fallback is off and a usage
+   limit stops the run. 1.2.0 and older ignore this file, so do both steps when you update.
+3. Replace the revali block of a project set up before 2.0.0 by hand; `revali init` leaves it
+   as it is. In `AGENTS.md`, or in `CLAUDE.md` when an init before 1.0.0 wrote the block there,
+   replace the text from the heading `## Changes go through revali` up to the next heading of
+   the project's own with the block of templates/AGENTS-snippet.md, with `<revali dir>` written
+   out. A block in `CLAUDE.md` moves to `AGENTS.md`, and `CLAUDE.md` gets the block of
+   templates/CLAUDE-snippet.md. The old block goes on working, but does not know the
+   authorization up to the merge.
+4. A project with a reviewer prompt of its own (`[review] prompt`) adds `$real_step_section` and
+   `$real_tests_section` to it when it wants the rules for a criterion marked `(real)` (#176).
+
+STATE_VERSION (13) is the same; PROMPT_VERSION goes from 29 to 30 (#176).
+
+Added:
+- `[merge] required_checks` (#167), a list that is empty by default: `revali merge` waits until
+  each CI check it names has passed, also one that is skipped or not reported yet, for projects
+  whose CI skips its tests on a draft.
+- `[engines.<name>] retired_tiers` (#169): models that left the ladder. `auto` picks none of
+  them; `tier_effort` and a role set by name may still use one. Who takes a model out of
+  `tiers` in a file of their own lists it here to keep its `tier_effort` entry valid.
+- Preflight names the lines of prose a change left longer than the text around them, at most
+  10, and never stops for them (#170).
+- An acceptance criterion marked `(real)` asks for a try on the real thing, for behaviour the
+  tests only see through a fake or a sample (#175). The author records the result in `What`, and
+  the Reviewer compares it with the criterion: a missing or contradicting result blocks the
+  merge (#176).
+- The user can authorize a named item up to and including the merge while approving its
+  acceptance criteria; the skill lists what that covers and when the author stops to ask (#178).
+
+Changed:
+- agy's ladder is `gemini-helium`, `gemini-4-carbon`, `gemini-4-neon` (#169), and
+  `gemini-4-hydrogen` is in `retired_tiers`. With `auto`, a Hydrogen Developer now gets a Neon
+  Reviewer (it was Carbon) and a Carbon diagnosis (it was Hydrogen), and the diagnosis for a
+  Carbon Developer is Helium (it was Hydrogen).
+- templates/AGENTS-snippet.md is a short block that sends the author to skill/SKILL.md, the one
+  place that holds the flow (#178).
+
+Fixed:
+- A `gh pr checks` that fails, without a network for example, is tried once more and then stops
+  the merge with exit 1. It was read as a PR without checks, and the PR was merged (#167).
+
+From the 2.0.0 audit: one medium finding, on when docs/side-effects.md says a change outside
+`test_dir` is undone, and 11 low ones, all fixed in #177. Two more low ones are about released
+sections of this file, which are not rewritten; this section says what changed.
+
+Tests and CI only: #168, #172, #173 and #174.
+
+Known issues:
+- With agy 1.6.1 or newer the line a finding names can be one off, as agy's file tool no longer
+  numbers the lines it returns. Of 6 findings checked on agy 1.6.4, two were one line off and
+  none further.
+- agy's login has been checked on Windows and Linux only. On macOS preflight may find no
+  login and then stops before anything is pushed.
+- Moving `selfcheck.md` out of the repository keeps it only from tools that read the working
+  tree: a Reviewer session that reads a file outside the repository could still read it.
+
 ## 1.2.0 - 2026-12-18
 
 The author can check each acceptance criterion before the first review round, preflight
