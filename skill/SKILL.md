@@ -234,9 +234,11 @@ Merge without asking only when all of these hold:
 
 - revali says READY TO MERGE for the current head.
 - Every CI check on the current head shows `pass` in `gh pr checks <n>`, read
-  right before the merge. revali lets a skipped check through, so look
-  yourself: a skipped check is fine only when the project's workflow skips it
-  on purpose for this kind of change. Otherwise it is stop 6.
+  right before the merge. revali lets a skipped check through, unless
+  `[merge] required_checks` names it (`revali merge` then waits for it and
+  exits 1 at the timeout), so look yourself: a skipped check is fine only when
+  the project's workflow skips it on purpose for this kind of change.
+  Otherwise it is stop 6.
 - No finding is left unanswered.
 - No acceptance criterion is marked unverified.
 

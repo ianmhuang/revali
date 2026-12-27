@@ -63,7 +63,8 @@ Fixed:
   the merge with exit 1. It was read as a PR without checks, and the PR was merged (#167).
 
 From the 2.0.0 audit: one medium finding, on when docs/side-effects.md says a change outside
-`test_dir` is undone, and 11 low ones, all fixed in #177. Two more low ones are about released
+`test_dir` is undone, and 12 low ones, all fixed: the last low one, on skipped CI checks in
+skill/SKILL.md, with this release, the others in #177. Two more low ones are about released
 sections of this file, which are not rewritten; this section says what changed.
 
 Tests and CI only: #168, #172, #173 and #174.
