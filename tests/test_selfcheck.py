@@ -305,8 +305,8 @@ class Docs(unittest.TestCase):
         template = read(os.path.join(ROOT, "templates", "revali.toml"))
         self.assertIn("# selfcheck = ", template)
         self.assertIn("# selfcheck_min_lines = ", template)
-        for doc in ("skill/SKILL.md", "templates/AGENTS-snippet.md"):
-            self.assertIn("selfcheck.md", read(os.path.join(ROOT, *doc.split("/"))), doc)
+        # M3.69.2: the AGENTS.md block points to the skill and no longer repeats it
+        self.assertIn("selfcheck.md", read(os.path.join(ROOT, "skill", "SKILL.md")))
 
     def test_the_readme_stays_short(self):
         # AC-8

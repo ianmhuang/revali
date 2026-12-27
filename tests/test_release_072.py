@@ -184,13 +184,15 @@ class AuditLows(unittest.TestCase):
         self.assertIn("either wait for the run to finish", text)
         self.assertNotIn("wait for the stage to finish", text)
 
-    def test_snippet_and_claude_md_name_the_front_matter(self):
-        # M3.55.2: the workflow block moved from the CLAUDE.md files to the AGENTS.md ones
+    def test_the_skill_names_the_front_matter(self):
+        # M3.69.2: the workflow is only in the skill, which the AGENTS.md blocks point to
+        text = flat("skill", "SKILL.md")
+        phase1 = text[text.index("## Phase 1") : text.index("## Phase 2")]
+        for key in ("title", "kind", "author_model"):
+            self.assertIn("- `%s`:" % key, phase1)
         for parts in (("templates", "AGENTS-snippet.md"), ("AGENTS.md",)):
             with self.subTest(file=parts):
-                self.assertIn(
-                    "fill in the front matter (`title`, `kind`, `author_model`)", flat(*parts)
-                )
+                self.assertIn("skill/SKILL.md", flat(*parts))
 
     def test_template_rerun_on_base_comment(self):
         lines = raw("templates", "revali.toml").split("\n")

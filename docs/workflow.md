@@ -116,7 +116,16 @@ and the entry block of each author tool into that tool's file:
 which reads `AGENTS.md` only when the project has no `CLAUDE.md`, and
 [templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md) into `GEMINI.md` for agy, which
 reads `AGENTS.md` itself but only includes the checklist through that file;
-`revali init` does that (Project setup below).
+`revali init` does that (Project setup below). The `AGENTS.md` block is short: it sends the
+session to [skill/SKILL.md](../skill/SKILL.md), the one place that holds the whole flow, and
+keeps three rules that hold even before the session has read it.
+
+The user can authorize the rest of an item while approving its acceptance criteria, in words
+that name the item and the actions: commit, push, the revali runs and the merge. The session
+then goes on to the merge by itself and stops to ask in the cases that
+[skill/SKILL.md](../skill/SKILL.md) lists. This is a rule for the authoring session; revali
+itself does not check it, and `revali merge` runs whenever it is called. Without such words the
+user asks for the review and decides on the merge.
 
 ## Several agents on one repository
 
@@ -576,14 +585,19 @@ Before each run the author writes
 maps to directory `feature__x`); see Workflow above.
 
 A project set up by an earlier init has the whole workflow in `CLAUDE.md` under that
-heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as
-`kept CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place:
-until you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which
-other tools read) repeats it. The same holds for a `CLAUDE.md` with that heading in your
-own wording. A `CLAUDE.md` that has an `@AGENTS.md` line, with or without the heading, is
-kept as it is too, since another block would import `AGENTS.md` twice; when it lacks
-`@CONVENTIONS.md`, the `next:` text names that line for you to add, without which Claude
-Code reads the checklist only because `AGENTS.md` tells it to.
+heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as `kept
+CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place: until
+you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which other
+tools read) repeats its main rules. The same holds for a `CLAUDE.md` with that heading
+in your own wording. A `CLAUDE.md` that has an `@AGENTS.md` line, with or without the
+heading, is kept as it is too, since another block would import `AGENTS.md` twice; when
+it lacks `@CONVENTIONS.md`, the `next:` text names that line for you to add, without
+which Claude Code reads the checklist only because `AGENTS.md` tells it to.
+
+An `AGENTS.md` whose block still spells out the whole flow is kept as well, and init reports
+it as a plain `kept AGENTS.md`. Replace that block by hand with the one in
+[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md): the long one does not know
+the authorization up to the merge, and falls behind when the skill changes.
 
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.

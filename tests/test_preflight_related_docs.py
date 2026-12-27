@@ -307,15 +307,14 @@ class Docs(unittest.TestCase):
         self.assertRegex(phase2, r"(?s)starts no review.*commits and pushes nothing")
 
     def test_the_snippet_names_revali_preflight(self):
+        # M3.69.2: the block allows it, the skill says when to run it (the test above)
         snippet = read(os.path.join(ROOT, "templates", "AGENTS-snippet.md"))
-        self.assertIn("revali.py preflight`", snippet)
-        self.assertIn("Never run revali on your own otherwise", snippet)
+        self.assertIn("Never run revali on your own (`preflight` aside:", snippet)
 
     def test_the_repository_entry_file_and_the_workflow_page_name_it(self):
         """PR #163 r1 F1, F2"""
         agents = read(os.path.join(ROOT, "AGENTS.md"))
-        self.assertIn("revali.py preflight`", agents)
-        self.assertIn("Never run revali on your own otherwise", agents)
+        self.assertIn("Never run revali on your own (`preflight` aside:", agents)
         workflow = read(os.path.join(ROOT, "docs", "workflow.md"))
         self.assertRegex(workflow, r"commits, runs `revali preflight`")
 
