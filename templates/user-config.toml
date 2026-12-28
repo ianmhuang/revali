@@ -26,3 +26,4 @@ history_path = ""
 # tiers = ["haiku", "sonnet", "opus", "fable"]   # the model ladder, weakest first
 # effort = "high"                                # what a role's effort "auto" stands for
 # tier_effort = { opus = "medium" }              # tiers whose "auto" level differs
+# keep_env = ["VAULT_TOKEN"]                     # credentials of the environment sessions still get

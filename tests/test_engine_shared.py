@@ -67,7 +67,9 @@ def starts(text):
             continue
         called = ast.unparse(node.func)
         ours = called.rpartition(".")[2] in ("run", "run_stream", "run_retry", "spawn_detached")
-        if called.startswith("subprocess."):
+        if re.match(r"os\.(system|popen|startfile|spawn|posix_spawn|exec)", called):
+            found.append((node.lineno, False))
+        elif called.startswith("subprocess."):
             if called != "subprocess.list2cmdline":
                 found.append((node.lineno, False))
         elif ours and called.rpartition(".")[0] in ("", "procs"):
@@ -144,6 +146,8 @@ class StandAlone(unittest.TestCase):
             ("run(exe, env=env)", False),
             ("procs.run(exe, env={})", False),
             ("subprocess.Popen(exe, env=self.process_env())", False),
+            ("os.system(x)", False),
+            ("os.execvpe(x, y, z)", False),
         ):
             self.assertEqual(starts(text), [(1, ok)], text)
         self.assertEqual(starts("engine.run(request)\nsubprocess.list2cmdline(x)"), [])

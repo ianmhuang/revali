@@ -94,12 +94,10 @@ def codex_home(user_context: bool) -> str:
 
 
 def session_env(home: str) -> dict:
-    """What a codex process gets beside `Engine.process_env`'s; None takes a name out. The
+    """What a codex process gets on top of the environment `Engine.process_env` leaves. The
     user's git configuration is outside what the sandbox lets git read, and git stops on a
     file it may not read, so it is told there is none."""
-    env = {HOME_ENV: home, "GIT_CONFIG_GLOBAL": os.devnull}
-    env.update({name: None for name in KEY_ENVS})
-    return env
+    return {HOME_ENV: home, "GIT_CONFIG_GLOBAL": os.devnull}
 
 
 def login_command(home: str) -> str:
@@ -253,6 +251,7 @@ class CodexEngine(Engine):
     tries_in_tree = True
     # the trailer Codex gives its own commits (codex-rs/ext/git-attribution, 0.179.0)
     co_author = "Codex <noreply@openai.com>"
+    never_env = KEY_ENVS
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         home = codex_home(user_context)
@@ -263,7 +262,7 @@ class CodexEngine(Engine):
         except ExeNotFound as exc:
             return ["the codex engine needs the Codex CLI: %s" % exc], []
         problems = [] if user_context else self._instructions_in(home)
-        never = sorted(set(KEY_ENVS) & {name.upper() for name in self.cfg.keep_env})
+        never = [name for name in self.never_env if self._listed(name, self.cfg.keep_env)]
         if never:
             problems.append(
                 "[engines.%s] keep_env names %s, but codex sessions run on the login and never get "

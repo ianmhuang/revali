@@ -261,6 +261,7 @@ class Engine:
     # commit; "" = none
     own_env: Tuple[str, ...] = ()  # what its CLI logs in with, kept in its environment: a name,
     # or the start of one when it ends with an underscore
+    never_env: Tuple[str, ...] = ()  # what its CLI must not get, whatever `keep_env` says
 
     def __init__(self, cfg: EngineCfg):
         self.cfg = cfg
@@ -283,7 +284,7 @@ class Engine:
     def _withholds(self, name: str) -> bool:
         if any(name.startswith(own) if own[-1] == "_" else name == own for own in self.own_env):
             return False
-        if self._listed(name, [self.cfg.api_key_env]):
+        if self._listed(name, [self.cfg.api_key_env, *self.never_env]):
             return True
         return names_credential(name) and not self._listed(name, self.cfg.keep_env)
 
@@ -298,9 +299,11 @@ class Engine:
         return {**dict.fromkeys(self.withheld()), **(extra or {})}
 
     def withheld_note(self) -> str:
-        """Which variables the sessions go without, by name; "" when there is none. The one
-        `api_key_env` names is left to `api_key_status`, which says what it is for."""
-        names = [n for n in self.withheld() if not self._listed(n, [self.cfg.api_key_env])]
+        """Which variables the sessions go without, by name; "" when there is none. Those that
+        `keep_env` cannot keep are left out: `api_key_status` names the API key's, and the
+        engine itself those of `never_env`."""
+        said = [self.cfg.api_key_env, *self.never_env]
+        names = [n for n in self.withheld() if not self._listed(n, said)]
         if not names:
             return ""
         return "%s sessions do not get these environment variables: %s ([engines.%s] keep_env)" % (

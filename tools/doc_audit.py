@@ -463,7 +463,7 @@ def _main(args) -> int:
             return 1
     # the settings check of `revali run` (M3.49.8); the auditor's prompt has no checklist
     found, notes = engine.preflight_problems(cfg.review.user_context)
-    for note in notes:
+    for note in notes + list(filter(None, [engine.withheld_note()])):
         print("note: %s" % note)
     if found:
         print("doc_audit: %s" % "; ".join(found))

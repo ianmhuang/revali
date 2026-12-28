@@ -431,6 +431,15 @@ class Session(StubCase):
         kept.run(self.request())
         self.assertIsNone(self.fake_calls("codex")[0]["env"]["OPENAI_API_KEY"])
 
+    def test_one_note_on_an_api_key(self):
+        """feature/session-env round 1 F2: codex's own, which does not send to `keep_env`"""
+        os.environ.update(OPENAI_API_KEY="k", GH_TOKEN="g")
+        found = engine()
+        note = "OPENAI_API_KEY is set; codex sessions run on the login and do not get it"
+        self.assertIn(note, found.preflight_problems(False)[1])
+        self.assertIn("OPENAI_API_KEY", found.withheld())
+        self.assertIn("variables: GH_TOKEN (", found.withheld_note())
+
     def test_the_diagnosis_writes_nowhere(self):
         """AC-6"""
         self.session({"answer": {}}, read_only=True)

@@ -351,17 +351,21 @@ that takes a `GIT_CONFIG_KEY_<n>` out, `GIT_CONFIG_COUNT` and every `GIT_CONFIG_
 with it, since git stops on an incomplete set. The claude engine keeps what Claude Code logs in
 with: names that start with `ANTHROPIC_`, `CLAUDE_CODE_` or `AWS_`, and
 `GOOGLE_APPLICATION_CREDENTIALS`. The agy and codex engines keep none. `[engines.<name>]
-keep_env` (default empty) lists names that engine's sessions get all the same:
+keep_env` (default empty) lists names that engine's sessions get all the same (on Windows in
+any case, as the system reads them). Claude Code on Microsoft Foundry needs it when it logs in
+through Azure's own variables, such as `AZURE_CLIENT_SECRET`:
 
 ```toml
 [engines.claude]
-keep_env = ["VAULT_TOKEN"]     # a login helper of yours reads it
+keep_env = ["AZURE_CLIENT_SECRET"]
 ```
 
 An entry that is not a variable's name is a configuration error whose message does not repeat
 it. Preflight names what each engine in use goes without, never a value: `claude sessions do
-not get these environment variables: GH_TOKEN ([engines.claude] keep_env)`. The variable that
-`api_key_env` names (next section) is on the `API key fallback:` line instead. revali's own `git`,
+not get these environment variables: GH_TOKEN ([engines.claude] keep_env)`; the tools in
+`tools/` print the same line. The variable that `api_key_env` names (next section) is on the
+`API key fallback:` line instead, and codex has a note of its own for the two OpenAI keys, which
+it never gets. revali's own `git`,
 `gh` and lint commands and the sandbox runs get your whole environment, as they need it. The
 rule goes by names only: a credential in a variable of another name, or inside a value (a proxy
 URL with a password), reaches the sessions, and so does what the claude engine keeps.
