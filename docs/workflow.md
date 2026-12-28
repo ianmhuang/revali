@@ -25,10 +25,10 @@ rules reach the Reviewer as the user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
 Developer) and by vendor: the engine seam lets the Reviewer and the diagnosis run on
 another vendor's models (`claude`, `agy` and `codex` exist today). Fresh context
-removes the author's bias toward its own change; it does not remove blind spots the models share, which is
-why `revali stats` tracks the first-try pass rate (branches that reached
-`ready_to_merge` with no fix cycle). A branch counts once per PR, by its last recorded
-stop: `ready_to_merge` or `merged`.
+removes the author's bias toward its own change; it does not remove blind spots the
+models share, which is why `revali stats` tracks the first-try pass rate (branches that
+reached `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last
+recorded stop: `ready_to_merge` or `merged`.
 
 `revali stats --by month` (or `--by version`, the revali version) shows whether that rate
 moves: one row per group, oldest first, with a branch in the group of its first history row.
