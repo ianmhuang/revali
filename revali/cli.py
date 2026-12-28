@@ -127,7 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         metavar="TOOL",
         # the known tools come from the table, so an agent reading the help sees every one
-        help="an author tool to write the entry file for, one of %s (repeatable); without "
+        help="an author tool to set the project up for, one of %s (repeatable); without "
         "it init asks in a terminal, and sets up %s when not run in one"
         % (", ".join(AUTHOR_TOOLS), ", ".join(DEFAULT_AUTHORS)),
     )
