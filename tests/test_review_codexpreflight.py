@@ -10,6 +10,10 @@ and AC-16 (the engine stands alone).
 
 `codex` is the stub of the change; revali runs in this process. What must stop a run is tried
 with `run --foreground`, so that "before anything is pushed" is seen on the remote.
+
+Round 2: before the first login the login is the one problem (AC-5); where `codex` is a batch
+file a path cmd.exe would act on stops the try before anything starts, and `revali preflight`
+leaves the try out while another process holds the working tree (AC-7).
 """
 
 import ast
@@ -23,14 +27,15 @@ from unittest import mock
 
 from revali import EXIT_ERROR, EXIT_OK, engines, models
 from revali.config import UserConfig, load_project_config
-from revali.state import State
-from tests.helpers import ROOT, TEST_REVIEW_MUL, approve_response, git, run_cli
+from revali.state import State, acquire_tree_lock, release_tree_lock, tree_lock_path
+from tests.helpers import ROOT, TEST_REVIEW_MUL, _quote, approve_response, git, run_cli
 from tests.test_review_codexsession import KEYS, STUB, CodexCase, settings
 
 REVIEW = '[review]\nengine = "codex"\nbudget_tokens = 3000000\n'
 VALIDATE = '[validate]\nengine = "codex"\nbudget_tokens = 1000000\n'
 LADDER = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"]
 PACKAGE = os.path.join(ROOT, "revali")
+GONE = 2**22 + 7  # no process: above Linux's and macOS's highest pid, and not a Windows one
 
 # `codex` as the stub plays it, but for `features list`, which does not know a switch
 NO_SWITCH = """import runpy
@@ -263,6 +268,17 @@ class Refused(OnCodex):
         self.assertTrue(any("codex login" in line for line in problems), problems)
         self.assertNotIn("ABCDE", " ".join(problems + notes))
 
+    def test_before_the_first_login_the_login_is_the_one_problem(self):
+        """AC-5: revali's Codex home is not there yet"""
+        self.play()
+        os.rmdir(self.codex_home)
+        problems = self.engine.preflight_problems(False)[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("codex login", problems[0])
+        self.assertIn(self.codex_home, problems[0])
+        self.config(REVIEW)
+        self.stopped("codex login")
+
     def test_instructions_in_revalis_codex_home(self):
         """AC-4"""
         self.play()
@@ -354,6 +370,55 @@ class Refused(OnCodex):
         self.assert_tree_untouched()
 
 
+class BatchFile(OnCodex):
+    """AC-7: where `codex` is a batch file, cmd.exe reads its arguments first"""
+
+    def test_a_path_cmd_would_act_on_stops_the_try_before_anything_starts(self):
+        self.play()
+        batch = os.path.join(self.tmp, "codex.cmd")  # never started: its name decides
+        with open(batch, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("")
+        os.environ["REVALI_CODEX_CMD"] = _quote(batch)
+        for folder in ("a&b", "te%TMP%st", "up^"):
+            with self.subTest(folder):
+                problems = self.engine.isolation_problems(self.repo, [folder], False)
+                self.assertTrue(any(folder in line for line in problems), problems)
+                self.assertFalse(os.path.exists(os.path.join(self.repo, folder)))
+        self.assertEqual(self.fake_calls("codex-query"), [])
+        self.assert_tree_untouched()
+
+    def test_the_same_path_is_tried_where_codex_is_a_program(self):
+        self.play()
+        self.assertEqual(self.engine.isolation_problems(self.repo, ["a&b"], False), [])
+        self.assertTrue(self.queries("sandbox"))
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "a&b")))
+        self.assert_tree_untouched()
+
+
+class BesideARun(OnCodex):
+    """AC-7: the try writes into the tree for a moment"""
+
+    def test_preflight_leaves_the_try_out_while_another_process_holds_the_tree(self):
+        self.config(REVIEW + VALIDATE)
+        lock = tree_lock_path(self.repo, ".revali")
+        other = os.getppid()  # a live process that is not this one
+        acquire_tree_lock(lock, "feature/mul", pid=other)
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertEqual(self.queries("sandbox"), [])
+        self.assertIn("not tried", out)
+        self.assertIn("pid %d" % other, out)
+        self.assert_tree_untouched()
+        # a lock whose owner is gone holds nothing back
+        release_tree_lock(lock)
+        acquire_tree_lock(lock, "feature/mul", pid=GONE)
+        code, out = run_cli(["preflight"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertTrue(self.queries("sandbox"))
+        self.assertNotIn("not tried", out)
+        self.assert_tree_untouched()
+
+
 class WholeRun(OnCodex):
     def test_a_change_reviewed_on_codex(self):
         """AC-1, AC-2, AC-3, AC-6"""
@@ -377,6 +442,11 @@ class WholeRun(OnCodex):
         self.assertEqual(state.rounds[0]["model"], "gpt-6.3-astra")
         changed = git(["show", "--name-only", "--format=", "HEAD"], self.repo).split()
         self.assertEqual(changed, ["tests/test_review_mul.py"])
+        body = git(["log", "-1", "--format=%B"], self.repo)
+        self.assertIn("Co-Authored-By: Codex <noreply@openai.com>", body)
+        self.assertIn("Revali-Engine: codex", body)
+        # the run holds the working tree itself, and still tries the sandbox
+        self.assertTrue(self.queries("sandbox"))
 
     def test_the_usage_limit_stops_the_run_with_advice(self):
         """AC-9"""
