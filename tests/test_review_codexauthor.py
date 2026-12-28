@@ -75,6 +75,9 @@ class InitRuns(unittest.TestCase):
         os.makedirs(cls.repo)
         os.makedirs(home)
         git(["init", "-q", "-b", "main"], cls.repo)
+        # a repository of its own carries its own identity (a runner has no global one)
+        git(["config", "user.name", "Reviewer"], cls.repo)
+        git(["config", "user.email", "reviewer@example.invalid"], cls.repo)
         # the machine's global excludes may hold the state directory
         git(["config", "core.excludesFile", os.path.join(cls.tmp, "no-excludes")], cls.repo)
         env = mock.patch.dict(os.environ, {"REVALI_HOME": home})
