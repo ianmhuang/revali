@@ -14,6 +14,9 @@ with `run --foreground`, so that "before anything is pushed" is seen on the remo
 Round 2: before the first login the login is the one problem (AC-5); where `codex` is a batch
 file a path cmd.exe would act on stops the try before anything starts, and `revali preflight`
 leaves the try out while another process holds the working tree (AC-7).
+
+Round 3: the batch-file check also covers the directories the try plants a file in, revali's
+user directory and the Codex home, since their paths are arguments of the try as well (AC-7).
 """
 
 import ast
@@ -373,12 +376,33 @@ class Refused(OnCodex):
 class BatchFile(OnCodex):
     """AC-7: where `codex` is a batch file, cmd.exe reads its arguments first"""
 
-    def test_a_path_cmd_would_act_on_stops_the_try_before_anything_starts(self):
-        self.play()
+    def batch_codex(self):
         batch = os.path.join(self.tmp, "codex.cmd")  # never started: its name decides
         with open(batch, "w", encoding="utf-8", newline="\n") as fh:
             fh.write("")
         os.environ["REVALI_CODEX_CMD"] = _quote(batch)
+
+    def test_a_directory_the_try_plants_a_file_in_is_checked_too(self):
+        """Round 3: a read that fails on a path cmd.exe rewrote would pass for a refusal"""
+        self.play()
+        self.batch_codex()
+        os.environ["CODEX_HOME"] = own = os.path.join(self.tmp, "r&d")  # the user's Codex home
+        os.makedirs(own)
+        problems = self.engine.isolation_problems(self.repo, ["tests"], True)
+        self.assertTrue(any(own in line for line in problems), problems)
+        self.assertEqual(os.listdir(own), [])
+        os.environ["REVALI_HOME"] = mine = os.path.join(self.tmp, "50%")  # revali's directory
+        os.makedirs(os.path.join(mine, "codex"))
+        problems = self.engine.isolation_problems(self.repo, ["tests"], False)
+        self.assertTrue(any(mine in line for line in problems), problems)
+        self.assertEqual(os.listdir(mine), ["codex"])
+        self.assertEqual(os.listdir(os.path.join(mine, "codex")), [])
+        self.assertEqual(self.fake_calls("codex-query"), [])
+        self.assert_tree_untouched()
+
+    def test_a_path_cmd_would_act_on_stops_the_try_before_anything_starts(self):
+        self.play()
+        self.batch_codex()
         for folder in ("a&b", "te%TMP%st", "up^"):
             with self.subTest(folder):
                 problems = self.engine.isolation_problems(self.repo, [folder], False)
