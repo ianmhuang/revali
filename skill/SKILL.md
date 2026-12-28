@@ -199,6 +199,9 @@ Acting on the result:
   answer the low findings it counts in `response-<n>.md` as wontfix
   or follow-up, tell the user the branch can be merged as it is, and leave another round
   to the user.
+  With low findings and no `hint:` line, name each one to the user; when the user has
+  authorized fixing what the review finds, fix them in the same PR and run again before you
+  report the branch ready.
   Do not merge, unless the user has authorized this item up to the merge (next section).
   Otherwise the user runs `python "<revali dir>/revali.py" merge` when they
   decide to; if they ask you to run it, run it in the foreground and relay the

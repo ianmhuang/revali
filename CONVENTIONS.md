@@ -21,7 +21,8 @@ Things a linter cannot check; formatting is not listed.
   [revali/project_init.py](revali/project_init.py): the `agy` row there, its template
   [templates/GEMINI-snippet.md](templates/GEMINI-snippet.md) and their tests are the other
   places that name agy, and
-  removing them leaves `revali init` running for the other tools; every
+  removing them leaves `revali init` running for the other tools, as removing the `codex` row
+  (it has no template) and its tests does; every
   external executable revali starts on the host (git, gh, claude, agy, codex, wsl, ssh, scp) is
   resolved by `procs.resolve` so tests can replace it with
   `REVALI_<NAME>_CMD`. The exceptions are `taskkill` on Windows, the platform

@@ -38,19 +38,21 @@ AGENTS_TEMPLATE = "AGENTS-snippet.md"
 
 
 class AuthorTool(NamedTuple):
-    entry: str  # the file the tool reads at the repository root
-    template: str  # its block, under templates/
+    # the file the tool reads at the repository root and its block, under templates/; both
+    # None for a tool that needs no file but AGENTS.md, which init writes for every tool
+    entry: Optional[str]
+    template: Optional[str]
     # a line the current block holds: an entry file with the heading but without this line
     # has the block of an earlier init, which init keeps and reports; None when there is none
     current: Optional[str]
 
 
-# Every author tool revali sets a project up for. Adding one is a row here and a template;
-# nothing else in revali names an entry file. A tool that reads AGENTS.md and the checklist
-# by itself needs no row.
+# Every author tool revali sets a project up for. Adding one is a row here and, when it has
+# an entry file, a template; nothing else in revali names an entry file.
 AUTHOR_TOOLS: Dict[str, AuthorTool] = {
     "claude": AuthorTool("CLAUDE.md", "CLAUDE-snippet.md", "@AGENTS.md"),
     "agy": AuthorTool("GEMINI.md", "GEMINI-snippet.md", None),
+    "codex": AuthorTool(None, None, None),
 }
 DEFAULT_AUTHORS = ("claude",)
 OLD_MARK = " (old block)"  # after the file name in init's "kept" line
@@ -268,11 +270,13 @@ def _ignore(root: str) -> Tuple[str, str]:
 
 
 def _blocks(authors: Sequence[str]) -> List[Tuple[str, str, Optional[str]]]:
-    """(file, block, current line) for AGENTS.md and the entry file of each author tool."""
+    """(file, block, current line) for AGENTS.md and the entry file of each author tool
+    that has one."""
     blocks = [(AGENTS_FILE, snippet_block(_read_template(AGENTS_TEMPLATE)), None)]
     for name in check_authors(authors):
         tool = AUTHOR_TOOLS[name]
-        blocks.append((tool.entry, snippet_block(_read_template(tool.template)), tool.current))
+        if tool.entry and tool.template:
+            blocks.append((tool.entry, snippet_block(_read_template(tool.template)), tool.current))
     return blocks
 
 
@@ -328,7 +332,9 @@ def next_steps(result: InitResult, authors: Sequence[str]) -> str:
     with an old block the block that replaces it, and for each entry file kept because it
     reads AGENTS.md the lines of the block it lacks."""
     names = check_authors(authors)
-    chosen = ", ".join("%s (%s)" % (name, AUTHOR_TOOLS[name].entry) for name in names)
+    chosen = ", ".join(
+        "%s (%s)" % (name, AUTHOR_TOOLS[name].entry or AGENTS_FILE) for name in names
+    )
     text = NEXT_STEPS + "\n" + TOOLS_STEP % (chosen, ", ".join(AUTHOR_TOOLS))
     for rel, current, block in result.old:
         indented = "\n".join(("      " + line).rstrip() for line in block.splitlines())

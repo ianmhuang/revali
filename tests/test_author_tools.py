@@ -88,6 +88,54 @@ class AuthorFlag(InitCase):
         self.assertNotIn("next:", out)
 
 
+class NoEntryFile(InitCase):
+    """feature/codex-developer AC-1, AC-2: a tool that reads AGENTS.md itself."""
+
+    FILES = [".github/release.yml", ".gitignore", "AGENTS.md", "CONVENTIONS.md", "revali.toml"]
+
+    def wrote(self, out):
+        return sorted(ln.split()[1] for ln in out.splitlines() if ln.startswith("wrote "))
+
+    def test_codex_alone_gets_no_entry_file(self):
+        code, out = run_cli(["init", "--author", "codex"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertEqual(self.wrote(out), self.FILES)
+        self.assertEqual(self.read("AGENTS.md"), snippet_block("AGENTS-snippet.md"))
+        for rel in ("CLAUDE.md", "GEMINI.md", "CODEX.md", ".codex", ".agents"):
+            self.assertFalse(self.exists(rel), rel)
+        steps = " ".join(out[out.index("next:") :].split())
+        self.assertIn("author tools set up: codex (AGENTS.md);", steps)
+
+    def test_codex_beside_claude(self):
+        code, out = run_cli(["init", "--author", "codex", "--author", "claude"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertEqual(self.wrote(out), sorted(self.FILES + ["CLAUDE.md"]))
+        self.assertEqual(self.read("CLAUDE.md"), snippet_block())
+        steps = " ".join(out[out.index("next:") :].split())
+        self.assertIn("author tools set up: claude (CLAUDE.md), codex (AGENTS.md);", steps)
+
+    def test_an_existing_agents_md_is_kept_or_appended_as_for_every_tool(self):
+        self.write("AGENTS.md", "# proj\n")
+        _, out = run_cli(["init", "--author", "codex"])
+        self.assertIn("appended AGENTS.md", out.splitlines())
+        before = self.read("AGENTS.md")
+        _, out = run_cli(["init", "--author", "codex"])
+        self.assertIn("kept AGENTS.md", out.splitlines())
+        self.assertEqual(self.read("AGENTS.md"), before)
+
+    def test_without_the_codex_row_the_other_tools_work(self):
+        rows = {n: t for n, t in project_init.AUTHOR_TOOLS.items() if n != "codex"}
+        with mock.patch.object(project_init, "AUTHOR_TOOLS", rows):
+            code, out = run_cli(["init", "--author", "codex"])
+            self.assertEqual(code, EXIT_ERROR, out)
+            self.assertIn("unknown author tool codex", out)
+            code, out = run_cli(["init", "--author", "claude", "--author", "agy"])
+            self.assertEqual(code, EXIT_OK, out)
+            self.assertTrue(self.exists("CLAUDE.md"))
+            self.assertTrue(self.exists("GEMINI.md"))
+            self.assertNotIn("codex", out)
+
+
 class ExistingAgentsAndEntryFiles(InitCase):
     """AC-3."""
 
@@ -234,7 +282,8 @@ class ToolsInNextSteps(InitCase):
     def test_the_default(self):
         steps = self.steps(["init"])
         self.assertIn("author tools set up: claude (CLAUDE.md);", steps)
-        self.assertIn("run init again with --author <tool> (known: claude, agy)", steps)
+        known = ", ".join(project_init.AUTHOR_TOOLS)
+        self.assertIn("run init again with --author <tool> (known: %s)" % known, steps)
 
     def test_chosen_tools(self):
         self.assertIn(
@@ -260,12 +309,16 @@ class OneTable(InitCase):
     def test_every_row_has_its_template(self):
         for name, tool in project_init.AUTHOR_TOOLS.items():
             with self.subTest(tool=name):
+                if tool.entry is None:  # it reads AGENTS.md itself: nothing to write
+                    self.assertEqual((tool.template, tool.current), (None, None))
+                    continue
                 self.assertTrue(snippet_block(tool.template).startswith(HEADING))
                 if tool.current:
                     self.assertIn(tool.current, snippet_block(tool.template).splitlines())
 
     def test_no_other_module_names_an_entry_file(self):
-        names = ["AGENTS.md", "-snippet.md"] + [t.entry for t in project_init.AUTHOR_TOOLS.values()]
+        entries = [t.entry for t in project_init.AUTHOR_TOOLS.values() if t.entry]
+        names = ["AGENTS.md", "-snippet.md"] + entries
         package = os.path.join(ROOT, "revali")
         for dirpath, _, files in os.walk(package):
             for fname in files:
@@ -290,7 +343,9 @@ class OneTable(InitCase):
 class NeutralText(unittest.TestCase):
     """AC-6."""
 
-    TOOL_WORDS = re.compile(r"Claude Code|Bash tool|plan mode|\bClaude\b|\bagy\b|Gemini", re.I)
+    TOOL_WORDS = re.compile(
+        r"Claude Code|Bash tool|plan mode|\bClaude\b|\bagy\b|Gemini|Codex", re.I
+    )
 
     def test_shared_text_names_no_author_tool(self):
         texts = {
@@ -310,6 +365,19 @@ class NeutralText(unittest.TestCase):
         self.assertEqual(len(description), 1, front)
         self.assertIn("/revali", description[0])
         self.assertIn("in other words", description[0])
+
+    def test_low_findings_without_a_hint(self):
+        # feature/codex-developer AC-9: a session told to fix what the review finds reported
+        # the branch ready with two low findings open
+        text = template_path_text("skill", "SKILL.md")
+        start = text.index('- `0`: report "ready to merge"')
+        ready = " ".join(text[start : text.index("\nDo not edit files under", start)].split())
+        self.assertIn(
+            "With low findings and no `hint:` line, name each one to the user; when the user has "
+            "authorized fixing what the review finds, fix them in the same PR and run again "
+            "before you report the branch ready.",
+            ready,
+        )
 
     def test_agents_block_names_the_trigger(self):
         flat = " ".join(snippet_block("AGENTS-snippet.md").split())

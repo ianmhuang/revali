@@ -281,8 +281,9 @@ stated.
   are not touched
 - on `revali init` (human-started, once per project), in the working tree it runs in:
   writes `revali.toml`, `CONVENTIONS.md`, `.github/release.yml`, `AGENTS.md` and the entry
-  file of each author tool (`CLAUDE.md` by default, `GEMINI.md` with `--author agy`) at the
-  repository root from revali's templates, each only when it does not exist; appends
+  file of each author tool (`CLAUDE.md` by default, `GEMINI.md` with `--author agy`, none
+  with `--author codex`) at the repository root from revali's templates, each only when it
+  does not exist; appends
   the snippet block to an existing `AGENTS.md` or entry file that lacks its heading (not
   to a `CLAUDE.md` that already has an `@AGENTS.md` line); makes the state directory
   ignored the way the first item above describes, without the commit. No

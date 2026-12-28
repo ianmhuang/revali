@@ -17,7 +17,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from revali import config  # noqa: E402
-from revali.engines.base import names_credential  # noqa: E402
+from revali.engines.base import GIT_SETTINGS, names_credential  # noqa: E402
 from tests.fixtures import make_sample_repo  # noqa: E402
 
 FAKE_BIN = os.path.join(HERE, "fixtures", "fake_bin")
@@ -122,8 +122,9 @@ class RepoCase(unittest.TestCase):
         # directory, so a test never reads the machine's own ~/.claude
         os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(self.tmp, "claude-config")
         os.environ.pop("FORCE_PROMPT_CACHING_5M", None)
-        # the machine's credentials: preflight notes each one the sessions go without
-        for name in [n for n in os.environ if names_credential(n)]:
+        # the machine's credentials: preflight notes each one the sessions go without.
+        # GIT_CONFIG_KEY_<n> reads as one, and git stops on a part of its set
+        for name in [n for n in os.environ if names_credential(n) or GIT_SETTINGS.match(n)]:
             del os.environ[name]
         os.environ["REVALI_FAKE_LOG_PLANTED"] = "1"  # fakelog.PLANTED_ENV
         self._cwd_backup = os.getcwd()
