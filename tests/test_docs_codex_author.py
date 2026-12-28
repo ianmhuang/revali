@@ -27,9 +27,7 @@ class Workflow(unittest.TestCase):
             blocks["For Codex, on Linux or macOS (not yet tried on either):"].splitlines(),
             ["mkdir -p ~/.agents/skills", 'ln -s "<revali dir>/skill" ~/.agents/skills/revali'],
         )
-        self.assertIn(
-            "For Codex, in PowerShell (not yet tried in the home directory", self.section
-        )
+        self.assertIn("For Codex, in PowerShell (not yet tried in the home directory", self.section)
         self.assertIn("`$revali` starts it, as a request in words does", self.section)
 
     def test_what_needs_the_users_approval_and_why(self):
