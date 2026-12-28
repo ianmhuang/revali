@@ -29,6 +29,8 @@ api_key_env = ""                 # leave empty: a project sets it in its .git/re
 effort = "high"                  # the level a role's effort "auto" runs at
 tier_effort = {}                 # tier = level, for the tiers whose "auto" level differs
 retired_tiers = []               # models that left tiers: "auto" picks none, tier_effort may still name them
+keep_env = []                    # environment variables to keep although their names say they hold
+                                 # a credential, which the sessions otherwise do not get
 
 # The Antigravity CLI (agy), Gemini models. Neon on top: it beat Carbon on a review benchmark
 # and on public coding benchmarks, and Carbon was the slower of the two. Helium at the bottom:
@@ -42,6 +44,7 @@ api_key_env = ""                 # not used by agy: it runs on the login's own q
                                  # when you copy this table to another file
 effort = "high"
 tier_effort = { "gemini-4-carbon" = "medium" }   # Carbon takes low, medium and high
+keep_env = []
 
 # The Codex CLI (codex), GPT models on a ChatGPT login of revali's own (docs/configuration.md).
 # The order is OpenAI's; revali has not measured it. A codex session needs a token budget too,
@@ -54,6 +57,7 @@ api_key_env = ""                 # not used by codex: it runs on the login's own
                                  # out when you copy this table to another file
 effort = "high"
 tier_effort = {}
+keep_env = []
 
 [project]
 base_branch = ""                 # empty = the repository's default branch (via gh)

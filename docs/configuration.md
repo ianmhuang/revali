@@ -342,6 +342,34 @@ of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is
 picked among the other rows.
 
+**Credentials in the environment.** A session, and every question preflight asks an engine's
+CLI, runs without the variables whose names say they hold a credential: a name that has
+`TOKEN`, `KEY`, `APIKEY`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `CREDENTIAL`,
+`CREDENTIALS` or `PAT` between its underscores, in any case (`GH_TOKEN`, `NPM_TOKEN`; not
+`MONKEY`). So the Reviewer cannot repeat your GitHub token in an answer or a test file. When
+that takes a `GIT_CONFIG_KEY_<n>` out, `GIT_CONFIG_COUNT` and every `GIT_CONFIG_VALUE_<n>` go
+with it, since git stops on an incomplete set. The claude engine keeps what Claude Code logs in
+with: names that start with `ANTHROPIC_`, `CLAUDE_CODE_` or `AWS_`, and
+`GOOGLE_APPLICATION_CREDENTIALS`. The agy and codex engines keep none. `[engines.<name>]
+keep_env` (default empty) lists names that engine's sessions get all the same (on Windows in
+any case, as the system reads them). Claude Code on Microsoft Foundry needs it when it logs in
+through Azure's own variables, such as `AZURE_CLIENT_SECRET`:
+
+```toml
+[engines.claude]
+keep_env = ["AZURE_CLIENT_SECRET"]
+```
+
+An entry that is not a variable's name is a configuration error whose message does not repeat
+it. Preflight names what each engine in use goes without, never a value: `claude sessions do
+not get these environment variables: GH_TOKEN ([engines.claude] keep_env)`; the tools in
+`tools/` print the same line. The variable that `api_key_env` names (next section) is on the
+`API key fallback:` line instead, and codex has a note of its own for the two OpenAI keys, which
+it never gets. revali's own `git`,
+`gh` and lint commands and the sandbox runs get your whole environment, as they need it. The
+rule goes by names only: a credential in a variable of another name, or inside a value (a proxy
+URL with a password), reaches the sessions, and so does what the claude engine keeps.
+
 **The API key switch.** `[engines.claude] api_key_env` (default empty: off) is the name of
 an environment variable, not the key: the variable holds an Anthropic API key. Sessions
 start on the user's own login; a session whose result is the subscription's usage limit runs
@@ -355,7 +383,8 @@ variable is unset or empty, preflight logs a note and a usage limit stops the ru
 the setting. revali writes the variable's name in its logs and never its value. A value that
 is not a variable's name (a letter or underscore, then letters, digits or underscores, at
 most 64), such as the key itself pasted in, is a configuration error whose message does not
-repeat it.
+repeat it. No session gets the variable under its own name, `keep_env` or not, unless it is
+one the claude engine keeps (`ANTHROPIC_API_KEY`).
 
 Each project switches it on for itself, in `revali.toml` inside its git directory. Git never
 tracks that file, so there is nothing to commit and the working tree stays clean; revali reads
@@ -560,7 +589,8 @@ On codex:
   it, since those commands have no switch for it, so with `user_context = true` a setting of
   yours can make them answer differently from what a session gets.
 - `OPENAI_API_KEY` and `CODEX_API_KEY` are taken out of a session's environment, and a home
-  logged in with an API key counts as not logged in: a session never bills one.
+  logged in with an API key counts as not logged in: a session never bills one. Preflight stops
+  when `[engines.codex] keep_env` names one of them.
 - Codex reads files by running shell commands, so its sandbox is what limits a session, not a
   list of commands: it reads the repository (from a worktree also the main repository's `.git`)
   and what the system needs to run a program, writes only `[project] test_dir` (the diagnosis

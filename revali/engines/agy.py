@@ -413,37 +413,6 @@ def error_line(stderr: str) -> Tuple[str, dict]:
 _models_cache: dict = {}
 
 
-def listed_models(name: str) -> Tuple[List[str], str]:
-    """The model ids `agy models` lists, asked once per preflight, a failure included;
-    ([], why) when it fails."""
-    try:
-        exe = resolve(name)
-    except ExeNotFound as exc:
-        return [], str(exc)
-    key = tuple(exe)
-    if key not in _models_cache:
-        _models_cache[key] = _ask_models(exe)
-    ids, why = _models_cache[key]
-    return list(ids), why
-
-
-def _ask_models(exe: List[str]) -> Tuple[List[str], str]:
-    """An id is the first word of a line that starts with no space and holds a `-`, which
-    skips the `Fetching available models...` line agy 1.5.25 prints first."""
-    try:
-        res = run(exe + ["models"], timeout=QUERY_TIMEOUT_S)
-    except (ProcError, OSError) as exc:
-        return [], str(exc)
-    if not res.ok:
-        return [], query_failure(res)
-    ids = []
-    for line in res.stdout.splitlines():
-        words = line.split()
-        if words and not line[:1].isspace() and "-" in words[0]:
-            ids.append(words[0])
-    return (ids, "") if ids else ([], "it listed no model")
-
-
 class AgyEngine(Engine):
     name = "agy"
     supports_schema = True
@@ -463,7 +432,7 @@ class AgyEngine(Engine):
             token = os.path.join(user_home(), *TOKEN_PATH)
             problems.append(not_logged_in("%s not found" % token))
         try:
-            res = run(exe + ["--version"], timeout=QUERY_TIMEOUT_S)
+            res = run(exe + ["--version"], timeout=QUERY_TIMEOUT_S, env=self.process_env())
             lines = (res.stdout.strip() or res.stderr.strip()).splitlines()
             if not res.ok:
                 notes = ["agy version unknown: `agy --version` exited %d" % res.returncode]
@@ -472,6 +441,35 @@ class AgyEngine(Engine):
         except (ProcError, OSError) as exc:
             notes = ["agy version unknown: %s" % exc]
         return problems, notes
+
+    def _listed_models(self) -> Tuple[List[str], str]:
+        """The model ids `agy models` lists, asked once per preflight, a failure included;
+        ([], why) when it fails."""
+        try:
+            exe = resolve(self.name)
+        except ExeNotFound as exc:
+            return [], str(exc)
+        key = tuple(exe)
+        if key not in _models_cache:
+            _models_cache[key] = self._ask_models(exe)
+        ids, why = _models_cache[key]
+        return list(ids), why
+
+    def _ask_models(self, exe: List[str]) -> Tuple[List[str], str]:
+        """An id is the first word of a line that starts with no space and holds a `-`, which
+        skips the `Fetching available models...` line agy 1.5.25 prints first."""
+        try:
+            res = run(exe + ["models"], timeout=QUERY_TIMEOUT_S, env=self.process_env())
+        except (ProcError, OSError) as exc:
+            return [], str(exc)
+        if not res.ok:
+            return [], query_failure(res)
+        ids = []
+        for line in res.stdout.splitlines():
+            words = line.split()
+            if words and not line[:1].isspace() and "-" in words[0]:
+                ids.append(words[0])
+        return (ids, "") if ids else ([], "it listed no model")
 
     def session_problems(
         self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
@@ -485,7 +483,7 @@ class AgyEngine(Engine):
                 % (role, model, model[: -len(level) - 1], level)
             )
         else:
-            listed, why = listed_models(self.name)
+            listed, why = self._listed_models()
             wanted = "%s-%s" % (model, effort) if effort else model
             if why:
                 problems.append("cannot list agy's models (%s); is agy logged in?" % why)
@@ -655,7 +653,7 @@ class AgyEngine(Engine):
                 turn.line,
                 cwd=request.cwd,
                 timeout=seconds + KILL_MARGIN_S,
-                env=env,
+                env=self.process_env(env),
                 input_text=line + "\n",
                 log=log.detail if log else None,
                 cancel=request.cancel,

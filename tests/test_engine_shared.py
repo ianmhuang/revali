@@ -7,11 +7,12 @@ import os
 import re
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from revali import EXIT_ERROR, engines
-from revali.config import EngineCfg
+from revali.config import EngineCfg, UserConfig, load_project_config
 from revali.engines import base
-from revali.procs import ExeNotFound, ProcCancelled, ProcTimeout
+from revali.procs import ExeNotFound, ProcCancelled, ProcTimeout, child_env
 from tests.helpers import ROOT
 
 PACKAGE = os.path.join(ROOT, "revali")
@@ -54,6 +55,27 @@ def imported(text):
         else:
             continue
         found |= {name[len(prefix) :].split(".")[0] for name in names if name.startswith(prefix)}
+    return found
+
+
+def starts(text):
+    """[(line, whether its environment is `self.process_env(...)`)] for each process that
+    module text `text` starts."""
+    found = []
+    for node in ast.walk(ast.parse(text)):
+        if not isinstance(node, ast.Call):
+            continue
+        called = ast.unparse(node.func)
+        ours = called.rpartition(".")[2] in ("run", "run_stream", "run_retry", "spawn_detached")
+        if re.match(r"os\.(system|popen|startfile|spawn|posix_spawn|exec)", called):
+            found.append((node.lineno, False))
+        elif called.startswith("subprocess."):
+            if called != "subprocess.list2cmdline":
+                found.append((node.lineno, False))
+        elif ours and called.rpartition(".")[0] in ("", "procs"):
+            env = next((k.value for k in node.keywords if k.arg == "env"), None)
+            given = isinstance(env, ast.Call) and ast.unparse(env.func) == "self.process_env"
+            found.append((node.lineno, given))
     return found
 
 
@@ -102,6 +124,34 @@ class StandAlone(unittest.TestCase):
             ]
             self.assertEqual(named, [], name)
 
+    def test_every_process_gets_the_environment_of_base(self):
+        """feature/session-env AC-7: with `Shared.test_a_planted_token_...` below, no engine's
+        process can get what `Engine.withheld` names."""
+        for name in engines.ENGINES:
+            started = 0
+            for path, text in self.sources.items():
+                folder, _, module = path[: -len(".py")].rpartition("/")
+                if folder == "engines" and belongs(module, name):
+                    found = starts(text)
+                    self.assertEqual([line for line, ok in found if not ok], [], path)
+                    started += len(found)
+            self.assertGreater(started, 0, name)
+        self.assertEqual(starts(self.sources["engines/base.py"]), [])
+
+    def test_how_a_start_is_read(self):
+        for text, ok in (
+            ("run(exe, env=self.process_env())", True),
+            ("run_stream(exe, f, env=self.process_env(env))", True),
+            ("run(exe)", False),
+            ("run(exe, env=env)", False),
+            ("procs.run(exe, env={})", False),
+            ("subprocess.Popen(exe, env=self.process_env())", False),
+            ("os.system(x)", False),
+            ("os.execvpe(x, y, z)", False),
+        ):
+            self.assertEqual(starts(text), [(1, ok)], text)
+        self.assertEqual(starts("engine.run(request)\nsubprocess.list2cmdline(x)"), [])
+
     def test_shared_text_is_written_once(self):
         for text in WRITTEN_ONCE:
             holders = [
@@ -139,6 +189,16 @@ class Shared(unittest.TestCase):
         self.assertEqual(base.query_failure(failed("out", "one\ntwo\n")), "exit 3: one")
         self.assertEqual(base.query_failure(failed("out", " ")), "exit 3: out")
         self.assertEqual(base.query_failure(failed("", "")), "exit 3: no output")
+
+    def test_a_planted_token_reaches_no_engines_process(self):
+        """feature/session-env AC-7"""
+        cfg = load_project_config(ROOT, UserConfig(), local=False)
+        with mock.patch.dict(os.environ, GH_TOKEN="planted", PLAIN="kept"):
+            for name in engines.ENGINES:
+                engine = engines.get_engine(name, cfg.engines[name])
+                env = child_env(engine.process_env({"ADDED": "x"}))
+                self.assertNotIn("GH_TOKEN", env, name)
+                self.assertEqual((env["PLAIN"], env["ADDED"]), ("kept", "x"), name)
 
     def test_settings_without_effect(self):
         class Tool(base.Engine):

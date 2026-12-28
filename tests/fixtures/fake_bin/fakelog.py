@@ -18,6 +18,12 @@ WINDOW_S = 10.0
 HELD_ERRNOS = {errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK}
 
 
+# credentials a test plants in revali's environment: a call's entry names those it was given.
+# Under RepoCase only, which takes the machine's own out
+PLANTED = ("GH_TOKEN", "VAULT_TOKEN")
+PLANTED_ENV = "REVALI_FAKE_LOG_PLANTED"
+
+
 def lock(fd):
     """Take the OS lock on `fd`, or raise the OSError that says why not."""
     if os.name == "nt":
@@ -83,4 +89,5 @@ def append(path, line):
 
 
 def record(path, entry):
-    append(path, json.dumps(entry))
+    given = [name for name in PLANTED if name in os.environ and PLANTED_ENV in os.environ]
+    append(path, json.dumps(dict(entry, planted=given) if given else entry))

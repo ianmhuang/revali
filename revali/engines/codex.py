@@ -94,12 +94,10 @@ def codex_home(user_context: bool) -> str:
 
 
 def session_env(home: str) -> dict:
-    """What a codex process gets on top of revali's environment; None takes a name out. The
+    """What a codex process gets on top of the environment `Engine.process_env` leaves. The
     user's git configuration is outside what the sandbox lets git read, and git stops on a
     file it may not read, so it is told there is none."""
-    env = {HOME_ENV: home, "GIT_CONFIG_GLOBAL": os.devnull}
-    env.update({name: None for name in KEY_ENVS})
-    return env
+    return {HOME_ENV: home, "GIT_CONFIG_GLOBAL": os.devnull}
 
 
 def login_command(home: str) -> str:
@@ -244,32 +242,6 @@ class _Stream:
 _asked: dict = {}
 
 
-def listed_models() -> Tuple[dict, str]:
-    """{model: its effort levels} from Codex's catalog, asked once per preflight; ({}, why)
-    when it fails."""
-    if "models" not in _asked:
-        _asked["models"] = _ask_models(_asked.get("home") or codex_home(False))
-    return _asked["models"]
-
-
-def _ask_models(home: str) -> Tuple[dict, str]:
-    try:
-        exe = resolve(CodexEngine.name)
-        res = run(exe + ["debug", "models"], timeout=QUERY_TIMEOUT_S, env=session_env(home))
-    except (ProcError, OSError) as exc:
-        return {}, str(exc)
-    if not res.ok:
-        return {}, query_failure(res)
-    try:
-        found = {
-            row["slug"]: [level["effort"] for level in row["supported_reasoning_levels"]]
-            for row in json.loads(res.stdout)["models"]
-        }
-    except (ValueError, KeyError, TypeError):
-        return {}, "its output is not the catalog revali knows"
-    return (found, "") if found else ({}, "it listed no model")
-
-
 class CodexEngine(Engine):
     name = "codex"
     supports_schema = True
@@ -279,6 +251,7 @@ class CodexEngine(Engine):
     tries_in_tree = True
     # the trailer Codex gives its own commits (codex-rs/ext/git-attribution, 0.179.0)
     co_author = "Codex <noreply@openai.com>"
+    never_env = KEY_ENVS
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         home = codex_home(user_context)
@@ -289,11 +262,16 @@ class CodexEngine(Engine):
         except ExeNotFound as exc:
             return ["the codex engine needs the Codex CLI: %s" % exc], []
         problems = [] if user_context else self._instructions_in(home)
-        env = session_env(home)
+        never = [name for name in self.never_env if self._listed(name, self.cfg.keep_env)]
+        if never:
+            problems.append(
+                "[engines.%s] keep_env names %s, but codex sessions run on the login and never get "
+                "an API key; take it out" % (self.name, ", ".join(never))
+            )
         said = ""
         if os.path.isdir(home):  # Codex stops on a home that does not exist
             try:
-                res = run(exe + ["login", "status"], timeout=QUERY_TIMEOUT_S, env=env)
+                res = self._query(exe, ["login", "status"], home)
                 said = res.text
             except (ProcError, OSError) as exc:
                 return problems + ["cannot ask codex for its login: %s" % exc], []
@@ -303,24 +281,51 @@ class CodexEngine(Engine):
                 % (home, login_command(home))
             )
         try:
-            res = run(exe + ["--version"], timeout=QUERY_TIMEOUT_S, env=env)
+            res = self._query(exe, ["--version"], home)
             version = one_line(res.stdout) if res.ok else ""
         except (ProcError, OSError):
             version = ""
         if CHATGPT_LOGIN in said:  # without its home Codex answers nothing else either
-            problems += self._features_left_on(exe, env)
+            problems += self._features_left_on(exe, home)
         notes = [version or "codex version unknown"]
         for name in KEY_ENVS:
             if os.environ.get(name):
                 notes.append("%s is set; codex sessions run on the login and do not get it" % name)
         return problems, notes
 
-    @staticmethod
-    def _features_left_on(exe: List[str], env: dict) -> List[str]:
+    def _query(self, exe: List[str], args: List[str], home: str):
+        """A short question to Codex, with the environment of a session."""
+        env = session_env(home)
+        return run(exe + args, timeout=QUERY_TIMEOUT_S, env=self.process_env(env))
+
+    def _listed_models(self) -> Tuple[dict, str]:
+        """{model: its effort levels} from Codex's catalog, asked once per preflight; ({}, why)
+        when it fails."""
+        if "models" not in _asked:
+            _asked["models"] = self._ask_models(_asked.get("home") or codex_home(False))
+        return _asked["models"]
+
+    def _ask_models(self, home: str) -> Tuple[dict, str]:
+        try:
+            res = self._query(resolve(self.name), ["debug", "models"], home)
+        except (ProcError, OSError) as exc:
+            return {}, str(exc)
+        if not res.ok:
+            return {}, query_failure(res)
+        try:
+            found = {
+                row["slug"]: [level["effort"] for level in row["supported_reasoning_levels"]]
+                for row in json.loads(res.stdout)["models"]
+            }
+        except (ValueError, KeyError, TypeError):
+            return {}, "its output is not the catalog revali knows"
+        return (found, "") if found else ({}, "it listed no model")
+
+    def _features_left_on(self, exe: List[str], home: str) -> List[str]:
         """Whether Codex takes `tool_args`: a managed setting can keep a feature on, and
         another version can have renamed one."""
         try:
-            res = run(exe + ["features", "list"] + tool_args(), timeout=QUERY_TIMEOUT_S, env=env)
+            res = self._query(exe, ["features", "list"] + tool_args(), home)
             why = "" if res.ok else query_failure(res)
         except (ProcError, OSError) as exc:
             why = str(exc)
@@ -353,7 +358,7 @@ class CodexEngine(Engine):
         self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
     ) -> Tuple[List[str], List[str]]:
         problems: List[str] = []
-        listed, why = listed_models()
+        listed, why = self._listed_models()
         if why:
             problems.append("cannot list codex's models: %s" % why)
         elif model not in listed:
@@ -396,7 +401,12 @@ class CodexEngine(Engine):
             env = session_env(home)
 
             def attempt(command: List[str]):
-                return run(exe + args + command, cwd=root, timeout=PROBE_TIMEOUT_S, env=env)
+                return run(
+                    exe + args + command,
+                    cwd=root,
+                    timeout=PROBE_TIMEOUT_S,
+                    env=self.process_env(env),
+                )
 
             # not a dot file: `.git` is a hidden file in a worktree, which `copy` does not see
             source = next(
@@ -466,7 +476,7 @@ class CodexEngine(Engine):
                     stream.line,
                     cwd=request.cwd,
                     timeout=request.timeout_s,
-                    env=session_env(home),
+                    env=self.process_env(session_env(home)),
                     input_text=request.prompt,
                     log=log.detail if log else None,
                     cancel=request.cancel,
