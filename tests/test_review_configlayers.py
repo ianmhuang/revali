@@ -261,9 +261,9 @@ class AC4Engines(unittest.TestCase):
     def test_unknown_engine_lists_available(self):
         for role in ("review", "validate"):
             problems = _problems(
-                parse_project_config, MINIMAL + '\n[%s]\nengine = "codex"\n' % role
+                parse_project_config, MINIMAL + '\n[%s]\nengine = "nosuch"\n' % role
             )
-            hits = [p for p in problems if "codex" in p]
+            hits = [p for p in problems if "nosuch" in p]
             self.assertTrue(hits, problems)
             self.assertIn("claude", hits[0])
 

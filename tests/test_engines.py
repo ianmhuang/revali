@@ -34,7 +34,7 @@ class RegistryTests(unittest.TestCase):
         self.assertIn("claude", available())
         self.assertIsInstance(get_engine("claude", CFG), ClaudeEngine)
         with self.assertRaises(ConfigError) as cm:
-            get_engine("codex", CFG)
+            get_engine("nosuch", CFG)
         self.assertRegex(cm.exception.problems[0], r"available: [^)]*\bclaude\b")
 
 

@@ -43,6 +43,18 @@ api_key_env = ""                 # not used by agy: it runs on the login's own q
 effort = "high"
 tier_effort = { "gemini-4-carbon" = "medium" }   # Carbon takes low, medium and high
 
+# The Codex CLI (codex), GPT models on a ChatGPT login of revali's own (docs/configuration.md).
+# The order is OpenAI's; revali has not measured it. A codex session needs a token budget too,
+# and is told about it only after it ended.
+[engines.codex]
+tiers = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"]
+retired_tiers = []
+helper_prefix = ""
+api_key_env = ""                 # not used by codex: it runs on the login's own quota; leave it
+                                 # out when you copy this table to another file
+effort = "high"
+tier_effort = {}
+
 [project]
 base_branch = ""                 # empty = the repository's default branch (via gh)
 release_branch = ""              # the branch `revali release` tags; empty = the base branch

@@ -182,7 +182,7 @@ class Readme(unittest.TestCase):
 
     def test_the_sequence_diagram_names_the_engine(self):
         diagram = self.text.split("```mermaid", 1)[1].split("```", 1)[0]
-        self.assertIn("participant B as Reviewer (claude or agy)", diagram)
+        self.assertIn("participant B as Reviewer (claude, agy or codex)", diagram)
         self.assertIn("diagnosis session on the [validate] engine", diagram)  # r1 follow-up
 
 
@@ -193,7 +193,7 @@ class NoSingleEngine(unittest.TestCase):
         text = flat(raw("docs", "configuration.md"))
         self.assertIn(
             "`[review] engine` and `[validate] engine` name the CLI that runs the session "
-            "(`claude` or `agy`;",
+            "(`claude`, `agy` or `codex`;",
             text,
         )
 

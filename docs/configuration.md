@@ -30,7 +30,7 @@ not know stops `preflight` and `run`; `init` still completes, taking `[paths]` f
 and `stats` when the user's file sets `history_path`) with an ERROR line naming the file.
 
 Unknown keys are errors in every layer. `[review] engine` and
-`[validate] engine` name the CLI that runs the session (`claude` or `agy`; the old
+`[validate] engine` name the CLI that runs the session (`claude`, `agy` or `codex`; the old
 `prompt | hybrid` meaning moved to `strategy`). Keys that name a file
 (`prompt`, `schema`, `checklist_builtin`) are relative to the project
 root; empty means the file revali ships with. `[validate.platform]` in
@@ -317,7 +317,8 @@ that left the ladder, none of which `auto` picks. A configuration written while 
 was a tier stays valid, and a role set to it by name still runs at the level it gives.
 `[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
 session in tokens, for an engine that reports tokens but no price; such an engine
-stops the session past the cap, as `budget_usd` does for a priced one. The claude
+stops the session past the cap, as `budget_usd` does for a priced one (codex, which tells
+the tokens at the end only, says that it went over instead). The claude
 engine prices its sessions and holds them to `budget_usd`, so a value above 0 for a
 role on the claude engine is a configuration error that `preflight` and `run` report
 with the role and the engine. A negative value is an error too, and so is `0` for a role
@@ -327,7 +328,7 @@ whose engine reports no price, since nothing else would hold its sessions; `run`
 ([bench/README.md](../bench/README.md)); [tools/doc_audit.py](../tools/doc_audit.py) has
 a dollar budget only and stops before its first session when the review engine reports no
 price (a `--dry-run`, which starts none, still lists the documents, after the engine's own
-preflight checks: on agy those need `agy` installed and logged in); it also stops, as
+preflight checks: on agy or codex those need the CLI installed and logged in); it also stops, as
 `run` does, on a configuration that `preflight` refuses for its engines. In a run's summaries a round or session on such an engine shows its tokens where a
 priced one shows dollars (`cost per round: r1 12,345 tokens`, the PR body's rounds
 table, the note on a reviewer answer the failed baseline discarded). The tokens such
@@ -527,6 +528,58 @@ On agy:
   the same conversation; a second such end stops the session. The timeout is the session's:
   the resumed turn gets what is left of it.
 - An `AGY_ERROR` line on agy's standard error stops the session, even beside an answer.
+
+The codex engine (`engine = "codex"` in `[review]`, `[validate]` or both) runs a session with
+the Codex CLI and a GPT model, on a ChatGPT login. It needs `codex` on `PATH` (or
+`REVALI_CODEX_CMD`), `budget_tokens` above 0 for the role (3000000 is a value to start from,
+as on agy), and one login of its own:
+
+    $env:CODEX_HOME = "$HOME\.revali\codex"      # PowerShell
+    New-Item -ItemType Directory -Force $env:CODEX_HOME
+    codex login
+    Remove-Item Env:CODEX_HOME
+
+    mkdir -p ~/.revali/codex && CODEX_HOME=~/.revali/codex codex login      # Linux, macOS
+
+`[engines.codex] tiers` (default `["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol",
+"gpt-6.3-astra"]`, weakest first) follows OpenAI's own order, and every tier runs at effort
+`high`; revali has not compared these models with each other or with a Claude Reviewer. `auto`
+gives a Claude developer a `gpt-6.3-astra` Reviewer and a `gpt-6.2-sol` diagnosis.
+`[engines.codex] helper_prefix` and `[engines.codex] api_key_env` are empty and unused.
+
+On codex:
+
+- Codex reads `AGENTS.md` in its home directory into every session and has no switch for it,
+  so with `user_context = false` a session gets a home of revali's own, `codex` under revali's
+  user directory (`~/.revali/codex`), and preflight stops when that directory holds an
+  `AGENTS.md` or `AGENTS.override.md` with content. The project's `AGENTS.md` is read. With
+  `user_context = true` the home is the user's (`CODEX_HOME`, else `~/.codex`). Either way
+  the home's `config.toml` is not loaded, but for `cli_auth_credentials_store`: write
+  `cli_auth_credentials_store = "keyring"` there before the login to keep the login out of a
+  plain file.
+- `OPENAI_API_KEY` and `CODEX_API_KEY` are taken out of a session's environment, and a home
+  logged in with an API key counts as not logged in: a session never bills one.
+- Codex reads files by running shell commands, so its sandbox is what limits a session, not a
+  list of commands: it reads the repository (from a worktree also the main repository's `.git`)
+  and what the system needs to run a program, writes only `[project] test_dir` (the diagnosis
+  nothing), and has no network and no web search. git runs without the user's own
+  configuration, which is outside. On Windows this needs Codex's `prefer_mxc` feature, which
+  0.179.0 calls under development.
+- So `preflight`, `run --dry-run` and `run` try that sandbox first, without a model, and stop
+  with exit 1 when it does not hold: git and a file of the repository have to be readable; a
+  file in the system's temporary directory, in revali's user directory and in the Codex home
+  must not be; a file must land in `test_dir` and not beside it. The network is not tried.
+  They stop too when `codex` or the login is missing, or when Codex does not list the
+  session's model at its effort. The run log notes Codex's version.
+- Codex tells a session's tokens at its end only, so nothing stops a session that passes
+  `budget_tokens`: its answer is kept and the run log says by how much it went over.
+  `[review] timeout_min` is what ends a session that runs on.
+- A usage limit and a model at capacity are recognised by Codex's words, read in the source of
+  0.179.0 and not yet met in a real session. A session that Codex moves to another model is
+  stopped and its answer is not used.
+- `cache_ttl` has no effect (preflight notes `"5m"`), and there is no fallback model.
+- Checked with codex 0.179.0 on Windows and, the sandbox only, in WSL. Not checked: macOS, and
+  a Codex installed on Linux by other means than npm.
 
 What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
 session revali starts, the Reviewer, the diagnosis session and

@@ -15,7 +15,7 @@ the existing suite, and the merge waits for the result. Three roles take part.
   test, or the environment is at fault, and whether the branch or the base
   introduced it; a bug the base already had gets a GitHub issue.
 
-**Claude Code and agy.** Both are supported, in either role; agy is the Antigravity CLI (Gemini models).
+**Claude Code and agy.** Both are supported, in either role; agy is the Antigravity CLI (Gemini models). The Reviewer and the diagnosis can also run on Codex (`"codex"`, GPT models, on a ChatGPT login and with `budget_tokens` set; [docs/configuration.md](docs/configuration.md)); Codex as the Developer has not been tried.
 
 | | Claude Code | agy |
 |---|---|---|
@@ -38,7 +38,7 @@ the existing suite, and the merge waits for the result. Three roles take part.
 | Several agent sessions on one repository, one worktree each | [docs/workflow.md](docs/workflow.md#several-agents-on-one-repository) |
 | Every round, validation and cost on record: `review-<n>.md`, `tests.md`, logs, a history row, `revali stats` | [docs/files.md](docs/files.md) |
 | Configuration in three layers: revali's defaults, your user file, the project's `revali.toml` | [docs/configuration.md](docs/configuration.md) |
-| A second engine: the Reviewer and the diagnosis can run on agy (Gemini models) instead of Claude, held to a token budget and counted in tokens | [docs/configuration.md](docs/configuration.md) |
+| Other engines: the Reviewer and the diagnosis can run on agy (Gemini models) or Codex (GPT models) instead of Claude, with a token budget and counted in tokens | [docs/configuration.md](docs/configuration.md) |
 | An API key fallback, claude engine only and off by default, switched on per project in its `.git/revali.toml` (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration.md](docs/configuration.md) |
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](bench/README.md) |
 | An audit of every document against the code every third release | [docs/releasing.md](docs/releasing.md#the-documentation-audit) |
@@ -48,7 +48,7 @@ request, the acceptance criteria and the Developer's What and Why), the diff and
 re-review it also gets the Developer's response to the previous round; the Validator is a test run, not an opinion; and the diagnosis session gets
 change.md, tests.md, the Reviewer's test files, the `[validate] guard_tests` files that ran with them, the failing step's output, the base rerun and
 the other platforms' outcomes, with read-only access to the repository, but neither the Developer's session nor the Reviewer's. The models can differ
-by tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine seam, by vendor (`claude` and `agy` exist today). Fresh context
+by tier (`auto` puts the Reviewer one tier above the Developer) and, at the engine seam, by vendor (`claude`, `agy` and `codex` exist today). Fresh context
 removes the author's bias toward its own change, not the blind spots the models share, which is why `revali stats` tracks the first-try pass rate. The
 full argument is in [docs/workflow.md](docs/workflow.md).
 
@@ -57,7 +57,7 @@ sequenceDiagram
     actor U as User
     participant D as Developer
     participant R as revali
-    participant B as Reviewer (claude or agy)
+    participant B as Reviewer (claude, agy or codex)
     participant V as Validator
     participant G as GitHub
 
@@ -122,7 +122,7 @@ has the record); revali reviews its own changes on this public one.
 
 - CI runs the suite on Linux, Windows and macOS hosts; no real review has run on macOS yet
 - Python 3.11+ (stdlib only; where Python 3 is only `python3`, type `python3` for `python` in the commands below), git, GitHub CLI (`gh auth login` done)
-- For the reviewer / diagnoser sessions, the CLI for the engine the project configures, on PATH: Claude Code (`claude`, the default) or the Antigravity CLI (`agy`, logged in once; a role on it needs `budget_tokens`)
+- For the reviewer / diagnoser sessions, the CLI for the engine the project configures, on PATH: Claude Code (`claude`, the default), the Antigravity CLI (`agy`) or the Codex CLI (`codex`); the last two are logged in once, and a role on them needs `budget_tokens`
 - A place to run the sandbox, one of three runners (`[validate.<platform>] runner`); a
   project validates on `linux`, `windows` or both (`[project] platforms`):
 

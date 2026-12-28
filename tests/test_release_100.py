@@ -214,10 +214,10 @@ class AuditHighAndMedium(Needles):
         )
         self.assertNotIn("land in the case's `notes`", text)
 
-    def test_limits_and_overloads_are_the_claude_engines(self):
+    def test_which_engines_recognise_limits_and_overloads(self):
         self.all_in(
             (
-                "Only the claude engine recognises a limit and an overload",
+                "The claude and codex engines recognise a limit and an overload",
                 "`reviewer session failed (exit <n>): <agy's error>; raw output saved to <path>`",
             ),
             flat("docs", "workflow.md"),

@@ -7,10 +7,12 @@ from revali.config import Config, ConfigError, EngineCfg
 from revali.engines.agy import AgyEngine
 from revali.engines.base import Engine, EngineRequest, EngineResult  # noqa: F401  (re-exported)
 from revali.engines.claude import ClaudeEngine
+from revali.engines.codex import CodexEngine
 
 ENGINES: Dict[str, Type[Engine]] = {
     ClaudeEngine.name: ClaudeEngine,
     AgyEngine.name: AgyEngine,
+    CodexEngine.name: CodexEngine,
 }
 
 

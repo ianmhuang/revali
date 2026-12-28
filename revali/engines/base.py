@@ -144,7 +144,8 @@ class EngineRequest:
     # project's only; the default is the behaviour of a caller that does not say
     cache_ttl: str = "default"  # "5m" = ask for the 5-minute prompt cache; "default" = add
     # nothing, the engine and the environment choose
-    budget_tokens: int = 0  # 0 = none; an engine with `token_budget` stops the session past it
+    budget_tokens: int = 0  # 0 = none; an engine with `token_budget` stops the session past
+    # it, or, when its CLI tells the tokens at the end only, says that it went over
 
 
 @dataclass
@@ -196,6 +197,12 @@ class Engine:
         its resolved effort, its fallback model and its cache TTL. Nothing for the base
         engine."""
         return [], []
+
+    def isolation_problems(self, root: str, writable: List[str], user_context: bool) -> List[str]:
+        """What does not hold of the limits a session on `root` that may write `writable`
+        relies on, found by trying them; for an engine whose CLI, not revali, enforces them.
+        Nothing for the base engine."""
+        return []
 
     def effort_for(self, effort: str, model: str) -> str:
         """The level a session on `model` runs at: `effort` as written, or for "auto" the

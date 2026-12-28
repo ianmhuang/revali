@@ -31,6 +31,12 @@ stated.
   draft PR open; the run still ends with exit 1, "branch is broken before
   review", and no review round. With `parallel_baseline = false` a failing
   baseline stops the run before anything is pushed
+- with a role on the codex engine, at every preflight (`preflight` and `run --dry-run`
+  included), tries Codex's sandbox: writes a file named `revali-probe-<id>` to
+  the system's temporary directory, `~/.revali/` and the Codex home, and one
+  through the sandbox to `test_dir` (made when missing), and removes them, and
+  that directory, right after. Codex itself keeps its login, logs and caches in
+  that home ([configuration.md](configuration.md))
 - before every Reviewer session (not in a dry run), moves your
   `.revali/<branch>/selfcheck.md`, when there is one, out of the repository to
   `~/.revali/held/<key>/`, so the Reviewer's tools do not find it in the working
