@@ -5,6 +5,7 @@ permissions) into one headless session and returns an EngineResult. Nothing
 outside revali/engines/ knows a CLI flag.
 """
 
+import json
 import threading
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
@@ -12,6 +13,7 @@ from typing import List, Optional, Tuple
 from revali import EXIT_ERROR, models
 from revali.config import EngineCfg
 from revali.preflight import Stop
+from revali.procs import ProcCancelled, ProcTimeout, Result
 from revali.state import RunLog
 
 
@@ -163,6 +165,75 @@ class EngineResult:
     # the price
 
 
+# What several engines do the same way. An engine module takes these and never another
+# engine's code, so each can be removed, and a new one added, on its own.
+
+
+def say(log: Optional[RunLog], role: str, msg: str) -> None:
+    """A line in the run's log, or on standard output for a caller without one
+    (tools/doc_audit.py, tools/review_bench.py), so what it says is never silent."""
+    if log:
+        log.stage(role, msg)
+    else:
+        print("%s: %s" % (role, msg), flush=True)
+
+
+def event(line: str) -> dict:
+    """One line of a CLI's JSON event stream; {} for a line that is no JSON object."""
+    try:
+        data = json.loads(line)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def count(value) -> int:
+    """A token count a CLI reported; 0 for what is not a number, or below it."""
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def raw_text(stdout: str, stderr: str) -> str:
+    """What a CLI printed, as the raw output file holds it."""
+    return (stdout or "") + ("\n--- stderr ---\n" + stderr if (stderr or "").strip() else "")
+
+
+def timed_out(request: EngineRequest) -> str:
+    return "%s session timed out after %d minutes" % (request.role, request.timeout_s // 60)
+
+
+def session_failed(role: str, returncode: int, detail: str, raw_path: str) -> str:
+    """The one line of a session whose CLI failed; `detail` is the CLI's own words."""
+    return "%s session failed (exit %d): %s; raw output saved to %s" % (
+        role,
+        returncode,
+        detail,
+        raw_path,
+    )
+
+
+def session_ended(request: EngineRequest, name: str, exc: Exception, tokens: int = 0) -> Stop:
+    """The stop for a session whose process gave no result: cancelled, timed out, or `name`,
+    the CLI, did not start."""
+    if isinstance(exc, ProcCancelled):
+        stop: Stop = SessionCancelled(request.role)
+        stop.tokens = tokens
+        return stop
+    if isinstance(exc, ProcTimeout):
+        return Stop(EXIT_ERROR, timed_out(request), tokens=tokens)
+    return Stop(
+        EXIT_ERROR, "%s session could not start %s: %s" % (request.role, name, exc), tokens=tokens
+    )
+
+
+def query_failure(res: Result) -> str:
+    """Why a short question to a CLI (its models, its version) failed, on one line."""
+    lines = (res.stderr.strip() or res.stdout.strip()).splitlines()
+    return "exit %d: %s" % (res.returncode, lines[0][:200] if lines else "no output")
+
+
 class Engine:
     name = ""
     supports_schema = True  # False: the prompt asks the model to write JSON to raw_path itself
@@ -203,6 +274,19 @@ class Engine:
         relies on, found by trying them; for an engine whose CLI, not revali, enforces them.
         Nothing for the base engine."""
         return []
+
+    def no_effect_notes(self, role: str, model: str, fallback: str, cache_ttl: str) -> List[str]:
+        """Notes for `session_problems` of an engine whose CLI has neither a cache TTL to set
+        nor a fallback model."""
+        notes = []
+        if cache_ttl == "5m":
+            notes.append('[review] cache_ttl = "5m" has no effect on %s sessions' % self.name)
+        if fallback:
+            notes.append(
+                "%s has no fallback model: the %s runs once on %s, not on %s"
+                % (self.name, role, model, fallback)
+            )
+        return notes
 
     def effort_for(self, effort: str, model: str) -> str:
         """The level a session on `model` runs at: `effort` as written, or for "auto" the

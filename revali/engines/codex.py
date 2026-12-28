@@ -24,8 +24,14 @@ from revali.engines.base import (
     EngineResult,
     ModelBusy,
     ModelUnavailable,
-    SessionCancelled,
     UsageLimit,
+    count,
+    event,
+    query_failure,
+    raw_text,
+    say,
+    session_ended,
+    session_failed,
 )
 from revali.preflight import Stop
 from revali.procs import (
@@ -162,13 +168,8 @@ class _Stream:
 
     def line(self, text: str) -> bool:
         """One line of standard output; True when the session is not worth going on with."""
-        try:
-            event = json.loads(text)
-        except ValueError:
-            return False
-        if not isinstance(event, dict):
-            return False
-        kind, item = event.get("type"), event.get("item")
+        said = event(text)
+        kind, item = said.get("type"), said.get("item")
         if kind == "item.completed" and isinstance(item, dict):
             message = str(item.get("message") or "")
             if item.get("type") == "agent_message":
@@ -178,29 +179,15 @@ class _Stream:
                 return True
         elif kind == "turn.completed":
             self.completed = True
-            self.usage = event["usage"] if isinstance(event.get("usage"), dict) else {}
+            self.usage = said["usage"] if isinstance(said.get("usage"), dict) else {}
         elif kind in ("turn.failed", "error"):  # an `error` alone may be a retry Codex makes
-            error = event.get("error") if kind == "turn.failed" else event
+            error = said.get("error") if kind == "turn.failed" else said
             self.error = str(error.get("message") or "") if isinstance(error, dict) else ""
         return False
 
     def tokens(self) -> int:
         """Input (what the cache served included) and output."""
-        return sum(_int(self.usage.get(k)) for k in ("input_tokens", "output_tokens"))
-
-
-def _int(value) -> int:
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0
-
-
-def _say(log: Optional[RunLog], role: str, msg: str) -> None:
-    if log:
-        log.stage(role, msg)
-    else:
-        print("%s: %s" % (role, msg), flush=True)
+        return sum(count(self.usage.get(k)) for k in ("input_tokens", "output_tokens"))
 
 
 # what the last preflight asked Codex: "home", the directory it asked for, and "models", the
@@ -223,7 +210,7 @@ def _ask_models(home: str) -> Tuple[dict, str]:
     except (ProcError, OSError) as exc:
         return {}, str(exc)
     if not res.ok:
-        return {}, "exit %d: %s" % (res.returncode, one_line(res.stderr) or "no output")
+        return {}, query_failure(res)
     try:
         found = {
             row["slug"]: [level["effort"] for level in row["supported_reasoning_levels"]]
@@ -292,7 +279,6 @@ class CodexEngine(Engine):
         self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
     ) -> Tuple[List[str], List[str]]:
         problems: List[str] = []
-        notes: List[str] = []
         listed, why = listed_models()
         if why:
             problems.append("cannot list codex's models: %s" % why)
@@ -306,14 +292,7 @@ class CodexEngine(Engine):
                 "the %s would run on %s at effort %s, which codex does not offer (it takes %s); "
                 "set effort for that role" % (role, model, effort, ", ".join(listed[model]))
             )
-        if cache_ttl == "5m":
-            notes.append('[review] cache_ttl = "5m" has no effect on codex sessions')
-        if fallback:
-            notes.append(
-                "codex has no fallback model: the %s runs once on %s, not on %s"
-                % (role, model, fallback)
-            )
-        return problems, notes
+        return problems, self.no_effect_notes(role, model, fallback, cache_ttl)
 
     def isolation_problems(self, root: str, writable: List[str], user_context: bool) -> List[str]:
         """Tries the sandbox a session on `root` would get, without a model: git and a file of
@@ -417,18 +396,12 @@ class CodexEngine(Engine):
                     log=log.detail if log else None,
                     cancel=request.cancel,
                 )
-        except ProcCancelled as exc:
-            _save(request, exc.stdout, exc.stderr)
-            raise SessionCancelled(role) from exc
-        except ProcTimeout as exc:
-            _save(request, exc.stdout, exc.stderr)
-            raise Stop(
-                EXIT_ERROR,
-                "%s session timed out after %d minutes" % (role, request.timeout_s // 60),
-            ) from exc
+        except (ProcCancelled, ProcTimeout) as exc:
+            write_text(request.raw_path, raw_text(exc.stdout, exc.stderr))
+            raise session_ended(request, self.name, exc) from exc
         except (ExeNotFound, OSError) as exc:
-            raise Stop(EXIT_ERROR, "%s session could not start codex: %s" % (role, exc)) from exc
-        _save(request, res.stdout, res.stderr)
+            raise session_ended(request, self.name, exc) from exc
+        write_text(request.raw_path, raw_text(res.stdout, res.stderr))
         tokens = stream.tokens()
         self._check(request, stream, res, tokens)
         try:
@@ -443,7 +416,7 @@ class CodexEngine(Engine):
                 tokens=tokens,
             )
         if request.budget_tokens and tokens > request.budget_tokens:
-            _say(
+            say(
                 log,
                 role,
                 "used {:,} tokens, {:,} over budget_tokens; codex reports them only at the end, "
@@ -497,8 +470,7 @@ class CodexEngine(Engine):
             raise ModelBusy(role, model, detail, request.raw_path, 0.0)
         raise Stop(
             EXIT_ERROR,
-            "%s session failed (exit %d): %s; raw output saved to %s"
-            % (role, res.returncode, detail, request.raw_path),
+            session_failed(role, res.returncode, detail, request.raw_path),
             tokens=tokens,
         )
 
@@ -521,8 +493,3 @@ def _copy_command(source: str, target: str) -> List[str]:
     if ON_WINDOWS:
         return ["cmd.exe", "/d", "/c", "copy", "/y", source, target]
     return ["cp", source, target]
-
-
-def _save(request: EngineRequest, stdout: str, stderr: str) -> None:
-    text = (stdout or "") + ("\n--- stderr ---\n" + stderr if (stderr or "").strip() else "")
-    write_text(request.raw_path, text)

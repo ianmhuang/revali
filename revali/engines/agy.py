@@ -21,13 +21,25 @@ from typing import List, Optional, Tuple
 
 from revali import EXIT_ERROR
 from revali.engines import agy_hook
-from revali.engines.base import Engine, EngineRequest, EngineResult, SessionCancelled
+from revali.engines.base import (
+    Engine,
+    EngineRequest,
+    EngineResult,
+    count,
+    event,
+    query_failure,
+    raw_text,
+    session_ended,
+    session_failed,
+    timed_out,
+)
 from revali.preflight import Stop
 from revali.procs import (
     ExeNotFound,
     ProcCancelled,
     ProcError,
     ProcTimeout,
+    one_line,
     resolve,
     run,
     run_stream,
@@ -339,22 +351,17 @@ class _Turn:
 
     def line(self, text: str) -> bool:
         """One line of standard output; True when the token budget is passed."""
-        try:
-            event = json.loads(text)
-        except ValueError:
-            return False
-        if not isinstance(event, dict):
-            return False
-        kind = event.get("event")
+        said = event(text)
+        kind = said.get("event")
         if kind == "init":
-            init = event.get("init") or {}
+            init = said.get("init") or {}
             self.model = str(init.get("model") or "") if isinstance(init, dict) else ""
-            self.conversation = str(event.get("conversation_id") or "")
-        elif kind == "result" and isinstance(event.get("result"), dict):
-            self.result = event["result"]
+            self.conversation = str(said.get("conversation_id") or "")
+        elif kind == "result" and isinstance(said.get("result"), dict):
+            self.result = said["result"]
             self.conversation = str(self.result.get("conversation_id") or self.conversation)
         elif kind == "step_update":
-            step = event.get("step_update") or {}
+            step = said.get("step_update") or {}
             if not isinstance(step, dict):
                 return False
             if step.get("step_type") in TOOL_STEPS:  # each call shows ACTIVE, then DONE
@@ -364,7 +371,7 @@ class _Turn:
                     self.unindexed["started" if step.get("state") == "ACTIVE" else "ended"] += 1
             usage = step.get("usage")
             if isinstance(usage, dict) and step.get("state") == "DONE":
-                self.tokens += _int(usage.get("total_tokens"))
+                self.tokens += count(usage.get("total_tokens"))
                 if self.budget and self.before + self.tokens > self.budget:
                     return True
         return False
@@ -377,7 +384,7 @@ class _Turn:
         """The result's count when it gave one, else what the steps added up to."""
         usage = (self.result or {}).get("usage")
         if isinstance(usage, dict) and "total_tokens" in usage:
-            return _int(usage.get("total_tokens"))
+            return count(usage.get("total_tokens"))
         return self.tokens
 
 
@@ -386,13 +393,6 @@ def _seconds(result: Optional[dict]) -> float:
         return float((result or {}).get("duration_seconds") or 0)
     except (TypeError, ValueError):
         return 0.0
-
-
-def _int(value) -> int:
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0
 
 
 def error_line(stderr: str) -> Tuple[str, dict]:
@@ -435,8 +435,7 @@ def _ask_models(exe: List[str]) -> Tuple[List[str], str]:
     except (ProcError, OSError) as exc:
         return [], str(exc)
     if not res.ok:
-        text = (res.stderr.strip() or res.stdout.strip()).splitlines()
-        return [], "exit %d: %s" % (res.returncode, text[0][:200] if text else "no output")
+        return [], query_failure(res)
     ids = []
     for line in res.stdout.splitlines():
         words = line.split()
@@ -478,7 +477,6 @@ class AgyEngine(Engine):
         self, role: str, model: str, effort: str, fallback: str, cache_ttl: str
     ) -> Tuple[List[str], List[str]]:
         problems: List[str] = []
-        notes: List[str] = []
         level = next((e for e in EFFORTS if model.endswith("-" + e)), "")
         if level:
             problems.append(
@@ -517,14 +515,7 @@ class AgyEngine(Engine):
                         ),
                     )
                 )
-        if cache_ttl == "5m":
-            notes.append('[review] cache_ttl = "5m" has no effect on agy sessions')
-        if fallback:
-            notes.append(
-                "agy has no fallback model: the %s runs once on %s, not on %s"
-                % (role, model, fallback)
-            )
-        return problems, notes
+        return problems, self.no_effect_notes(role, model, fallback, cache_ttl)
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
         try:
@@ -560,7 +551,7 @@ class AgyEngine(Engine):
         refused = _refused(first)
         if refused:
             if deadline - time.monotonic() < 1:
-                raise Stop(EXIT_ERROR, _timed_out(request), tokens=first.spent())
+                raise Stop(EXIT_ERROR, timed_out(request), tokens=first.spent())
             if log:
                 log.stage(role, "agy refused %s and ended the turn; resuming it once" % refused)
             again = (
@@ -658,7 +649,6 @@ class AgyEngine(Engine):
                 tokens=spent_before,
             ) from exc
         env = {"HOME": home, "USERPROFILE": home, NO_UPDATE_ENV: "true"}
-        timed_out = _timed_out(request)
         try:
             res = run_stream(
                 cmd,
@@ -670,18 +660,11 @@ class AgyEngine(Engine):
                 log=log.detail if log else None,
                 cancel=request.cancel,
             )
-        except ProcCancelled as exc:
+        except (ProcCancelled, ProcTimeout) as exc:
             self._save(request, raws, exc.stdout, exc.stderr, secrets)
-            stop = SessionCancelled(role)
-            stop.tokens = spent_before + turn.spent()
-            raise stop from exc
-        except ProcTimeout as exc:
-            self._save(request, raws, exc.stdout, exc.stderr, secrets)
-            raise Stop(EXIT_ERROR, timed_out, tokens=spent_before + turn.spent()) from exc
+            raise session_ended(request, self.name, exc, spent_before + turn.spent()) from exc
         except ExeNotFound as exc:  # resolved, but it would not start
-            raise Stop(
-                EXIT_ERROR, "%s session could not start agy: %s" % (role, exc), tokens=spent_before
-            ) from exc
+            raise session_ended(request, self.name, exc, spent_before) from exc
         stderr = _redact(res.stderr or "", secrets)
         self._save(request, raws, res.stdout, stderr, secrets)
         spent = spent_before + turn.spent()
@@ -701,7 +684,7 @@ class AgyEngine(Engine):
         err_text, err = error_line(stderr)
         result = turn.result or {}
         if TIMEOUT_REASON in (err.get("reason"), result.get("finished_reason")):
-            raise Stop(EXIT_ERROR, timed_out, tokens=spent)
+            raise Stop(EXIT_ERROR, timed_out(request), tokens=spent)
         # an AGY_ERROR line stops the session even beside a successful result
         failed = res.returncode != 0 or turn.result is None or result.get("status") != "SUCCESS"
         if failed or err_text:
@@ -713,8 +696,7 @@ class AgyEngine(Engine):
             )
             raise Stop(
                 EXIT_ERROR,
-                "%s session failed (exit %d): %s; raw output saved to %s"
-                % (role, res.returncode, " ".join(detail.split())[:300], request.raw_path),
+                session_failed(role, res.returncode, one_line(detail, 300), request.raw_path),
                 tokens=spent,
             )
         if turn.calls() and not os.path.exists(seen):
@@ -735,13 +717,8 @@ class AgyEngine(Engine):
         request: EngineRequest, raws: List[str], stdout: str, stderr: str, secrets: List[str]
     ) -> None:
         """The raw output so far, every turn of the session in one file, without the token."""
-        text = (stdout or "") + ("\n--- stderr ---\n" + stderr if (stderr or "").strip() else "")
-        raws.append((RESUMED if raws else "") + _redact(text, secrets))
+        raws.append((RESUMED if raws else "") + _redact(raw_text(stdout, stderr), secrets))
         write_text(request.raw_path, "".join(raws))
-
-
-def _timed_out(request: EngineRequest) -> str:
-    return "%s session timed out after %d minutes" % (request.role, request.timeout_s // 60)
 
 
 def _refused(turn: _Turn) -> str:
