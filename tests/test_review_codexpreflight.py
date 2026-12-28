@@ -101,9 +101,12 @@ class Apart(unittest.TestCase):
                 text = fh.read()
             if "codex" in text.lower() and not re.fullmatch(r"engines/codex(_\w+)?\.py", name):
                 named.append(name)
-        self.assertEqual(named, ["engines/__init__.py"])
+        self.assertEqual(sorted(named), ["engines/__init__.py", "project_init.py"])
         lines = [ln for ln in read("revali", "engines", "__init__.py").splitlines() if "odex" in ln]
         self.assertEqual(len(lines), 2, lines)  # the two lines that register it
+        # feature/codex-developer: Codex is an author tool too, one row of AUTHOR_TOOLS
+        lines = [ln for ln in read("revali", "project_init.py").splitlines() if "odex" in ln]
+        self.assertEqual([ln.split(":")[0].strip() for ln in lines], ['"codex"'])
 
     def test_it_takes_only_the_shared_module_of_the_engines(self):
         text = read("revali", "engines", "codex.py")
