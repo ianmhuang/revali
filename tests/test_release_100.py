@@ -1,5 +1,5 @@
-"""release/1.0.0: the 1.0.0 changelog section (AC-2 to AC-4, AC-8), README's table of Claude
-Code and agy (AC-5) and the audit's findings (AC-6, AC-7). The version itself is pinned in the
+"""release/1.0.0: the 1.0.0 changelog section (AC-2 to AC-4, AC-8), README's table of the
+engines (AC-5) and the audit's findings (AC-6, AC-7). The version itself is pinned in the
 tests docs/releasing.md names. Documents are read with their whitespace folded; headings are
 looked up, never taken by position, so a newer section does not break these tests."""
 
@@ -168,28 +168,33 @@ class ReadmeTable(Needles):
     """AC-5"""
 
     def setUp(self):
-        block = raw("README.md").split("**Claude Code and agy.**", 1)[1].split("\n\n", 2)
+        block = raw("README.md").split("**Claude Code, agy and Codex.**", 1)[1].split("\n\n", 2)
         self.lead, table = " ".join(block[0].split()), block[1]
         rows = [[c.strip() for c in ln.strip("|").split("|")] for ln in table.splitlines()]
         self.header, self.rows = rows[0], rows[2:]
 
     def test_shape(self):
-        self.assertEqual(self.header, ["", "Claude Code", "agy"])
-        self.assertEqual([len(r) for r in self.rows], [3, 3, 3])
-        self.assertIn("Both are supported, in either role", self.lead)
+        self.assertEqual(self.header, ["", "Claude Code", "agy", "Codex"])
+        self.assertEqual([len(r) for r in self.rows], [4, 4, 4])
+        self.assertIn("Claude Code and agy (the Antigravity CLI, Gemini models) are", self.lead)
+        self.assertIn("supported in either role; Codex", self.lead)
 
     def test_the_developer_row(self):
-        name, claude, agy = self.rows[0]
+        name, claude, agy, codex = self.rows[0]
         self.assertTrue(name.startswith("Developer"), name)
         self.assertIn("`revali init --author claude`", claude)
         self.all_in(("`revali init --author agy`", "`revali run --foreground`"), agy)
         self.assertLessEqual({"claude", "agy"}, set(AUTHOR_TOOLS))
+        self.assertEqual(codex, "not tried yet")
 
     def test_the_reviewer_row(self):
-        name, claude, agy = self.rows[1]
+        name, claude, agy, codex = self.rows[1]
         self.assertTrue(name.startswith("Reviewer and diagnosis"), name)
         self.assertIn('`"claude"`, the default', claude)
         self.all_in(("logged in once", "not on macOS", "`budget_tokens`"), agy)
+        self.all_in(
+            ("logged in once", "not on macOS", "`budget_tokens`", "not yet compared"), codex
+        )
         defaults = load_defaults()
         self.assertEqual(defaults["review"]["engine"], "claude")
         self.assertEqual(defaults["validate"]["engine"], "claude")
@@ -197,10 +202,11 @@ class ReadmeTable(Needles):
         self.assertTrue(ClaudeEngine.priced)
 
     def test_the_api_key_row(self):
-        name, claude, agy = self.rows[2]
+        name, claude, agy, codex = self.rows[2]
         self.assertIn("API key", name)
         self.all_in(("off by default", "`[engines.claude] api_key_env`"), claude)
         self.assertEqual(agy, "no")
+        self.assertEqual(codex, "no; a session never gets one")
         self.assertEqual(load_defaults()["engines"]["claude"]["api_key_env"], "")
 
 

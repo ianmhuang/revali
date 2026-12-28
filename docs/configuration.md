@@ -583,8 +583,8 @@ On codex:
   They stop too when `codex` or the login is missing, or when Codex does not list the
   session's model at its effort. The run log notes Codex's version.
 - Where `codex` is a batch file, as npm installs it on Windows, preflight stops on a
-  repository, temporary directory or `test_dir` whose path holds one of `& | < > ^ %`, which
-  cmd.exe would act on.
+  repository, `test_dir`, temporary directory, revali user directory or Codex home whose path
+  holds one of `& | < > ^ %`, which cmd.exe would act on.
 - Codex tells a session's tokens at its end only, so nothing stops a session that passes
   `budget_tokens`: its answer is kept and the run log says by how much it went over.
   `[review] timeout_min` is what ends a session that runs on.

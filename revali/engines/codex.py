@@ -381,7 +381,8 @@ class CodexEngine(Engine):
         made = _missing([os.path.dirname(path) for path in targets])
         try:
             exe = resolve(self.name)
-            named = [root, gitops.common_dir(root) or root, tempfile.gettempdir()]
+            # a read that fails on a rewritten path of `outside` would pass for a refusal
+            named = [root, gitops.common_dir(root) or root] + outside
             unsafe = batch_problems(exe, named + list(writable))
             if unsafe:
                 return unsafe

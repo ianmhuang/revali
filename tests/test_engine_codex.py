@@ -309,6 +309,8 @@ class Sandbox(StubCase):
 
     def test_a_path_cmd_would_act_on(self):
         exe = ["C:\\npm\\codex.CMD"]
+        os.environ["CODEX_HOME"] = home = os.path.join(self.tmp, "r&d")
+        os.mkdir(home)
         self.assertEqual(codex.batch_problems(exe, ["C:\\it's (a) repo", "tests"]), [])
         self.assertEqual(codex.batch_problems(["codex.exe"], ["C:\\a&b"]), [])
         with (
@@ -316,7 +318,9 @@ class Sandbox(StubCase):
             mock.patch.object(codex, "run", side_effect=AssertionError("started")),
         ):
             found = engine().isolation_problems(self.repo, ["te%TMP%st"], False)
-        self.assertEqual(len(found), 1, found)
+            login = engine().isolation_problems(self.repo, [], True)
+        self.assertEqual((len(found), len(login)), (1, 1), found + login)
+        self.assertIn("cmd.exe would act on the & in %s;" % home, login[0])
         self.assertIn("cmd.exe would act on the % in te%TMP%st", found[0])
         self.assertFalse(os.path.exists(os.path.join(self.repo, "te%TMP%st")))
 
