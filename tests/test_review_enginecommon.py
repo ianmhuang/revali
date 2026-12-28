@@ -6,8 +6,8 @@ failed and the notes on settings without effect are what `revali/engines/base.py
 an engine of any name.
 AC-3: a claude and an agy session say, cost and save what they did before.
 AC-4: the project's own check (tests/test_engine_shared.py) fails once an engine imports
-another one, a module outside an engine's own names an optional engine, or an engine module
-spells a shared text out again.
+another one (by a full or a relative name), a module outside an engine's own names an optional
+engine (alone or inside a longer name), or an engine module spells a shared text out again.
 
 No process is started: `run` and `run_stream`, which each engine calls itself, are replaced
 in the engine's module.
@@ -332,12 +332,24 @@ COPIES = (
     'res.stdout + ("\\n--- stderr ---\\n" + res.stderr if res.stderr.strip() else "")',
     "'[review] cache_ttl = \"5m\" has no effect on these sessions'",
     '"it has no fallback model: the %s runs once on %s, not on %s" % (role, model, fallback)',
+    '"exit %d: %s" % (res.returncode, text[0][:200] if text else "no output")',
 )
 IMPORTS = (
     "from revali.engines.%s import something",
     "from revali.engines import %s",
     "import revali.engines.%s",
+    "from .%s import something",
+    "from . import %s",
 )
+
+
+def reaches(name):
+    """Lines that reach the engine `name` by a longer name than its own."""
+    return (
+        "KIND = %sEngine" % name.capitalize(),
+        "from revali.engines import %s_hook" % name,
+        '%s_HOME = ""' % name.upper(),
+    )
 
 
 class Guard(unittest.TestCase):
@@ -386,6 +398,9 @@ class Guard(unittest.TestCase):
             for path in ("pipeline.py", "review.py", "engines/base.py", "engines/claude.py"):
                 with self.subTest(name=name, path=path):
                     self.assertNotEqual(self.failed({path: line}), [])
+            for longer in reaches(name):
+                with self.subTest(name=name, line=longer):
+                    self.assertNotEqual(self.failed({"pipeline.py": longer}), [])
             # its own module, the registry and the author tools' table may
             for path in ("engines/%s.py" % name, "engines/__init__.py", "project_init.py"):
                 with self.subTest(name=name, path=path):
