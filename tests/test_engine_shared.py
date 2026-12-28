@@ -23,6 +23,7 @@ WRITTEN_ONCE = (
     "--- stderr ---",
     "has no fallback model",
     'cache_ttl = "5m" has no effect',
+    '"exit %d: %s"',
 )
 
 
@@ -36,39 +37,62 @@ def sources():
 
 
 def imported(text):
-    """The modules of revali.engines a module imports."""
+    """The modules of revali.engines a module in it imports, by a full or a relative name."""
     found = set()
+    prefix = "revali.engines."
     for node in ast.walk(ast.parse(text)):
-        if isinstance(node, ast.ImportFrom) and node.module == "revali.engines":
-            found |= {alias.name for alias in node.names}
-        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("revali.engines."):
-            found.add(node.module.split(".")[2])
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if node.level == 1:
+                module = (prefix + module).rstrip(".")
+            names = [module + "." + alias.name for alias in node.names]
+            if module.startswith(prefix):
+                names = [module]
         elif isinstance(node, ast.Import):
-            found |= {a.name.split(".")[2] for a in node.names if a.name.count(".") >= 2}
+            names = [alias.name for alias in node.names]
+        else:
+            continue
+        found |= {name[len(prefix) :].split(".")[0] for name in names if name.startswith(prefix)}
     return found
 
 
+def belongs(module, name):
+    """Whether `module` is the engine `name`'s own: itself, or `<name>_<anything>`."""
+    return module == name or module.startswith(name + "_")
+
+
 class StandAlone(unittest.TestCase):
-    def setUp(self):
-        self.sources = sources()
+    @classmethod
+    def setUpClass(cls):
+        cls.sources = sources()
 
     def test_no_engine_uses_another_engines_code(self):
         for name in engines.ENGINES:
-            others = {
-                module
-                for module in imported(self.sources["engines/%s.py" % name])
-                if module != "base" and module != name and not module.startswith(name + "_")
-            }
-            self.assertEqual(others, set(), name)
+            for path, text in self.sources.items():
+                if belongs(path[len("engines/") : -len(".py")], name) and "engines/" in path:
+                    others = {m for m in imported(text) if m != "base" and not belongs(m, name)}
+                    self.assertEqual(others, set(), path)
         self.assertEqual(imported(self.sources["engines/base.py"]), set())
 
+    def test_how_an_import_is_read(self):
+        for text, found in (
+            ("from revali.engines import claude, base", {"claude", "base"}),
+            ("from revali.engines.claude import x", {"claude"}),
+            ("from . import claude", {"claude"}),
+            ("from .claude import x", {"claude"}),
+            ("import revali.engines.claude as c", {"claude"}),
+            ("import xml.etree.ElementTree\nfrom revali.procs import run\nfrom .. import x", set()),
+        ):
+            self.assertEqual(imported(text), found, text)
+
     def test_no_other_module_names_an_optional_engine(self):
-        """claude is the default engine; `AUTHOR_TOOLS` names the author's tools"""
+        """claude is the default engine; `AUTHOR_TOOLS` names the author's tools. In any case
+        and inside a longer name: `AgyEngine` and `agy_hook` reach the engine too."""
         for name in set(engines.ENGINES) - {"claude"}:
             named = [
                 path
                 for path, text in self.sources.items()
-                if re.search(r"\b%s\b" % name, text)
+                if re.search(r"(?i)(?<![a-z])%s" % re.escape(name), text)
                 and not re.fullmatch(r"engines/(%s(_\w+)?|__init__)\.py" % name, path)
                 and path != "project_init.py"
             ]

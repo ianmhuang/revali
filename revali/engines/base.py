@@ -228,7 +228,7 @@ def session_ended(request: EngineRequest, name: str, exc: Exception, tokens: int
 
 
 def query_failure(res: Result) -> str:
-    """Why a short question to a CLI (its models, its version) failed, on one line."""
+    """Why a short question to a CLI, its models for instance, failed, on one line."""
     lines = (res.stderr.strip() or res.stdout.strip()).splitlines()
     return "exit %d: %s" % (res.returncode, lines[0][:200] if lines else "no output")
 
