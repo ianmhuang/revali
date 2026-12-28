@@ -16,6 +16,10 @@ from revali.engines.base import (
     SessionCancelled,
     UsageLimit,
     note_api_key_session,
+    raw_text,
+    say,
+    session_ended,
+    session_failed,
 )
 from revali.preflight import Stop
 from revali.procs import ExeNotFound, ProcCancelled, ProcTimeout, resolve, run
@@ -70,16 +74,6 @@ def aside_path(raw_path: str) -> str:
     return root + "-subscription" + ext
 
 
-def _say(log: Optional[RunLog], role: str, msg: str) -> None:
-    """A line about the key: in the run's log, or on standard output for a caller without
-    one (tools/doc_audit.py, tools/review_bench.py), so a switch to billed credits is never
-    silent."""
-    if log:
-        log.stage(role, msg)
-    else:
-        print("%s: %s" % (role, msg), flush=True)
-
-
 def _keep_aside(raw_path: str, log: Optional[RunLog], role: str) -> None:
     """Move the login attempt's raw output to `aside_path` before the next attempt writes
     `raw_path`; say where it went, or why it could not move."""
@@ -89,14 +83,14 @@ def _keep_aside(raw_path: str, log: Optional[RunLog], role: str) -> None:
     try:
         os.replace(raw_path, aside)
     except OSError as exc:
-        _say(
+        say(
             log,
             role,
             "the login attempt's raw output could not be kept (%s); the next "
             "attempt overwrites %s" % (exc, raw_path),
         )
         return
-    _say(log, role, "the login attempt's raw output is kept as %s" % aside)
+    say(log, role, "the login attempt's raw output is kept as %s" % aside)
 
 
 def failure_message(
@@ -120,12 +114,7 @@ def failure_message(
             )
         )
     detail = "; ".join(errors) or str(payload.get("result") or "")[:300] or "no error text"
-    return "%s session failed (exit %d): %s; raw output saved to %s" % (
-        role,
-        returncode,
-        detail,
-        raw_path,
-    )
+    return session_failed(role, returncode, detail, raw_path)
 
 
 def _cost(payload: dict) -> float:
@@ -236,7 +225,7 @@ class ClaudeEngine(Engine):
         name = self.cfg.api_key_env
         key = os.environ.get(name, "") if name else ""
         if key and _on_key.is_set():
-            _say(
+            say(
                 log,
                 request.role,
                 "on the API key from %s (the subscription hit its usage limit earlier in this "
@@ -258,7 +247,7 @@ class ClaudeEngine(Engine):
                     stop.cost,
                 ) from stop
             _on_key.set()
-            _say(
+            say(
                 log,
                 request.role,
                 "model %s hit the subscription's usage limit; running the session again on the "
@@ -345,19 +334,10 @@ class ClaudeEngine(Engine):
                 log=log.detail if log else None,
                 cancel=request.cancel,
             )
-        except ProcCancelled as exc:
-            raise SessionCancelled(role) from exc
-        except ProcTimeout as exc:
-            raise Stop(
-                EXIT_ERROR,
-                "%s session timed out after %d minutes" % (role, request.timeout_s // 60),
-            ) from exc
-        except ExeNotFound as exc:  # resolved, but it would not start
-            raise Stop(EXIT_ERROR, "%s session could not start claude: %s" % (role, exc)) from exc
-        write_text(
-            request.raw_path,
-            res.stdout + ("\n--- stderr ---\n" + res.stderr if res.stderr.strip() else ""),
-        )
+        except (ProcCancelled, ProcTimeout, ExeNotFound) as exc:  # the last: resolved, but it
+            # would not start
+            raise session_ended(request, self.name, exc) from exc
+        write_text(request.raw_path, raw_text(res.stdout, res.stderr))
         try:
             payload = json.loads(res.stdout)
         except ValueError as exc:
