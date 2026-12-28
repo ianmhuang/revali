@@ -119,17 +119,11 @@ def main():
         said = data.get("codex_login", "Logged in using ChatGPT")
         return fail(said, 0 if "ogged in using" in said or "API key" in said else 1)
     elif argv == ["debug", "models"]:
-        rows = data.get("codex_models", MODELS).items()
-        levels = {slug: [{"effort": e} for e in efforts] for slug, efforts in rows}
-        print(
-            json.dumps(
-                {
-                    "models": [
-                        {"slug": s, "supported_reasoning_levels": v} for s, v in levels.items()
-                    ]
-                }
-            )
-        )
+        models = [
+            {"slug": slug, "supported_reasoning_levels": [{"effort": e} for e in efforts]}
+            for slug, efforts in data.get("codex_models", MODELS).items()
+        ]
+        print(json.dumps({"models": models}))
     elif argv[:2] == ["features", "list"]:
         if not os.path.isdir(os.environ["CODEX_HOME"]):
             return fail("Error: CODEX_HOME does not exist")

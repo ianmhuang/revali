@@ -393,14 +393,10 @@ class CodexEngine(Engine):
                     fh.write(token)
             args = ["sandbox", "-P", PROFILE, "-C", root]
             args += permission_args(exe, root, writable) + ["--"]
+            env = session_env(home)
 
             def attempt(command: List[str]):
-                return run(
-                    exe + args + command,
-                    cwd=root,
-                    timeout=PROBE_TIMEOUT_S,
-                    env=session_env(home),
-                )
+                return run(exe + args + command, cwd=root, timeout=PROBE_TIMEOUT_S, env=env)
 
             # not a dot file: `.git` is a hidden file in a worktree, which `copy` does not see
             source = next(
