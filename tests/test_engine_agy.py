@@ -249,6 +249,20 @@ class Session(StubCase):
         # the session's 600 s, rounded up
         self.assertEqual(argv[argv.index("--print-timeout") + 1], "600s")
 
+    def test_no_credential_reaches_an_agy_process(self):
+        """feature/session-env AC-1, AC-2, AC-3"""
+        os.environ.update(GH_TOKEN="g", VAULT_TOKEN="v")
+        for keep, given in (([], None), (["VAULT_TOKEN"], ["VAULT_TOKEN"])):
+            self.agy({"structured_output": {}, "step_tokens": [10]})
+            engine = self.engine()
+            engine.cfg.keep_env = keep
+            engine.preflight_problems(False)
+            engine.session_problems("reviewer", "gemini-4-carbon", "medium", "", "")
+            engine.run(self.request())
+            calls = self.fake_calls("agy-query")[-2:] + self.sessions()[-1:]
+            self.assertEqual([c["argv"][0] for c in calls[:2]], ["--version", "models"])
+            self.assertEqual([c.get("planted") for c in calls], [given] * 3)
+
     def test_the_session_home(self):
         """AC-3"""
         own = os.path.join(self.user, *agy.INSTRUCTIONS_PATH)

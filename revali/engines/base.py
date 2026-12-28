@@ -6,6 +6,8 @@ outside revali/engines/ knows a CLI flag.
 """
 
 import json
+import os
+import re
 import threading
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
@@ -234,6 +236,20 @@ def query_failure(res: Result) -> str:
     return "exit %d: %s" % (res.returncode, lines[0][:200] if lines else "no output")
 
 
+# A variable whose name has one of these parts (between underscores, in any case) holds a
+# credential, as far as a name can tell.
+CREDENTIAL_PARTS = frozenset(
+    "TOKEN KEY APIKEY SECRET PASSWORD PASSWD PASSPHRASE CREDENTIAL CREDENTIALS PAT".split()
+)
+# git settings given by environment: GIT_CONFIG_COUNT says how many KEY_<n> and VALUE_<n> there
+# are, and git stops when one is missing, so they go together
+GIT_SETTINGS = re.compile(r"GIT_CONFIG_(COUNT|(KEY|VALUE)_[0-9]+)\Z")
+
+
+def names_credential(name: str) -> bool:
+    return not CREDENTIAL_PARTS.isdisjoint(name.upper().split("_"))
+
+
 class Engine:
     name = ""
     supports_schema = True  # False: the prompt asks the model to write JSON to raw_path itself
@@ -243,6 +259,8 @@ class Engine:
     tries_in_tree = False  # True: `isolation_problems` writes into the working tree for a moment
     co_author = ""  # `Name <address>` for the Co-Authored-By trailer of the reviewer's test
     # commit; "" = none
+    own_env: Tuple[str, ...] = ()  # what its CLI logs in with, kept in its environment: a name,
+    # or the start of one when it ends with an underscore
 
     def __init__(self, cfg: EngineCfg):
         self.cfg = cfg
@@ -251,6 +269,45 @@ class Engine:
 
     def run(self, request: EngineRequest, log: Optional[RunLog] = None) -> EngineResult:
         raise NotImplementedError
+
+    def withheld(self) -> List[str]:
+        """The variables of revali's environment the engine's processes do not get: those that
+        by their names hold a credential, but for the CLI's own and `[engines.<name>] keep_env`,
+        and the one `api_key_env` names, which a session gets as the CLI's own when it runs on
+        the key."""
+        names = {name for name in os.environ if self._withholds(name)}
+        if any(GIT_SETTINGS.match(name) for name in names):
+            names.update(name for name in os.environ if GIT_SETTINGS.match(name))
+        return sorted(names)
+
+    def _withholds(self, name: str) -> bool:
+        if any(name.startswith(own) if own[-1] == "_" else name == own for own in self.own_env):
+            return False
+        if self._listed(name, [self.cfg.api_key_env]):
+            return True
+        return names_credential(name) and not self._listed(name, self.cfg.keep_env)
+
+    @staticmethod
+    def _listed(name: str, names: List[str]) -> bool:
+        same = str.upper if os.name == "nt" else str  # Windows: a name in any case is the same
+        return same(name) in map(same, names)
+
+    def process_env(self, extra: Optional[dict] = None) -> dict:
+        """What every process the engine starts gets on top of revali's environment: None takes
+        a name out (procs.child_env), then `extra`, the engine's own."""
+        return {**dict.fromkeys(self.withheld()), **(extra or {})}
+
+    def withheld_note(self) -> str:
+        """Which variables the sessions go without, by name; "" when there is none. The one
+        `api_key_env` names is left to `api_key_status`, which says what it is for."""
+        names = [n for n in self.withheld() if not self._listed(n, [self.cfg.api_key_env])]
+        if not names:
+            return ""
+        return "%s sessions do not get these environment variables: %s ([engines.%s] keep_env)" % (
+            self.name,
+            ", ".join(names),
+            self.name,
+        )
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         """What stops a run before anything is pushed, and notes for the log, given how the

@@ -165,6 +165,9 @@ def session_scope_problems(ctx: Context) -> List[str]:
         found, notes = engine.preflight_problems(ctx.cfg.review.user_context)
         problems.extend(found)
         ctx.notes.extend(notes)
+        withheld = engine.withheld_note()
+        if withheld:
+            ctx.notes.append(withheld)
     if problems:  # the engine itself cannot run; its sessions' models are not asked about
         return problems
     for role, engine, chosen in planned_sessions(ctx):

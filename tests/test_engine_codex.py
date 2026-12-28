@@ -38,6 +38,7 @@ from tests.helpers import (
 
 STUB = os.path.join(FAKE_BIN, "codex_stub.py")
 REVIEW = '[review]\nengine = "codex"\nbudget_tokens = 3000000\n'
+STARTED = {"login", "--version", "features", "debug", "sandbox", "exec"}  # all codex processes
 BOTH = REVIEW + '[validate]\nengine = "codex"\nbudget_tokens = 1000000\n'
 
 
@@ -226,7 +227,7 @@ class Preflight(StubCase):
             [], 1, "", "Error: unknown configuration field `features.apps`\n", 0.1
         )
         with mock.patch.object(codex, "run", return_value=failed):
-            found = codex.CodexEngine._features_left_on(["codex"], {})
+            found = engine()._features_left_on(["codex"], self.codex_home)
         self.assertEqual(
             found,
             [
@@ -395,6 +396,40 @@ class Session(StubCase):
                 "model_reasoning_effort": "high",
             },
         )
+
+    def test_no_credential_reaches_a_codex_process(self):
+        """feature/session-env AC-1, AC-2, AC-3"""
+        os.environ.update(GH_TOKEN="g", VAULT_TOKEN="v")
+        self.session({"answer": {}})
+        self.assertNotIn("planted", self.fake_calls("codex")[0])
+        kept = engine()
+        kept.cfg.keep_env = ["VAULT_TOKEN"]
+        self.scenario({"codex": [{"answer": {}}]})
+        self.assertEqual(kept.preflight_problems(False)[0], [])
+        kept.session_problems("reviewer", "gpt-6.3-astra", "high", "", "")
+        kept.isolation_problems(self.repo, ["tests"], False)
+        kept.run(self.request())
+        calls = self.fake_calls("codex-query") + self.fake_calls("codex")[1:]
+        self.assertEqual({call["argv"][0] for call in calls}, STARTED)
+        self.assertEqual([c["planted"] for c in calls], [["VAULT_TOKEN"]] * len(calls))
+
+    def test_keep_env_cannot_bring_an_api_key_back(self):
+        """feature/session-env AC-3: preflight stops; without it the session gets none all
+        the same"""
+        os.environ.update(CODEX_API_KEY="k", OPENAI_API_KEY="k")
+        kept = engine()
+        kept.cfg.keep_env = ["OPENAI_API_KEY", "MY_KEY"]
+        problems, _ = kept.preflight_problems(False)
+        self.assertEqual(
+            problems,
+            [
+                "[engines.codex] keep_env names OPENAI_API_KEY, but codex sessions run on the "
+                "login and never get an API key; take it out"
+            ],
+        )
+        self.scenario({"codex": [{"answer": {}}]})
+        kept.run(self.request())
+        self.assertIsNone(self.fake_calls("codex")[0]["env"]["OPENAI_API_KEY"])
 
     def test_the_diagnosis_writes_nowhere(self):
         """AC-6"""

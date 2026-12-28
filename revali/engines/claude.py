@@ -146,7 +146,7 @@ def scope_args(request: EngineRequest) -> List[str]:
 
 
 def scope_env(request: EngineRequest) -> Optional[dict]:
-    """The environment the session adds to revali's own; None adds nothing, so a value the
+    """The cache setting the session adds to its environment; None adds nothing, so a value the
     user's environment already has passes through."""
     return {CACHE_5M_ENV: "1"} if request.cache_ttl == "5m" else None
 
@@ -177,6 +177,9 @@ class ClaudeEngine(Engine):
     supports_schema = True
     efforts = EFFORTS
     co_author = "Claude <noreply@anthropic.com>"
+    # Anthropic's own login, and a cloud provider's (env-vars and authentication pages, read
+    # 2026-12-28)
+    own_env = ("ANTHROPIC_", "CLAUDE_CODE_", "AWS_", "GOOGLE_APPLICATION_CREDENTIALS")
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         problems, notes = self._settings_problems(user_context)
@@ -297,9 +300,7 @@ class ClaudeEngine(Engine):
         self, request: EngineRequest, log: Optional[RunLog] = None, extra_env=None
     ) -> EngineResult:
         role = request.role
-        env = scope_env(request)
-        if extra_env:
-            env = dict(env or {}, **extra_env)
+        extra = {**(scope_env(request) or {}), **(extra_env or {})}
         try:
             exe = resolve("claude")
         except ExeNotFound as exc:
@@ -329,7 +330,7 @@ class ClaudeEngine(Engine):
                 cmd,
                 cwd=request.cwd,
                 timeout=request.timeout_s,
-                env=env,
+                env=self.process_env(extra),
                 input_text=request.prompt,
                 log=log.detail if log else None,
                 cancel=request.cancel,

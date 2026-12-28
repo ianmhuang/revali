@@ -75,6 +75,9 @@ class EngineCfg:
     tier_effort: Dict[str, str] = field(default_factory=dict)
     # models that left `tiers`: `auto` picks none of them, and `tier_effort` may still name them
     retired_tiers: List[str] = field(default_factory=list)
+    # environment variables the sessions get although their names say they hold a credential
+    # (Engine.withheld)
+    keep_env: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -666,6 +669,12 @@ def parse_project_config(
             problems.append("engines.%s.tiers must list at least one tier" % ename)
         if eng.effort and not _effort_level(eng.effort):
             problems.append('engines.%s.effort must name an effort level, not "auto"' % ename)
+        if not all(isinstance(n, str) and ENV_NAME_RE.match(n) for n in eng.keep_env):
+            # the entry is not repeated: it may be the credential itself
+            problems.append(
+                "engines.%s.keep_env must list names of environment variables (a letter or "
+                "underscore, then letters, digits or underscores, at most 64)" % ename
+            )
         for tier, level in eng.tier_effort.items():
             if tier not in eng.tiers and tier not in eng.retired_tiers:
                 problems.append(
