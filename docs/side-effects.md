@@ -35,7 +35,8 @@ stated.
   included), tries Codex's sandbox: writes a file named `revali-probe-<id>` to
   the system's temporary directory, `~/.revali/` and the Codex home, and one
   through the sandbox to `test_dir` (made when missing), and removes them, and
-  that directory, right after. Codex itself keeps its login, logs and caches in
+  that directory, right after. `revali preflight` leaves this out, with a note, while a
+  run is working in the same tree. Codex itself keeps its login, logs and caches in
   that home ([configuration.md](configuration.md))
 - before every Reviewer session (not in a dry run), moves your
   `.revali/<branch>/selfcheck.md`, when there is one, out of the repository to
@@ -100,7 +101,8 @@ stated.
   An empty `lint` line skips this and preflight prints a note saying so
 - commits the reviewer's test files into `test_dir`, with the trailers
   `Co-Authored-By: Claude <noreply@anthropic.com>`
-  (the claude engine's; an engine that names no co-author writes none),
+  (the claude engine's; the codex engine's is `Codex <noreply@openai.com>`, and
+  an engine that names no co-author writes none),
   `Revali-Round: <n>`, `Revali-Engine: <engine>` and `Revali-Model: <model>` (the
   model the engine reported, else the one requested); only new files
   and the files the reviewer wrote in an earlier round. The

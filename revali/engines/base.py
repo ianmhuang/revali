@@ -240,6 +240,7 @@ class Engine:
     token_budget = False  # True: honours EngineRequest.budget_tokens
     priced = True  # False: reports tokens, never money; a role on it needs budget_tokens
     efforts: Tuple[str, ...] = ()  # the effort levels its CLI takes
+    tries_in_tree = False  # True: `isolation_problems` writes into the working tree for a moment
     co_author = ""  # `Name <address>` for the Co-Authored-By trailer of the reviewer's test
     # commit; "" = none
 

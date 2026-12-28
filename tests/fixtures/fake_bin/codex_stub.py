@@ -131,6 +131,8 @@ def main():
             )
         )
     elif argv[:2] == ["features", "list"]:
+        if not os.path.isdir(os.environ["CODEX_HOME"]):
+            return fail("Error: CODEX_HOME does not exist")
         for key, value in settings(argv).items():
             if key.startswith("features."):
                 name = key.split(".", 1)[1]

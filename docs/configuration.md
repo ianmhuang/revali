@@ -554,9 +554,11 @@ On codex:
   user directory (`~/.revali/codex`), and preflight stops when that directory holds an
   `AGENTS.md` or `AGENTS.override.md` with content. The project's `AGENTS.md` is read. With
   `user_context = true` the home is the user's (`CODEX_HOME`, else `~/.codex`). Either way
-  the home's `config.toml` is not loaded, but for `cli_auth_credentials_store`: write
-  `cli_auth_credentials_store = "keyring"` there before the login to keep the login out of a
-  plain file.
+  a session does not load the home's `config.toml`, but for `cli_auth_credentials_store`:
+  write `cli_auth_credentials_store = "keyring"` there before the login to keep the login out
+  of a plain file. Preflight's own questions to Codex, the try of the sandbox included, do load
+  it, since those commands have no switch for it, so with `user_context = true` a setting of
+  yours can make them answer differently from what a session gets.
 - `OPENAI_API_KEY` and `CODEX_API_KEY` are taken out of a session's environment, and a home
   logged in with an API key counts as not logged in: a session never bills one.
 - Codex reads files by running shell commands, so its sandbox is what limits a session, not a
@@ -577,8 +579,12 @@ On codex:
   with exit 1 when it does not hold: git and a file of the repository have to be readable; a
   file in the system's temporary directory, in revali's user directory and in the Codex home
   must not be; a file must land in `test_dir` and not beside it. The network is not tried.
+  While a run is working in the same tree, `revali preflight` leaves the try out and says so.
   They stop too when `codex` or the login is missing, or when Codex does not list the
   session's model at its effort. The run log notes Codex's version.
+- Where `codex` is a batch file, as npm installs it on Windows, preflight stops on a
+  repository, temporary directory or `test_dir` whose path holds one of `& | < > ^ %`, which
+  cmd.exe would act on.
 - Codex tells a session's tokens at its end only, so nothing stops a session that passes
   `budget_tokens`: its answer is kept and the run log says by how much it went over.
   `[review] timeout_min` is what ends a session that runs on.

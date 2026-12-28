@@ -80,6 +80,9 @@ HARMLESS_CALLS = ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp
 # fixed margins, not tunables: preflight's queries and each try of the sandbox
 QUERY_TIMEOUT_S = 60
 PROBE_TIMEOUT_S = 60
+# npm's `codex` on Windows is a batch file, and cmd.exe acts on these inside an argument
+BATCH_SUFFIXES = (".bat", ".cmd")
+BATCH_CHARS = "&|<>^%"
 
 
 def codex_home(user_context: bool) -> str:
@@ -132,6 +135,19 @@ def install_paths(exe: List[str]) -> List[str]:
             real = os.sep.join(parts[: parts.index("@openai") + 1])
         out.append(real)
     return out
+
+
+def batch_problems(exe: List[str], paths: List[str]) -> List[str]:
+    """The paths of a session's arguments that cmd.exe would split or rewrite."""
+    if not exe[0].lower().endswith(BATCH_SUFFIXES):
+        return []
+    return [
+        "codex is a batch file here (%s), and cmd.exe would act on the %s in %s; use a path "
+        "without it" % (exe[0], char, path)
+        for path in dict.fromkeys(paths)
+        for char in BATCH_CHARS
+        if char in path
+    ]
 
 
 def _inside(path: str, root: str) -> bool:
@@ -260,7 +276,9 @@ class CodexEngine(Engine):
     token_budget = True  # told after the session: Codex reports its tokens at the end only
     priced = False
     efforts = EFFORTS
-    co_author = "Codex <noreply@openai.com>"  # the address Codex's own commits carry
+    tries_in_tree = True
+    # the trailer Codex gives its own commits (codex-rs/ext/git-attribution, 0.179.0)
+    co_author = "Codex <noreply@openai.com>"
 
     def preflight_problems(self, user_context: bool) -> Tuple[List[str], List[str]]:
         home = codex_home(user_context)
@@ -289,7 +307,8 @@ class CodexEngine(Engine):
             version = one_line(res.stdout) if res.ok else ""
         except (ProcError, OSError):
             version = ""
-        problems += self._features_left_on(exe, env)
+        if CHATGPT_LOGIN in said:  # without its home Codex answers nothing else either
+            problems += self._features_left_on(exe, env)
         notes = [version or "codex version unknown"]
         for name in KEY_ENVS:
             if os.environ.get(name):
@@ -362,6 +381,10 @@ class CodexEngine(Engine):
         made = _missing([os.path.dirname(path) for path in targets])
         try:
             exe = resolve(self.name)
+            named = [root, gitops.common_dir(root) or root, tempfile.gettempdir()]
+            unsafe = batch_problems(exe, named + list(writable))
+            if unsafe:
+                return unsafe
             for folder in reversed(made):
                 os.mkdir(folder)
             for path in planted:

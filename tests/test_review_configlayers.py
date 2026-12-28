@@ -269,11 +269,11 @@ class AC4Engines(unittest.TestCase):
 
     def test_engine_must_name_a_table(self):
         text = (
-            MINIMAL + '\n[engines.codex]\ntiers = ["mini", "max"]\n[validate]\nengine = "codex"\n'
+            MINIMAL + '\n[engines.nosuch]\ntiers = ["mini", "max"]\n[validate]\nengine = "nosuch"\n'
         )
         cfg = parse_project_config(text)
-        self.assertEqual(cfg.validate.engine, "codex")
-        self.assertEqual(cfg.engines["codex"].tiers, ["mini", "max"])
+        self.assertEqual(cfg.validate.engine, "nosuch")
+        self.assertEqual(cfg.engines["nosuch"].tiers, ["mini", "max"])
         self.assertEqual(cfg.review.engine, "claude")
 
 

@@ -24,7 +24,7 @@ from revali.engines.base import (
     UsageLimit,
 )
 from revali.preflight import Stop
-from revali.state import State
+from revali.state import State, tree_lock_path, write_json_atomic
 from tests.helpers import (
     FAKE_BIN,
     ROOT,
@@ -189,7 +189,8 @@ class Preflight(StubCase):
                 self.assertNotIn("ABCDE", out)
         os.rmdir(self.codex_home)
         self.scenario({"codex_login": codex.CHATGPT_LOGIN})
-        self.stopped("codex is not logged in")
+        out = self.stopped("codex is not logged in")
+        self.assertNotIn("does not turn off the tools", out)  # one cause, one line
 
     def test_instructions_in_revalis_codex_directory(self):
         """AC-4"""
@@ -246,6 +247,23 @@ class Preflight(StubCase):
         out = self.stopped("codex's sandbox let a session read %s\n" % self.codex_home)
         self.assertEqual(out.count("let a session read %s\n" % self.codex_home), 1, out)
 
+    def test_beside_a_run_in_the_same_tree(self):
+        """AC-7: `preflight` writes nothing into a tree a run is working in"""
+        self.config(BOTH)
+        path = tree_lock_path(self.repo, ".revali")
+        for pid, tried in ((os.getppid(), 0), (os.getpid(), 1), (2**22 + 7, 1)):
+            with self.subTest(pid=pid):  # another live run, the run itself, a stale lock
+                write_json_atomic(path, {"pid": pid, "branch": "x", "since": ""})
+                before = len(self.sandbox_calls())
+                code, out = run_cli(["preflight"])
+                self.assertEqual(code, EXIT_OK, out)
+                said = "codex's sandbox was not tried: a revali run (pid %d) is working" % pid
+                self.assertEqual(said in out, not tried, out)
+                self.assertEqual(len(self.sandbox_calls()) > before, bool(tried))
+
+    def sandbox_calls(self):
+        return [c for c in self.fake_calls("codex-query") if c["argv"][0] == "sandbox"]
+
 
 class Sandbox(StubCase):
     """AC-6, AC-7"""
@@ -288,6 +306,19 @@ class Sandbox(StubCase):
                 "no backend)"
             ],
         )
+
+    def test_a_path_cmd_would_act_on(self):
+        exe = ["C:\\npm\\codex.CMD"]
+        self.assertEqual(codex.batch_problems(exe, ["C:\\it's (a) repo", "tests"]), [])
+        self.assertEqual(codex.batch_problems(["codex.exe"], ["C:\\a&b"]), [])
+        with (
+            mock.patch.object(codex, "resolve", return_value=exe),
+            mock.patch.object(codex, "run", side_effect=AssertionError("started")),
+        ):
+            found = engine().isolation_problems(self.repo, ["te%TMP%st"], False)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("cmd.exe would act on the % in te%TMP%st", found[0])
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "te%TMP%st")))
 
     def profile(self, root, writable):
         args = codex.permission_args([sys.executable], root, writable)
