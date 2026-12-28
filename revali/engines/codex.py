@@ -60,6 +60,23 @@ PROFILE = "revali"  # the name of the permission profile, for this session only
 LIMIT_WORDS = ("hit your usage limit", "out of credits", "hit your spend cap")
 BUSY_WORDS = ("model is at capacity", "capacity is unavailable")
 REROUTED = "model rerouted: "
+# What Codex gives a session beside its shell and its file edits, which alone run in its
+# sandbox: with a ChatGPT login `apps` alone brings over a hundred tools that act on the
+# user's account, publishing a web site among them (0.179.0). All are on by default.
+FEATURES_OFF = (
+    "apps",
+    "plugins",
+    "remote_plugin",
+    "hooks",
+    "image_generation",
+    "browser_use",
+    "computer_use",
+    "goals",
+    "multi_agent",
+)
+OUTSIDE_ITEMS = ("mcp_tool_call", "web_search", "collab_tool_call", "sub_agent_activity")
+# these ask Codex itself which MCP resources there are; without a server there is none
+HARMLESS_CALLS = ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")
 # fixed margins, not tunables: preflight's queries and each try of the sandbox
 QUERY_TIMEOUT_S = 60
 PROBE_TIMEOUT_S = 60
@@ -145,6 +162,16 @@ def permission_args(exe: List[str], root: str, writable: List[str]) -> List[str]
     return args
 
 
+def tool_args() -> List[str]:
+    """Turns off what the sandbox does not hold. Codex stops on a name it does not know, so a
+    feature that changes its name is noticed. `agents.enabled` is what takes the sub-agents
+    away: `multi_agent` alone leaves the newer kind."""
+    args = []
+    for name in FEATURES_OFF:
+        args += ["-c", "features.%s=false" % name]
+    return args + ["-c", "agents.enabled=false"]
+
+
 def store_args(home: str) -> List[str]:
     """Where the login of `home` is kept, when its config.toml says so: sessions run without
     that file, and Codex would then look for the login in the default place."""
@@ -165,11 +192,17 @@ class _Stream:
         self.completed = False
         self.error = ""
         self.rerouted = ""
+        self.outside = ""  # a tool the session used that the sandbox does not hold
 
     def line(self, text: str) -> bool:
         """One line of standard output; True when the session is not worth going on with."""
         said = event(text)
         kind, item = said.get("type"), said.get("item")
+        if isinstance(item, dict) and item.get("type") in OUTSIDE_ITEMS:
+            if item.get("tool") not in HARMLESS_CALLS:
+                names = [str(item[k]) for k in ("type", "server", "tool") if item.get(k)]
+                self.outside = " ".join(names)
+                return True
         if kind == "item.completed" and isinstance(item, dict):
             message = str(item.get("message") or "")
             if item.get("type") == "agent_message":
@@ -256,11 +289,33 @@ class CodexEngine(Engine):
             version = one_line(res.stdout) if res.ok else ""
         except (ProcError, OSError):
             version = ""
+        problems += self._features_left_on(exe, env)
         notes = [version or "codex version unknown"]
         for name in KEY_ENVS:
             if os.environ.get(name):
                 notes.append("%s is set; codex sessions run on the login and do not get it" % name)
         return problems, notes
+
+    @staticmethod
+    def _features_left_on(exe: List[str], env: dict) -> List[str]:
+        """Whether Codex takes `tool_args`: a managed setting can keep a feature on, and
+        another version can have renamed one."""
+        try:
+            res = run(exe + ["features", "list"] + tool_args(), timeout=QUERY_TIMEOUT_S, env=env)
+            why = "" if res.ok else query_failure(res)
+        except (ProcError, OSError) as exc:
+            why = str(exc)
+        if why:
+            return ["codex does not turn off the tools its sandbox does not hold: %s" % why]
+        rows = [line.split() for line in res.stdout.splitlines()]
+        off = {row[0] for row in rows if row and row[-1] == "false"}
+        left = [name for name in FEATURES_OFF if name not in off]
+        if not left:
+            return []
+        return [
+            "codex keeps %s on, whose tools its sandbox does not hold; a session could act on "
+            "the ChatGPT account or the network" % ", ".join(left)
+        ]
 
     @staticmethod
     def _instructions_in(home: str) -> List[str]:
@@ -441,7 +496,7 @@ class CodexEngine(Engine):
     ) -> List[str]:
         args = ["exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules"]
         args += ["-C", request.cwd, "-m", request.model, "--output-schema", schema]
-        args += store_args(home) + permission_args(exe, request.cwd, writable)
+        args += store_args(home) + tool_args() + permission_args(exe, request.cwd, writable)
         settings = {
             "default_permissions": PROFILE,
             "approval_policy": "never",
@@ -457,6 +512,14 @@ class CodexEngine(Engine):
     def _check(request: EngineRequest, stream: _Stream, res, tokens: int) -> None:
         """Raises for a session that did not finish its turn on the model it was given."""
         role, model = request.role, request.model
+        if stream.outside:
+            raise Stop(
+                EXIT_ERROR,
+                "%s session used a tool that codex's sandbox does not hold (%s) and was stopped; "
+                "its answer is not used; raw output saved to %s"
+                % (role, one_line(stream.outside), request.raw_path),
+                tokens=tokens,
+            )
         if stream.rerouted:
             text = "codex moved the session to another model (%s)" % one_line(stream.rerouted)
             raise ModelUnavailable(role, model, text, request.raw_path, 0.0)

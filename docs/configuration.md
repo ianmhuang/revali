@@ -565,6 +565,14 @@ On codex:
   nothing), and has no network and no web search. git runs without the user's own
   configuration, which is outside. On Windows this needs Codex's `prefer_mxc` feature, which
   0.179.0 calls under development.
+- The sandbox holds Codex's shell and file edits, not its other tools, and with a ChatGPT login
+  those include over a hundred that act on the account (a web site can be published with them).
+  So a session runs with the account's connectors (`apps`), plugins, hooks, image generation,
+  browser and computer use, goals and sub-agents turned off. Preflight stops when Codex leaves
+  one of them on or no longer knows its switch, and a session that all the same calls an MCP
+  tool, a web search or a sub-agent is stopped and its answer is not used. The model can still
+  run JavaScript inside Codex; it has no files, network or modules there. A `.codex/` directory
+  in the repository is not loaded.
 - So `preflight`, `run --dry-run` and `run` try that sandbox first, without a model, and stop
   with exit 1 when it does not hold: git and a file of the repository have to be readable; a
   file in the system's temporary directory, in revali's user directory and in the Codex home

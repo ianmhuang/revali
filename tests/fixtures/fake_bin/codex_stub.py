@@ -7,6 +7,7 @@
    "write_files": {"tests/x.py": "..."}, "stderr": "", "exit": 0, "sleep": 0}
 The other invocations are logged with exe "codex-query" and answer from the scenario itself:
 "codex_login" (what `codex login status` prints), "codex_models" (slug -> efforts),
+"codex_features" (the features that stay on whatever `-c` says),
 "codex_leaks" (the limits the sandbox does not hold: "read", "write") and "codex_sandbox"
 (an error: nothing starts in it). `codex sandbox` reads the permission profile it is given
 and runs the command only when the profile allows it.
@@ -129,6 +130,12 @@ def main():
                 }
             )
         )
+    elif argv[:2] == ["features", "list"]:
+        for key, value in settings(argv).items():
+            if key.startswith("features."):
+                name = key.split(".", 1)[1]
+                on = value or name in data.get("codex_features", [])
+                print("%-40s stable             %s" % (name, str(on).lower()))
     elif argv[0] == "sandbox":
         return sandbox(argv, data)
     return 0

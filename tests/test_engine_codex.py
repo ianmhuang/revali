@@ -216,6 +216,24 @@ class Preflight(StubCase):
         self.scenario({"codex_models": {}})
         self.stopped("cannot list codex's models: it listed no model")
 
+    def test_a_tool_that_stays_on(self):
+        """AC-17"""
+        self.config(REVIEW)
+        self.scenario({"codex_features": ["apps", "hooks"]})
+        self.stopped("codex keeps apps, hooks on, whose tools its sandbox does not hold")
+        failed = procs.Result(
+            [], 1, "", "Error: unknown configuration field `features.apps`\n", 0.1
+        )
+        with mock.patch.object(codex, "run", return_value=failed):
+            found = codex.CodexEngine._features_left_on(["codex"], {})
+        self.assertEqual(
+            found,
+            [
+                "codex does not turn off the tools its sandbox does not hold: exit 1: Error: "
+                "unknown configuration field `features.apps`"
+            ],
+        )
+
     def test_a_role_needs_a_token_budget(self):
         """AC-10"""
         self.config('[review]\nengine = "codex"\n')
@@ -329,6 +347,9 @@ class Session(StubCase):
             self.assertIn(flag, call["argv"])
         given = self.settings(call)
         self.assertEqual(given["permissions.revali.filesystem"][":workspace_roots"]["."], "read")
+        for name in codex.FEATURES_OFF:
+            self.assertIs(given["features." + name], False)
+        self.assertIs(given["agents.enabled"], False)
         self.assertEqual(
             {k: v for k, v in given.items() if "." not in k},
             {
@@ -385,6 +406,19 @@ class Session(StubCase):
         events = [{"type": "item.completed", "item": {"type": "error", "message": moved}}]
         stop = self.stops({"events": events, "answer": {"ok": True}}, ModelUnavailable)
         self.assertIn("moved the session to another model (%s)" % moved, stop.message)
+
+    def test_a_tool_outside_the_sandbox(self):
+        """AC-17: the session is stopped and its answer not used"""
+
+        def used(**item):
+            return {"events": [{"type": "item.started", "item": item}], "answer": {"ok": True}}
+
+        call = dict(type="mcp_tool_call", server="codex_apps", tool="sites_create_site")
+        stop = self.stops(used(**call))
+        self.assertIn("does not hold (mcp_tool_call codex_apps sites_create_site)", stop.message)
+        self.stops(used(type="web_search", query="x"))
+        call = dict(type="mcp_tool_call", server="codex", tool="list_mcp_resources")
+        self.assertEqual(self.session(used(**call)).data, {"ok": True})
 
     def test_over_the_token_budget(self):
         """AC-10: the answer is kept, and the log says by how much"""
