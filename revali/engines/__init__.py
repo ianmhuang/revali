@@ -1,5 +1,7 @@
-"""Engine registry. Adding a CLI = one module here plus an [engines.<name>] table in
-defaults.toml."""
+"""Engine registry. Adding a CLI = one module here, its two lines below and an
+[engines.<name>] table in defaults.toml; removing one = taking those out. What a CLI has in
+common with the others is in base.py, and an engine module never uses another engine's code
+(tests/test_engine_shared.py checks both)."""
 
 from typing import Dict, List, Type
 

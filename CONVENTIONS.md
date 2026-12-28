@@ -14,7 +14,9 @@ Things a linter cannot check; formatting is not listed.
   an `agy` flag; no code outside `agy.py`, `agy_hook.py`, the two lines of
   [revali/engines/__init__.py](revali/engines/__init__.py) that register it, the
   `[engines.agy]` table, the agy stub and their tests names agy, so removing them leaves the
-  rest running); author tools are one table, `AUTHOR_TOOLS` in
+  rest running; what more than one engine does the same way is in
+  [revali/engines/base.py](revali/engines/base.py), and no engine module imports another's);
+  author tools are one table, `AUTHOR_TOOLS` in
   [revali/project_init.py](revali/project_init.py): the `agy` row there, its template
   [templates/GEMINI-snippet.md](templates/GEMINI-snippet.md) and their tests are the other
   places that name agy, and
