@@ -542,7 +542,8 @@ Codex as the author works without a link: the project's `AGENTS.md` sends it to
 `$revali` starts it, as a request in words does. Codex looks in `.agents/skills`, in your
 home directory for every project or in a repository for that one.
 
-For Codex, in PowerShell:
+For Codex, in PowerShell (not yet tried in the home directory; Codex did find the skill
+through such a junction in a repository's `.agents/skills`):
 
 ```
 New-Item -ItemType Directory -Force "$HOME\.agents\skills"
@@ -565,10 +566,11 @@ cannot ask and refuses them. With `sandbox_mode = "danger-full-access"` every co
 session can do what your own account can: keep it for a repository and a machine where that
 is acceptable.
 
-On Windows a process that a command started inside the sandbox ends with that command, while
-one started outside went on (2026-12-29), so `run` and `wait` work as the skill says once
-`run` is outside. Where Codex does end the detached run (`wait` says it "ended before it
-recorded anything"), use `revali run --foreground`.
+On Windows a detached test process that a command started inside the sandbox ended with that
+command, while one started outside outlived the whole session, and one headless session
+outside took `run` and `wait` to the end (2026-12-28 and 29). Where Codex does end the
+detached run (`wait` says it "ended before it recorded anything"), use
+`revali run --foreground`.
 
 What was tried, all on Windows with Codex 0.179.0 and `gpt-6.3-astra` (2026-12-29):
 
@@ -586,8 +588,7 @@ What was tried, all on Windows with Codex 0.179.0 and `gpt-6.3-astra` (2026-12-2
   Codex's server interrupted the first), and `revali run --foreground`.
 
 The sessions wrote `gpt-6` as their `author_model`, not the full name, which `auto` treats
-alike. Not tried: Linux and macOS, other models, and the link in the home directory (Codex
-did find the skill through a junction in a repository's `.agents/skills`).
+alike. Not tried: Linux and macOS, other models, and the link in the home directory.
 
 The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
 below): write the path in, or name it once in your own global instructions.

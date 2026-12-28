@@ -16,7 +16,7 @@ class Workflow(unittest.TestCase):
     def test_the_skill_link(self):
         blocks = dict(re.findall(r"([^\n]*)\n\n```\n(.*?)```", self.raw, re.S))
         self.assertEqual(
-            blocks["For Codex, in PowerShell:"].splitlines(),
+            blocks["through such a junction in a repository's `.agents/skills`):"].splitlines(),
             [
                 'New-Item -ItemType Directory -Force "$HOME\\.agents\\skills"',
                 'New-Item -ItemType Junction -Path "$HOME\\.agents\\skills\\revali" '
@@ -26,6 +26,9 @@ class Workflow(unittest.TestCase):
         self.assertEqual(
             blocks["For Codex, on Linux or macOS (not yet tried on either):"].splitlines(),
             ["mkdir -p ~/.agents/skills", 'ln -s "<revali dir>/skill" ~/.agents/skills/revali'],
+        )
+        self.assertIn(
+            "For Codex, in PowerShell (not yet tried in the home directory", self.section
         )
         self.assertIn("`$revali` starts it, as a request in words does", self.section)
 
@@ -56,6 +59,8 @@ class Workflow(unittest.TestCase):
     def test_setup_names_the_tool(self):
         setup = flat(h2(raw("docs", "workflow.md"), "Project setup"))
         self.assertIn("or `codex` (none, since `AGENTS.md`", setup)
+        effects = flat(raw("docs", "side-effects.md"))
+        self.assertIn("none with `--author codex`", effects)
 
 
 if __name__ == "__main__":
