@@ -2,8 +2,8 @@
 
 AC-1: a session, and each question preflight asks an engine's CLI, goes without the variables
 whose names have a credential's part between underscores, in any case; the other names stay.
-AC-2: the claude engine keeps what Claude Code logs in with; agy and codex keep none, and codex
-gets neither `OPENAI_API_KEY` nor `CODEX_API_KEY`.
+AC-2: the claude engine keeps what Claude Code logs in with; agy keeps none. The codex engine's
+processes are in tests/test_review_codexenv.py, so that this file runs without that engine.
 AC-3: a name in an engine's `keep_env` reaches that engine's session.
 AC-4: the session run again on the API key gets it as `ANTHROPIC_API_KEY`, and no session gets
 the variable `api_key_env` names under its own name.
@@ -22,7 +22,7 @@ from unittest import mock
 
 from revali import engines
 from revali.config import EngineCfg, UserConfig, load_project_config
-from revali.engines import agy, base, claude, codex
+from revali.engines import agy, base, claude
 from revali.engines.base import EngineRequest
 from revali.preflight import Stop
 from revali.procs import ProcTimeout, Result, child_env
@@ -205,35 +205,6 @@ class AgyProcesses(EnvCase):
         for env in asked.envs + session.envs:
             self.assertGone(env, OUT + OWN)
             self.assertKept(env, STAY)
-
-
-class CodexProcesses(EnvCase):
-    def setUp(self):
-        super().setUp()
-        self.home = os.path.join(os.environ["REVALI_HOME"], codex.HOME_DIR)
-        os.makedirs(self.home)
-        self.patch(mock.patch.dict(os.environ, {"REVALI_CODEX_CMD": "codex-not-started"}))
-        # the session's arguments ask git where the repository is; no git is started here
-        self.patch(mock.patch.object(codex.gitops, "common_dir", lambda cwd: ""))
-        self.engine = engines.get_engine("codex", EngineCfg(name="codex", tiers=["some-model"]))
-
-    def test_no_process_gets_a_credential(self):
-        """AC-1, AC-2: the login, the version, the features, the models and the session;
-        codex keeps none, its own API keys least of all, and still gets its home"""
-        asked = Started((0, codex.CHATGPT_LOGIN + "\n"))
-        with mock.patch.object(codex, "run", asked.run):
-            self.engine.preflight_problems(False)
-            self.engine.session_problems("reviewer", "some-model", "high", "", "default")
-        self.assertGreaterEqual(len(asked.envs), 4)
-        session = Started(ProcTimeout("timed out after 600s: codex"))
-        with mock.patch.object(codex, "run_stream", session.run_stream), self.assertRaises(Stop):
-            # revali's own Codex home, as preflight asked about, not the user's
-            self.engine.run(self.request(user_context=False))
-        self.assertEqual(len(session.envs), 1)
-        for env in asked.envs + session.envs:
-            self.assertGone(env, OUT + OWN)
-            self.assertKept(env, STAY)
-            self.assertEqual(env.get(codex.HOME_ENV), self.home)
 
 
 class OnePlace(unittest.TestCase):

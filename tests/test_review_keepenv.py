@@ -1,16 +1,17 @@
 """Review tests for feature/session-env: the `keep_env` setting and what preflight says.
 
 AC-3: `[engines.<name>] keep_env` is an empty list by default and belongs to the engine whose
-table holds it; a value that is not a list of variable names stops preflight; a codex table
-that names `OPENAI_API_KEY` or `CODEX_API_KEY` stops preflight, which says that codex sessions
-run on the login, and no codex process gets the key.
+table holds it; a value that is not a list of variable names stops preflight. What the setting
+cannot do for the codex engine is in tests/test_review_codexenv.py.
 AC-5: preflight names, once for the engine both roles use, the variables its sessions go
 without, never a value, and says nothing of the kind when there is none.
 AC-6: revali's own commands keep the whole environment: the fake `gh` is given the planted
 token, and so is every command `procs` starts without an environment of an engine's.
 
-`revali preflight` runs in this process against the fake `gh`; no engine CLI is started (the
-codex engine's `run` is replaced in its module).
+Round 1, F1: a credential the machine itself has set does not reach a test built on `RepoCase`,
+so what preflight notes there does not depend on the machine.
+
+`revali preflight` runs in this process against the fake `gh`; no engine CLI is started.
 """
 
 import os
@@ -19,19 +20,12 @@ from unittest import mock
 
 from revali import EXIT_ERROR, EXIT_OK
 from revali.config import ConfigError, parse_project_config
-from revali.engines import codex
-from revali.procs import Result, child_env
+from revali.procs import child_env
 from tests.helpers import RepoCase, run_cli
 
 PROJECT = '[project]\nplatforms = ["linux"]\n[validate.linux]\nnew_test = "true"\n'
-# AC-1's parts: a name that has one between its underscores is a credential's
-PARTS = frozenset(
-    "TOKEN KEY APIKEY SECRET PASSWORD PASSWD PASSPHRASE CREDENTIAL CREDENTIALS PAT".split()
-)
-
-
-def credential_named(name):
-    return not PARTS.isdisjoint(name.upper().split("_"))
+# stands for a credential of the machine's own: set before the fixture is
+MACHINES = "REVIEW_MACHINE_TOKEN"
 
 
 class Setting(unittest.TestCase):
@@ -60,6 +54,12 @@ class Setting(unittest.TestCase):
 
 
 class Preflight(RepoCase):
+    def setUp(self):
+        machine = mock.patch.dict(os.environ, {MACHINES: "machine-value"})
+        machine.start()
+        self.addCleanup(machine.stop)  # after RepoCase has put its own environment back
+        super().setUp()
+
     def config(self, text):
         path = os.path.join(self.home, "config.toml")
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
@@ -73,47 +73,14 @@ class Preflight(RepoCase):
         self.assertIn("keep_env", out)
         self.assertNotIn("unknown key", out)
 
-    def test_codex_cannot_keep_an_api_key(self):
-        """AC-3: preflight stops on the setting, and the questions it asked Codex went without
-        the keys all the same, with the other name the list holds"""
-        self.config(
-            '[review]\nengine = "codex"\nbudget_tokens = 3000000\n'
-            '[engines.codex]\nkeep_env = ["CODEX_API_KEY", "VAULT_TOKEN"]\n'
-        )
-        os.makedirs(os.path.join(self.home, codex.HOME_DIR))
-        os.environ.update(
-            REVALI_CODEX_CMD="codex-not-started",
-            CODEX_API_KEY="planted-codex-value",
-            OPENAI_API_KEY="planted-openai-value",
-            VAULT_TOKEN="planted-vault-value",
-        )
-        envs = []
-
-        def answer(cmd, **kw):
-            envs.append(child_env(kw.get("env")))
-            said = codex.CHATGPT_LOGIN + "\n"
-            return Result(cmd=list(cmd), returncode=0, stdout=said, stderr="", duration=0.0)
-
-        with mock.patch.object(codex, "run", answer):
-            code, out = run_cli(["preflight"])
-        self.assertEqual(code, EXIT_ERROR, out)
-        lines = [ln for ln in out.splitlines() if "CODEX_API_KEY" in ln and "keep_env" in ln]
-        self.assertEqual(len(lines), 1, out)
-        self.assertIn("login", lines[0])
-        self.assertNotIn("planted-", out)
-        self.assertTrue(envs, out)
-        for env in envs:
-            self.assertNotIn("CODEX_API_KEY", env)
-            self.assertNotIn("OPENAI_API_KEY", env)
-            self.assertEqual(env.get("VAULT_TOKEN"), "planted-vault-value")
-
     def test_preflight_names_what_the_sessions_go_without(self):
-        """AC-5, AC-6"""
-        for name in [n for n in os.environ if credential_named(n)]:
-            del os.environ[name]  # the machine's own must not decide; RepoCase puts them back
+        """AC-5, AC-6; round 1 F1: the machine's own credential is not in the test's
+        environment, so the first preflight has nothing to name"""
+        self.assertNotIn(MACHINES, os.environ)
         os.environ.update(REVIEW_PLAIN="plain-value", ANTHROPIC_AUTH_TOKEN="kept-value")
         code, quiet = run_cli(["preflight"])
         self.assertEqual(code, EXIT_OK, quiet)
+        self.assertNotIn(MACHINES, quiet)
         asked = len(self.fake_calls("gh"))
         os.environ.update(GH_TOKEN="planted-gh-value", NPM_TOKEN="planted-npm-value")
         code, out = run_cli(["preflight"])
