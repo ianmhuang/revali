@@ -43,8 +43,9 @@ def imported(text):
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.ImportFrom):
             module = node.module or ""
-            if node.level == 1:
-                module = (prefix + module).rstrip(".")
+            if node.level:  # 1 is revali.engines, 2 is revali
+                package = "revali.engines" if node.level == 1 else "revali"
+                module = (package + "." + module).rstrip(".")
             names = [module + "." + alias.name for alias in node.names]
             if module.startswith(prefix):
                 names = [module]
@@ -69,7 +70,8 @@ class StandAlone(unittest.TestCase):
     def test_no_engine_uses_another_engines_code(self):
         for name in engines.ENGINES:
             for path, text in self.sources.items():
-                if belongs(path[len("engines/") : -len(".py")], name) and "engines/" in path:
+                folder, _, module = path[: -len(".py")].rpartition("/")
+                if folder == "engines" and belongs(module, name):
                     others = {m for m in imported(text) if m != "base" and not belongs(m, name)}
                     self.assertEqual(others, set(), path)
         self.assertEqual(imported(self.sources["engines/base.py"]), set())
@@ -80,6 +82,8 @@ class StandAlone(unittest.TestCase):
             ("from revali.engines.claude import x", {"claude"}),
             ("from . import claude", {"claude"}),
             ("from .claude import x", {"claude"}),
+            ("from ..engines import claude", {"claude"}),
+            ("from ..engines.claude import x", {"claude"}),
             ("import revali.engines.claude as c", {"claude"}),
             ("import xml.etree.ElementTree\nfrom revali.procs import run\nfrom .. import x", set()),
         ):

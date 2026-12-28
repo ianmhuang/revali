@@ -85,14 +85,14 @@ class ReviewerDiedTests(RepoCase):
         self.assertIn("returned invalid JSON (exit 2): error: unknown option --json-schema", out)
 
     def test_unimplemented_engine_stops_in_preflight(self):
-        cfg = self.read("revali.toml").replace("[validate]\n", '[validate]\nengine = "codex"\n')
-        self.write("revali.toml", cfg + '\n[engines.codex]\ntiers = ["mini", "max"]\n')
-        self.commit_all("codex")
+        cfg = self.read("revali.toml").replace("[validate]\n", '[validate]\nengine = "nosuch"\n')
+        self.write("revali.toml", cfg + '\n[engines.nosuch]\ntiers = ["mini", "max"]\n')
+        self.commit_all("nosuch")
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertRegex(
             out,
-            r"validate\.engine: engine 'codex' is not implemented \(available: [^)]*\bclaude\b",
+            r"validate\.engine: engine 'nosuch' is not implemented \(available: [^)]*\bclaude\b",
         )
         self.assertFalse(any(c["argv"][:2] == ["pr", "create"] for c in self.fake_calls("gh")))
         self.assertEqual(self.fake_calls("claude"), [])

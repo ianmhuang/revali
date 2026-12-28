@@ -128,10 +128,10 @@ class EngineAndPathChecks(unittest.TestCase):
 
     def test_unknown_engine_lists_available(self):
         with self.assertRaises(ConfigError) as cm:
-            parse_project_config(MINIMAL + '\n[validate]\nengine = "codex"\n')
+            parse_project_config(MINIMAL + '\n[validate]\nengine = "nosuch"\n')
         self.assertTrue(
             any(
-                re.search(r"validate\.engine 'codex' is unknown \(available: [^)]*\bclaude\b", p)
+                re.search(r"validate\.engine 'nosuch' is unknown \(available: [^)]*\bclaude\b", p)
                 for p in cm.exception.problems
             )
         )

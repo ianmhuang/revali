@@ -14,14 +14,15 @@ Things a linter cannot check; formatting is not listed.
   an `agy` flag; no code outside `agy.py`, `agy_hook.py`, the two lines of
   [revali/engines/__init__.py](revali/engines/__init__.py) that register it, the
   `[engines.agy]` table, the agy stub and their tests names agy, so removing them leaves the
-  rest running; what more than one engine does the same way is in
-  [revali/engines/base.py](revali/engines/base.py), and no engine module imports another's);
-  author tools are one table, `AUTHOR_TOOLS` in
+  rest running; `codex.py` beside them stands in the same way for
+  `codex`, with its two lines, its table, its stub and its test file; what more than one engine
+  does the same way is in [revali/engines/base.py](revali/engines/base.py), and no engine module
+  imports another's); author tools are one table, `AUTHOR_TOOLS` in
   [revali/project_init.py](revali/project_init.py): the `agy` row there, its template
   [templates/GEMINI-snippet.md](templates/GEMINI-snippet.md) and their tests are the other
   places that name agy, and
   removing them leaves `revali init` running for the other tools; every
-  external executable revali starts on the host (git, gh, claude, agy, wsl, ssh, scp) is
+  external executable revali starts on the host (git, gh, claude, agy, codex, wsl, ssh, scp) is
   resolved by `procs.resolve` so tests can replace it with
   `REVALI_<NAME>_CMD`. The exceptions are `taskkill` on Windows, the platform
   shell that runs the configured command lines, and the Python interpreter

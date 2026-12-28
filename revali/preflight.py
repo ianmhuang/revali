@@ -34,7 +34,7 @@ from revali.config import (
 from revali.procs import ProcError, ProcTimeout, run_shell
 from revali.runners import wants_files
 from revali.secretscan import format_hits, scan_diff
-from revali.state import RunLog, review_dir
+from revali.state import RunLog, owner_alive, read_tree_lock, review_dir, tree_lock_path
 
 DISABLE_ENV = "REVALI_DISABLE"
 
@@ -144,8 +144,9 @@ def check_engines(cfg: Config) -> List[str]:
 def session_scope_problems(ctx: Context) -> List[str]:
     """What the sessions' scope needs before anything is pushed: the user checklist the
     configuration names exists (the user's review rules reach the Reviewer only through it
-    when the sessions skip the user's own settings), and each engine's own check of what a
-    session would lose. An engine's notes go to ctx.notes."""
+    when the sessions skip the user's own settings), each engine's own check of what a
+    session would lose, and, last, its try of the limits a session relies on. An engine's
+    notes go to ctx.notes."""
     from revali import engines  # local: engines imports Stop from this module
 
     problems: List[str] = []
@@ -180,6 +181,19 @@ def session_scope_problems(ctx: Context) -> List[str]:
         for line, lines in [(p, problems) for p in found] + [(n, ctx.notes) for n in notes]:
             if line not in lines:
                 lines.append(line)
+    if problems:
+        return problems
+    # a run holds the lock itself by now, so this is `preflight` beside a run: a file written
+    # into the tree could end up among those the run takes for its reviewer's
+    busy = owner_alive(read_tree_lock(tree_lock_path(ctx.repo_root, ctx.cfg.paths.state_dir)))
+    for role, writable in (("review", [ctx.cfg.project.test_dir]), ("validate", [])):
+        engine = engines.for_role(ctx.cfg, role)
+        if engine.tries_in_tree and busy not in (None, os.getpid()):
+            note = "%s's sandbox was not tried: a revali run (pid %d) is working in this tree"
+            ctx.notes.append(note % (engine.name, busy))
+            break
+        found = engine.isolation_problems(ctx.repo_root, writable, ctx.cfg.review.user_context)
+        problems.extend(p for p in found if p not in problems)
     return problems
 
 

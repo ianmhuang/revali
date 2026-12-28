@@ -261,19 +261,19 @@ class AC4Engines(unittest.TestCase):
     def test_unknown_engine_lists_available(self):
         for role in ("review", "validate"):
             problems = _problems(
-                parse_project_config, MINIMAL + '\n[%s]\nengine = "codex"\n' % role
+                parse_project_config, MINIMAL + '\n[%s]\nengine = "nosuch"\n' % role
             )
-            hits = [p for p in problems if "codex" in p]
+            hits = [p for p in problems if "nosuch" in p]
             self.assertTrue(hits, problems)
             self.assertIn("claude", hits[0])
 
     def test_engine_must_name_a_table(self):
         text = (
-            MINIMAL + '\n[engines.codex]\ntiers = ["mini", "max"]\n[validate]\nengine = "codex"\n'
+            MINIMAL + '\n[engines.nosuch]\ntiers = ["mini", "max"]\n[validate]\nengine = "nosuch"\n'
         )
         cfg = parse_project_config(text)
-        self.assertEqual(cfg.validate.engine, "codex")
-        self.assertEqual(cfg.engines["codex"].tiers, ["mini", "max"])
+        self.assertEqual(cfg.validate.engine, "nosuch")
+        self.assertEqual(cfg.engines["nosuch"].tiers, ["mini", "max"])
         self.assertEqual(cfg.review.engine, "claude")
 
 

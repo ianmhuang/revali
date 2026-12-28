@@ -18,16 +18,17 @@ Reviewer's test files, the `[validate] guard_tests` files that ran with them, th
 step's command and output, the rerun on the base
 tip and the other platforms' outcomes, and reads the repository read-only, but gets
 neither the Developer's session nor the Reviewer's. None of these sessions loads the
-user's own settings or instructions (Claude Code's, or agy's `~/.gemini/GEMINI.md`) unless
+user's own settings or instructions (Claude Code's, agy's `~/.gemini/GEMINI.md`,
+or Codex's `~/.codex/AGENTS.md`) unless
 `[review] user_context` says so ([configuration.md](configuration.md)); the user's review
 rules reach the Reviewer as the user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
 Developer) and by vendor: the engine seam lets the Reviewer and the diagnosis run on
-another vendor's models (`claude` and `agy` exist today). Fresh context removes the author's bias toward
-its own change; it does not remove blind spots the models share, which is
-why `revali stats` tracks the first-try pass rate (branches that reached
-`ready_to_merge` with no fix cycle). A branch counts once per PR, by its last recorded
-stop: `ready_to_merge` or `merged`.
+another vendor's models (`claude`, `agy` and `codex` exist today). Fresh context
+removes the author's bias toward its own change; it does not remove blind spots the
+models share, which is why `revali stats` tracks the first-try pass rate (branches that
+reached `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last
+recorded stop: `ready_to_merge` or `merged`.
 
 `revali stats --by month` (or `--by version`, the revali version) shows whether that rate
 moves: one row per group, oldest first, with a branch in the group of its first history row.
@@ -371,7 +372,8 @@ describes the agy Reviewer as the fallback when Claude is not available). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.
-Only the claude engine recognises a limit and an overload. A Reviewer session on agy that
+The claude and codex engines recognise a limit and an overload; a codex session that Codex
+moves to another model is stopped too, with the same advice. A Reviewer session on agy that
 fails for one of them ends the run with exit 1 and the line of any failed agy session,
 `reviewer session failed (exit <n>): <agy's error>; raw output saved to <path>`, without
 that advice. An agy diagnosis that fails so leaves the validation result as it is, and its

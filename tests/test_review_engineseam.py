@@ -193,9 +193,9 @@ class AC3Registry(unittest.TestCase):
         self.assertEqual(eng.name, "claude")
         self.assertEqual(eng.tiers, ["haiku", "sonnet", "opus", "fable"])
         with self.assertRaises(ConfigError) as cm:
-            get_engine("codex", EngineCfg(name="codex", tiers=["mini", "max"]))
+            get_engine("nosuch", EngineCfg(name="nosuch", tiers=["mini", "max"]))
         msg = cm.exception.problems[0]
-        self.assertIn("codex", msg)
+        self.assertIn("nosuch", msg)
         self.assertRegex(msg, r"available: [^)]*\bclaude\b")
         # for_role picks the engine named in [review] / [validate]
         from revali.config import parse_project_config
@@ -210,17 +210,17 @@ class AC3UnimplementedEngineIsAConfigError(RepoCase):
     """An [engines.<name>] table without an implementation passes config parsing; it must
     still be a config error, reported before anything leaves the machine."""
 
-    def name_codex_for_review(self):
-        cfg = self.read("revali.toml").replace("[review]\n", '[review]\nengine = "codex"\n')
-        self.write("revali.toml", cfg + '\n[engines.codex]\ntiers = ["mini", "max"]\n')
-        self.commit_all("codex")
+    def name_nosuch_for_review(self):
+        cfg = self.read("revali.toml").replace("[review]\n", '[review]\nengine = "nosuch"\n')
+        self.write("revali.toml", cfg + '\n[engines.nosuch]\ntiers = ["mini", "max"]\n')
+        self.commit_all("nosuch")
 
     def test_run_stops_before_push_and_pr(self):
-        self.name_codex_for_review()
+        self.name_nosuch_for_review()
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertRegex(
-            out, r"review\.engine: engine 'codex' is not implemented \(available: [^)]*\bclaude\b"
+            out, r"review\.engine: engine 'nosuch' is not implemented \(available: [^)]*\bclaude\b"
         )
         self.assertNotIn("Traceback", out)
         self.assertEqual(self.fake_calls("claude"), [])
@@ -231,10 +231,10 @@ class AC3UnimplementedEngineIsAConfigError(RepoCase):
         self.assertIn("not implemented", state.message)
 
     def test_preflight_command_reports_it(self):
-        self.name_codex_for_review()
+        self.name_nosuch_for_review()
         code, out = run_cli(["preflight"])
         self.assertEqual(code, EXIT_ERROR, out)
-        self.assertRegex(out, r"engine 'codex' is not implemented \(available: [^)]*\bclaude\b")
+        self.assertRegex(out, r"engine 'nosuch' is not implemented \(available: [^)]*\bclaude\b")
 
 
 if __name__ == "__main__":

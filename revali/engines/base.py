@@ -146,7 +146,8 @@ class EngineRequest:
     # project's only; the default is the behaviour of a caller that does not say
     cache_ttl: str = "default"  # "5m" = ask for the 5-minute prompt cache; "default" = add
     # nothing, the engine and the environment choose
-    budget_tokens: int = 0  # 0 = none; an engine with `token_budget` stops the session past it
+    budget_tokens: int = 0  # 0 = none; an engine with `token_budget` stops the session past
+    # it, or, when its CLI tells the tokens at the end only, says that it went over
 
 
 @dataclass
@@ -228,7 +229,7 @@ def session_ended(request: EngineRequest, name: str, exc: Exception, tokens: int
 
 
 def query_failure(res: Result) -> str:
-    """Why a short question to a CLI, its models for instance, failed, on one line."""
+    """Why a short question to a CLI (its models, its features) failed, on one line."""
     lines = (res.stderr.strip() or res.stdout.strip()).splitlines()
     return "exit %d: %s" % (res.returncode, lines[0][:200] if lines else "no output")
 
@@ -239,6 +240,7 @@ class Engine:
     token_budget = False  # True: honours EngineRequest.budget_tokens
     priced = True  # False: reports tokens, never money; a role on it needs budget_tokens
     efforts: Tuple[str, ...] = ()  # the effort levels its CLI takes
+    tries_in_tree = False  # True: `isolation_problems` writes into the working tree for a moment
     co_author = ""  # `Name <address>` for the Co-Authored-By trailer of the reviewer's test
     # commit; "" = none
 
@@ -267,6 +269,12 @@ class Engine:
         its resolved effort, its fallback model and its cache TTL. Nothing for the base
         engine."""
         return [], []
+
+    def isolation_problems(self, root: str, writable: List[str], user_context: bool) -> List[str]:
+        """What does not hold of the limits a session on `root` that may write `writable`
+        relies on, found by trying them; for an engine whose CLI, not revali, enforces them.
+        Nothing for the base engine."""
+        return []
 
     def no_effect_notes(self, role: str, model: str, fallback: str, cache_ttl: str) -> List[str]:
         """Notes for `session_problems` of an engine whose CLI has neither a cache TTL to set

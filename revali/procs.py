@@ -76,12 +76,14 @@ def resolve(name: str) -> list:
 
 
 def child_env(extra: Optional[dict] = None) -> dict:
+    """revali's environment for a child, with `extra` on top; a value of None takes the name
+    out."""
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
     if extra:
         env.update(extra)
-    return env
+    return {name: value for name, value in env.items() if value is not None}
 
 
 def _no_window() -> dict:

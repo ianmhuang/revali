@@ -280,6 +280,9 @@ class OneTable(InitCase):
                         # a project's entry file
                         text = text.replace('(".gemini", "GEMINI.md")', "")
                         text = text.replace("the user's GEMINI.md", "")
+                    if name == "AGENTS.md" and fname == "codex.py":
+                        # what must not be in revali's own Codex home, not a project's file
+                        text = text.replace('("AGENTS.override.md", "AGENTS.md")', "")
                     with self.subTest(file=path, name=name):
                         self.assertNotIn(name, text)
 
