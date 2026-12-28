@@ -185,7 +185,9 @@ class ReadmeTable(Needles):
         self.assertIn("`revali init --author claude`", claude)
         self.all_in(("`revali init --author agy`", "`revali run --foreground`"), agy)
         self.assertLessEqual({"claude", "agy"}, set(AUTHOR_TOOLS))
-        self.assertEqual(codex, "not tried yet")
+        # feature/codex-developer AC-4: what was tried, and that it is no more than that
+        self.all_in(("tried on Windows only", "two headless and one interactive"), codex)
+        self.assertIn("`revali init --author codex`", codex)
 
     def test_the_reviewer_row(self):
         name, claude, agy, codex = self.rows[1]

@@ -282,7 +282,8 @@ class ToolsInNextSteps(InitCase):
     def test_the_default(self):
         steps = self.steps(["init"])
         self.assertIn("author tools set up: claude (CLAUDE.md);", steps)
-        self.assertIn("run init again with --author <tool> (known: claude, agy, codex)", steps)
+        known = ", ".join(project_init.AUTHOR_TOOLS)
+        self.assertIn("run init again with --author <tool> (known: %s)" % known, steps)
 
     def test_chosen_tools(self):
         self.assertIn(
@@ -364,6 +365,19 @@ class NeutralText(unittest.TestCase):
         self.assertEqual(len(description), 1, front)
         self.assertIn("/revali", description[0])
         self.assertIn("in other words", description[0])
+
+    def test_low_findings_without_a_hint(self):
+        # feature/codex-developer AC-9: a session told to fix what the review finds reported
+        # the branch ready with two low findings open
+        text = template_path_text("skill", "SKILL.md")
+        start = text.index('- `0`: report "ready to merge"')
+        ready = " ".join(text[start : text.index("\nDo not edit files under", start)].split())
+        self.assertIn(
+            "With low findings and no `hint:` line, name each one to the user; when the user has "
+            "authorized fixing what the review finds, fix them in the same PR and run again "
+            "before you report the branch ready.",
+            ready,
+        )
 
     def test_agents_block_names_the_trigger(self):
         flat = " ".join(snippet_block("AGENTS-snippet.md").split())

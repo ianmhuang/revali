@@ -15,11 +15,11 @@ the existing suite, and the merge waits for the result. Three roles take part.
   test, or the environment is at fault, and whether the branch or the base
   introduced it; a bug the base already had gets a GitHub issue.
 
-**Claude Code, agy and Codex.** Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either role; Codex (the Codex CLI, GPT models) as the Reviewer and the diagnosis.
+**Claude Code, agy and Codex.** Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either role; Codex (the Codex CLI, GPT models) as the Reviewer and the diagnosis, and tried as the Developer on Windows.
 
 | | Claude Code | agy | Codex |
 |---|---|---|---|
-| Developer: writes the code, starts `/revali` | yes; `revali init --author claude` | yes; `revali init --author agy`; it runs `revali run --foreground`, as agy on Windows ends the detached run ([docs/workflow.md](docs/workflow.md#installing-revali)) | not tried yet |
+| Developer: writes the code, starts `/revali` | yes; `revali init --author claude` | yes; `revali init --author agy`; it runs `revali run --foreground`, as agy on Windows ends the detached run ([docs/workflow.md](docs/workflow.md#installing-revali)) | tried on Windows only: three small changes reached READY TO MERGE, two headless and one interactive; `revali init --author codex`; it asks you before a command that has to leave its sandbox ([docs/workflow.md](docs/workflow.md#installing-revali)) |
 | Reviewer and diagnosis (`[review]` and `[validate] engine`) | yes; `"claude"`, the default | yes, as the fallback when Claude is not available: it caught fewer known bugs ([the comparison](docs/configuration.md)); `"agy"`, logged in once (checked on Windows and Linux, not on macOS) and with `budget_tokens` set ([docs/configuration.md](docs/configuration.md)) | yes, not yet compared with a Claude Reviewer; `"codex"`, logged in once with a ChatGPT account (sessions run on Windows only so far; its sandbox also checked in WSL, not on macOS) and with `budget_tokens` set ([docs/configuration.md](docs/configuration.md)) |
 | An API key when the usage limit is hit | yes, off by default; a project switches it on in its own `.git/revali.toml` (`[engines.claude] api_key_env`) | no | no; a session never gets one |
 
@@ -135,7 +135,7 @@ has the record); revali reviews its own changes on this public one.
 ## Usage
 
 ```
-python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (--author agy: GEMINI.md; the CLAUDE.md block for claude, which is the default when not run in a terminal; without --author init asks in a terminal), ignore the state directory in .gitignore
+python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (--author agy: GEMINI.md; codex needs none; the CLAUDE.md block for claude, which is the default when not run in a terminal; without --author init asks in a terminal), ignore the state directory in .gitignore
 python <revali dir>/revali.py preflight [--base <b>]   # checks only (no lint, no sandbox probe, no baseline); fetches the base, commits and pushes nothing
 python <revali dir>/revali.py run [--base <b>] [--reviewer-model <m>]   # detached (<m>: this run's reviewer); then:
 python <revali dir>/revali.py wait --timeout 9m        # repeat until it returns other than 4; --branch <b> for another branch's run
