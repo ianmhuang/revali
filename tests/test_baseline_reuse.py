@@ -6,9 +6,10 @@ import types
 import unittest
 
 from revali import EXIT_ACTION, EXIT_OK
+from revali.config import UserConfig, load_project_config
 from revali.state import State
 from revali.validate import baseline_reusable
-from tests.helpers import RepoCase, approve_response, claude_entry, git, run_cli
+from tests.helpers import ROOT, RepoCase, approve_response, claude_entry, git, run_cli
 
 REVALI_LOG = ".revali/feature__mul/logs/revali.log"
 NOTE = "existing suite not rerun"
@@ -157,6 +158,13 @@ class Decision(RepoCase):
     def test_config_off_does_not(self):
         st = self.state_at_head()
         self.assertEqual(baseline_reusable(self.ctx(reuse=False), st), "")
+
+
+class OwnConfig(unittest.TestCase):
+    def test_revali_runs_its_own_suite_in_every_validation(self):
+        """Tests here read every file under tests/, so a reviewer test file can break one."""
+        cfg = load_project_config(ROOT, UserConfig(), local=False)
+        self.assertFalse(cfg.validate.reuse_baseline)
 
 
 if __name__ == "__main__":
