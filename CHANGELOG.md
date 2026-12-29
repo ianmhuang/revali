@@ -12,9 +12,9 @@ need (PR #180 to #184).
 
 Added:
 - `engine = "codex"` for `[review]`, `[validate]` or both (#181), with its table
-  `[engines.codex]`. It runs on a ChatGPT login of revali's own, never on an API key, needs
-  `budget_tokens`, and Codex's own sandbox limits what a session reads and writes: preflight
-  tries that sandbox before anything is pushed. Claude stays the default.
+  `[engines.codex]`. It runs on a ChatGPT login, by default one of revali's own, never on an
+  API key, needs `budget_tokens`, and Codex's own sandbox limits what a session reads and
+  writes: preflight tries that sandbox before anything is pushed. Claude stays the default.
 - `revali init --author codex` (#183). Codex reads `AGENTS.md` itself, so init writes no entry
   file for it; docs/workflow.md says how to link the skill and which commands ask for the
   user's approval.
