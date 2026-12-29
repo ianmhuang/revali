@@ -53,15 +53,16 @@ on this public one.
 - Python 3.11+ (standard library only; where Python 3 is only `python3`, type `python3` for
   `python` in the commands below), git, and the GitHub CLI after `gh auth login`
 - The command line tool of the Developer, and the CLI for the engine the project configures for
-  the review and the diagnosis, both on PATH and logged in. Reviewing or diagnosing with agy or
-  Codex also needs `budget_tokens` ([docs/configuration.md](docs/configuration.md)); writing the
-  code with them does not:
+  the review and the diagnosis, both on PATH and logged in:
 
-| | As the Developer | As the Reviewer and diagnosis |
-|---|---|---|
-| Claude Code (`claude`) | yes | yes, the default |
-| Antigravity CLI (`agy`, Gemini models) | yes | yes, as the fallback when Claude is not available: it caught fewer known bugs |
-| Codex CLI (`codex`, GPT models) | tried on Windows only | yes, not yet compared with a Claude Reviewer |
+  | | As the Developer | As the Reviewer and diagnosis |
+  |---|---|---|
+  | Claude Code (`claude`) | yes | yes, the default |
+  | Antigravity CLI (`agy`, Gemini models) | yes | yes, as the fallback when Claude is not available: it caught fewer known bugs |
+  | Codex CLI (`codex`, GPT models) | tried on Windows only | yes, not yet compared with a Claude Reviewer |
+
+  Reviewing or diagnosing with agy or Codex also needs `budget_tokens`
+  ([docs/configuration.md](docs/configuration.md)).
 
 - A place to run the tests: WSL on a Windows host (`runner = "wsl"`, the default), another
   machine over ssh (`runner = "ssh"`), or a local git worktree (`runner = "local"`), which gives
