@@ -4,6 +4,53 @@ One section per release, newest first, dated by its tag. A section is written wh
 release is made ([docs/releasing.md](docs/releasing.md)); changes merged since the newest
 section are not listed until then.
 
+## 2.1.0 - 2026-12-29
+
+Codex, OpenAI's CLI with GPT models, can be the Developer, the Reviewer and the diagnosis,
+and a session no longer gets the credentials in revali's environment that its engine does not
+need (PR #180 to #184).
+
+Added:
+- `engine = "codex"` for `[review]`, `[validate]` or both (#181), with its table
+  `[engines.codex]`. It runs on a ChatGPT login of revali's own, never on an API key, needs
+  `budget_tokens`, and Codex's own sandbox limits what a session reads and writes: preflight
+  tries that sandbox before anything is pushed. Claude stays the default.
+- `revali init --author codex` (#183). Codex reads `AGENTS.md` itself, so init writes no entry
+  file for it; docs/workflow.md says how to link the skill and which commands ask for the
+  user's approval.
+- `[engines.<name>] keep_env` (#182), a list that is empty by default: variables that engine's
+  sessions get although their names say they hold a credential.
+
+Changed:
+- Reviewer and diagnosis sessions do not get a variable whose name has a part such as TOKEN,
+  KEY, SECRET or PASSWORD, `GH_TOKEN` for example (#182). Claude keeps the ones that start with
+  `ANTHROPIC_`, `CLAUDE_CODE_` or `AWS_`, and `GOOGLE_APPLICATION_CREDENTIALS`. Preflight names
+  what it takes out, never a value. revali's own `git` and `gh` and the sandbox keep theirs.
+- skill/SKILL.md: a branch that passed with low findings and no `hint:` line has each of them
+  named to the user, and fixed first when the user has authorized fixing (#183).
+
+Upgrading from 2.0.0:
+- Most setups have nothing to change. Who signs Claude Code in through a variable the rule
+  takes out, such as Azure's `AZURE_CLIENT_SECRET`, lists it in `[engines.claude] keep_env`.
+- PROMPT_VERSION (30) and STATE_VERSION (13) are the same.
+
+Inside revali only: #180 (what the engines share is written once) and #184 (revali's validation
+of its own changes always runs the whole suite).
+
+Known issues:
+- Codex as the Reviewer has not been compared with Claude yet. Its sessions have run on Windows
+  only; its sandbox was also checked in WSL, not on macOS. As the Developer it was tried on
+  Windows only, with one model and three small changes.
+- Codex's messages for a used-up limit and a model at capacity are recognised by the words in
+  the source of Codex 0.179.0 and have not been met in a real session.
+- The rule on credentials goes by the variable's name: one under another name, or inside a value
+  such as a URL with a password, still reaches a session.
+- The line an agy Reviewer's finding names can be one off (see 2.0.0).
+- agy's login has been checked on Windows and Linux only. On macOS preflight may find no
+  login and then stops before anything is pushed.
+- Moving `selfcheck.md` out of the repository keeps it only from tools that read the working
+  tree: a Reviewer session that reads a file outside the repository could still read it.
+
 ## 2.0.0 - 2026-12-27
 
 Not compatible with 1.2.0: `api_key_env` is refused in `~/.revali/config.toml` and in a

@@ -15,6 +15,7 @@ ROOT = os.path.dirname(HERE)
 
 HEADING = re.compile(r"^## (\d+)\.(\d+)\.(\d+) - (\d{4})-(\d{2})-(\d{2})$")
 RELEASED = (
+    ("2.1.0", "2026-12-29"),
     ("2.0.0", "2026-12-27"),
     ("1.2.0", "2026-12-18"),
     ("1.1.0", "2026-12-16"),
@@ -307,6 +308,16 @@ class Changelog(unittest.TestCase):
                 "#176",
                 "#177",
                 "#178",
+                "Upgrading",
+                "Known issues",
+            ),
+            "2.1.0": (
+                "PR #180 to #184",
+                "#180",
+                "#181",
+                "#182",
+                "#183",
+                "#184",
                 "Upgrading",
                 "Known issues",
             ),

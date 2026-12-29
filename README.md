@@ -5,8 +5,8 @@ GitHub repositories. An independent AI session reviews the branch against its
 acceptance criteria and writes the acceptance tests, a sandbox runs them with
 the existing suite, and the merge waits for the result. Three roles take part.
 
-- **Developer**: the authoring session (Claude Code, agy, or you). Writes the acceptance criteria before
-  the code, gets them approved and implements; the user then asks for the review (`/revali`).
+- **Developer**: the authoring session (Claude Code, agy, Codex, or you). Writes the acceptance criteria
+  before the code, gets them approved and implements; the user then asks for the review (`/revali`).
 - **Reviewer**: an independent headless session revali spawns. Reviews the diff against the acceptance
   criteria and writes the acceptance tests. It does not run them.
 - **Validator**: a sandbox run of the existing suite plus the Reviewer's
@@ -114,7 +114,7 @@ Three user actions (approve the AC, `/revali`, `revali merge`) are the gates; ev
 Exit codes: `0` done / ready to merge, `1` pipeline error (not a verdict), `2` the Developer must act (fix, rebase, answer a
 question), `3` a human must decide, `4` (`wait` only) still running.
 
-Status: package version 2.0.0; [CHANGELOG.md](CHANGELOG.md) lists what each release contains. Verified end to end on a
+Status: package version 2.1.0; [CHANGELOG.md](CHANGELOG.md) lists what each release contains. Verified end to end on a
 private GitHub repository with real Reviewer sessions and real WSL and ssh sandboxes ([docs/sandbox.md](docs/sandbox.md)
 has the record); revali reviews its own changes on this public one.
 
