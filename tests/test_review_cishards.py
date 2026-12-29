@@ -27,7 +27,7 @@ WORKFLOW = os.path.join(ROOT, ".github", "workflows", "test.yml")
 RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 VAR = "RUN_PARALLEL_SHARD"
 RAN_DIR = "CISHARDS_RAN"
-SUITE = "python tests/run_parallel.py"  # README's Development line, AC-3
+SUITE = "python tests/run_parallel.py"  # docs/development.md's first line, AC-3
 PINNING = (  # the modules that pin the workflow's legs
     "tests.test_ci_workflow",
     "tests.test_review_ciworkflow",
@@ -390,12 +390,13 @@ class Wiring(unittest.TestCase):
             len(self.wf.legs), 15
         )  # ci-windows-8-shards AC-6 (author's change): was 13
         self.assertEqual(self.shard_values(self.ubuntu), ["1/2", "2/2", "1/2", "2/2"])
-        # the suite step is README's command, on every leg; a failing shard fails the run
+        # the suite step is docs/development.md's command, on every leg; a failing shard fails
+        # the run
         suite = self.wf.suite_steps()
         self.assertEqual(len(suite), 1, "one suite step")
         self.assertNotIn("if", suite[0])
         self.assertNotIn("if", self.wf.scalars)
-        self.assertRegex(read("README.md"), r"(?m)^%s\s+#" % re.escape(SUITE))
+        self.assertRegex(read("docs", "development.md"), r"(?m)^%s\s+#" % re.escape(SUITE))
         code = "\n".join(self.wf.lines)
         self.assertNotIn("continue-on-error", code)
         self.assertNotIn("exclude:", code)

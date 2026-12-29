@@ -10,30 +10,39 @@ from revali import VERSION
 from tests.helpers import ROOT
 
 
-def readme():
-    with open(os.path.join(ROOT, "README.md"), "r", encoding="utf-8", newline="") as fh:
+def page(*parts):
+    with open(os.path.join(ROOT, *parts), "r", encoding="utf-8", newline="") as fh:
         return fh.read()
 
 
+def readme():
+    return page("README.md")
+
+
+def overview():
+    """Where the role table and the detailed diagram are since docs/readme-front-page."""
+    return page("docs", "overview.md")
+
+
 class WhySeparateSessions(unittest.TestCase):
-    def setUp(self):
-        self.text = readme()
+    """docs/workflow.md holds the full text; the README's short version of it is gone since
+    docs/readme-front-page, and docs/overview.md links here."""
 
     def paragraph(self):
-        m = re.search(r"\*\*Why separate sessions\.?\*\*(.*?)\n\n", self.text, flags=re.S)
-        self.assertIsNotNone(m, "README has no 'Why separate sessions' paragraph")
-        return m.group(0)
+        text = page("docs", "workflow.md")
+        return text.split("\n## Why separate sessions\n", 1)[1].split("\n## ", 1)[0]
 
-    def test_paragraph_follows_the_three_role_definitions(self):
-        text = self.text
+    def test_the_link_follows_the_three_role_definitions(self):
+        text = overview()
         roles = [
             text.index("**Developer**"),
             text.index("**Reviewer**"),
             text.index("**Validator**"),
         ]
-        why = text.index("**Why separate sessions")
+        why = text.index("(workflow.md#why-separate-sessions)")
         self.assertGreater(why, max(roles))
         self.assertLess(why, text.index("```mermaid"))
+        self.assertIn("nobody grades their own work", " ".join(readme().split()))
 
     def test_paragraph_covers_the_four_points(self):
         p = self.paragraph().lower()
@@ -120,7 +129,7 @@ class StatusLine(unittest.TestCase):
 
 class RoleTable(unittest.TestCase):
     def setUp(self):
-        self.text = readme()
+        self.text = overview()
         header = table_row(self.text, "Role")
         self.assertIsNotNone(header, "role table header not found")
         self.reads = header.index("Reads")
@@ -157,7 +166,7 @@ class RoleTable(unittest.TestCase):
 
 class NoteUnderDiagram(unittest.TestCase):
     def test_baseline_and_sandbox_failure_note_sits_between_diagram_and_table(self):
-        text = readme()
+        text = overview()
         end_of_diagram = text.index("```", text.index("```mermaid") + 10)
         table_start = text.index("| Role |")
         note = " ".join(text[end_of_diagram:table_start].split())  # the note wraps across lines

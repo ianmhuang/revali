@@ -105,13 +105,15 @@ class Pairing(unittest.TestCase):
             with self.subTest(part=part):
                 self.assertIn(part, text)
 
-    def test_the_readme_calls_agy_the_fallback(self):
-        rows = [ln for ln in raw("README.md").splitlines() if ln.startswith("| Reviewer and")]
+    def test_the_overview_calls_agy_the_fallback(self):
+        rows = [
+            ln for ln in raw("docs", "overview.md").splitlines() if ln.startswith("| Reviewer and")
+        ]
         self.assertEqual(len(rows), 1)
         claude, agy, _ = [c.strip() for c in rows[0].strip("|").split("|")][1:]
         self.assertIn("the default", claude)
         self.assertIn("as the fallback when Claude is not available", agy)
-        self.assertIn("(docs/configuration.md)", agy)
+        self.assertIn("(configuration.md)", agy)
 
     def test_the_bench_readme_says_which_wordings_count(self):
         text = flat(raw("bench", "README.md"))
@@ -147,11 +149,10 @@ class Readme(unittest.TestCase):
     """AC-5, AC-6"""
 
     def setUp(self):
-        self.text = raw("README.md")
-        self.flat = flat(self.text)
+        self.text = raw("docs", "overview.md")
 
     def rows(self):
-        table = self.text.split("**What it does.**", 1)[1].split("**Why separate sessions.**")[0]
+        table = h2(self.text, "What it does")
         return [line for line in table.splitlines() if line.startswith("| ")]
 
     def test_two_new_rows(self):
@@ -161,23 +162,21 @@ class Readme(unittest.TestCase):
         self.assertEqual(len(engine), 1, rows)
         self.assertEqual(len(key), 1, rows)
         for row in engine + key:
-            self.assertTrue(
-                row.rstrip().endswith("[docs/configuration.md](docs/configuration.md) |")
-            )
+            self.assertTrue(row.rstrip().endswith("[docs/configuration.md](configuration.md) |"))
         self.assertIn("Gemini", engine[0])
         self.assertIn("tokens", engine[0])
         for words in ("claude engine only", "off by default", "Console organization"):
             self.assertIn(words, key[0])
 
     def test_requirements_name_either_cli(self):
-        section = flat(h2(self.text, "Requirements"))
+        section = flat(h2(raw("README.md"), "Requirements"))
         self.assertNotIn("- Claude Code CLI on PATH (`claude`), for the reviewer", section)
         self.assertIn("`claude`", section)
         self.assertIn("`agy`", section)
         self.assertIn("for the engine the project configures", section)
 
     def test_what_a_run_does_names_no_engine_flag(self):
-        section = flat(h2(self.text, "Usage"))
+        section = flat(raw("docs", "commands.md"))
         self.assertNotIn("claude -p", section)
 
     def test_the_sequence_diagram_names_the_engine(self):

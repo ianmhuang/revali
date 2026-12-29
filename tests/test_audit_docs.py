@@ -17,7 +17,7 @@ class DiagnosisInput(unittest.TestCase):
     """AC-1"""
 
     def test_readme_and_workflow(self):
-        for rel in ("README.md", "docs/workflow.md"):
+        for rel in ("docs/workflow.md",):
             with self.subTest(rel=rel):
                 doc = text(rel)
                 self.assertNotIn("sees only the failure output", doc)
@@ -32,10 +32,6 @@ class DiagnosisInput(unittest.TestCase):
                     self.assertIn(phrase, doc)
         self.assertIn(
             "the rerun on the base tip and the other platforms' outcomes", text("docs/workflow.md")
-        )
-        self.assertIn(
-            "the failing step's output, the base rerun and the other platforms' outcomes",
-            text("README.md"),
         )
 
 

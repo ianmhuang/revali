@@ -138,7 +138,7 @@ class AuditLows(unittest.TestCase):
     """AC-5"""
 
     def test_readme_tools_need_a_budget(self):
-        lines = raw("README.md").split("\n")
+        lines = raw("docs", "development.md").split("\n")
         for tool in (
             "python tools/review_bench.py --dry-run",
             "python tools/doc_audit.py --dry-run",

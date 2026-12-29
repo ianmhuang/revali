@@ -189,7 +189,7 @@ class ThisRepository(unittest.TestCase):
         names = subcommands()
         self.assertIn("run", names)
         self.assertIn("merge", names)
-        usage = usage_block(read("README.md"))
+        usage = usage_block(read("docs/commands.md"))
         # the command as a token of its own: `--version` is a flag and `<branch>` an argument
         missing = [
             n for n in names if not re.search(r"(?<![^\s|])%s(?![^\s|])" % re.escape(n), usage)

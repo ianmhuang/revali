@@ -438,9 +438,9 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn("tests/test_changelog.py", audit)
         page = unwrap(read("docs/releasing.md"))
         self.assertTrue(page.startswith("# Releasing At every third release, every document"))
-        readme = read("README.md")
-        self.assertIn("An audit of every document against the code every third release", readme)
-        self.assertNotIn("against the code before a release", readme)
+        overview = read("docs/overview.md")
+        self.assertIn("An audit of every document against the code every third release", overview)
+        self.assertNotIn("against the code before a release", overview)
 
 
 class BumpPlaces(unittest.TestCase):

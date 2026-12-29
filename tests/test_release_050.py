@@ -130,7 +130,9 @@ class InitDocuments(unittest.TestCase):
 
     def test_readme_init_line(self):
         line = next(
-            ln for ln in raw("README.md").splitlines() if "revali.py init " in ln and "#" in ln
+            ln
+            for ln in raw("docs", "commands.md").splitlines()
+            if "revali.py init " in ln and "#" in ln
         )
         for needle in ("missing", "CLAUDE.md block", ".gitignore"):
             with self.subTest(needle=needle):

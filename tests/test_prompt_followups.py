@@ -55,7 +55,7 @@ class ReviewerPromptOpening(GuardCase):  # AC-1
         self.assertIn("in a re-review, the author's response to the previous round", opening)
 
     def test_the_documents_use_the_same_terms(self):
-        for rel in ("README.md", "docs/workflow.md"):
+        for rel in ("docs/workflow.md",):
             text = " ".join(read(rel).split())
             self.assertIn("not the Developer's session", text, rel)
             self.assertIn(
@@ -132,7 +132,7 @@ class PromptVersion(unittest.TestCase):  # AC-3
 
 class Documented(unittest.TestCase):  # AC-4
     def test_the_diagnosis_inputs_list_the_guards(self):
-        for rel in ("README.md", "docs/workflow.md"):
+        for rel in ("docs/workflow.md",):
             text = " ".join(read(rel).split())
             self.assertIn("the `[validate] guard_tests` files that ran with them", text, rel)
         text = " ".join(read("docs/configuration.md").split())

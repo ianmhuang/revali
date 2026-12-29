@@ -228,8 +228,8 @@ class Docs(unittest.TestCase):
         self.assertIn("ask the user which author tools", _read("skill/SKILL.md"))
 
     def test_readme_usage_line(self):
-        readme = _read("README.md")
-        line = readme[readme.index("revali.py init") :][:400]
+        usage = _read("docs/commands.md")
+        line = usage[usage.index("revali.py init") :][:400]
         self.assertIn("asks in a terminal", line)
 
     def test_help(self):

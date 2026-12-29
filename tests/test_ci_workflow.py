@@ -176,7 +176,7 @@ class Workflow(unittest.TestCase):
     def test_every_leg_runs_the_suite_as_readme_says(self):
         # AC-4
         command = "python tests/run_parallel.py"
-        self.assertIn(command + "  ", read("README.md"))
+        self.assertIn(command + "  ", read("docs", "development.md"))
         suite = self.text.split("- name: suite\n", 1)[1]
         self.assertNotIn("if:", suite)
         self.assertRegex(suite, r"^\s*run: %s\s*$" % re.escape(command))
@@ -209,7 +209,9 @@ class Docs(unittest.TestCase):
             requirements,
         )
         ssh = next(
-            ln for ln in read("README.md").splitlines() if ln.startswith('| `runner = "ssh"`')
+            ln
+            for ln in read("docs", "sandbox.md").splitlines()
+            if ln.startswith('| `runner = "ssh"`')
         )
         self.assertIn("Homebrew's coreutils", ssh)
         self.assertIn("`gnubin`", ssh)

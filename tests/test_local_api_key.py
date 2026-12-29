@@ -325,7 +325,7 @@ class Docs(unittest.TestCase):
 
     def test_every_document_that_names_the_key_names_the_file(self):
         for parts in (
-            ("README.md",),
+            ("docs", "overview.md"),
             ("docs", "configuration.md"),
             ("docs", "workflow.md"),
             ("docs", "files.md"),
@@ -340,12 +340,12 @@ class Docs(unittest.TestCase):
                 self.assertIn(".git/revali.toml", text)
 
     def test_the_readme_rows_and_length(self):
-        text = self.text("README.md")
+        text = self.text("docs", "overview.md")
         rows = [ln for ln in text.splitlines() if "api_key_env" in ln]
         self.assertEqual(len(rows), 2)
         for row in rows:
             self.assertIn(".git/revali.toml", row)
-        self.assertLessEqual(len(text.splitlines()), 200)
+        self.assertLessEqual(len(self.text("README.md").splitlines()), 200)
 
     def test_the_user_template_does_not_offer_it(self):
         self.assertNotIn("api_key_env", self.text("templates", "user-config.toml"))

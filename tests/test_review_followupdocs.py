@@ -84,7 +84,7 @@ class WriteRetryKey(unittest.TestCase):
 
 class ReadmeDiagram(unittest.TestCase):
     def setUp(self):
-        self.text = repo_file("README.md")
+        self.text = repo_file("docs", "overview.md")
         start = self.text.index("```mermaid")
         end = self.text.index("```", start + 10)
         self.diagram = self.text[start:end]
@@ -133,7 +133,7 @@ class ReadmeDiagram(unittest.TestCase):
 
 class ReadmeRoleTable(unittest.TestCase):
     def setUp(self):
-        self.text = repo_file("README.md")
+        self.text = repo_file("docs", "overview.md")
         rows = table_rows(self.text)
         header = next(r for r in rows if r[0] == "Role")
         self.writes = header.index("Writes")
@@ -161,6 +161,7 @@ class ReadmeParagraphs(unittest.TestCase):
         return " ".join(self.text[idx:].split("\n\n", 1)[0].split())
 
     def test_what_a_run_does_names_the_new_steps(self):
+        self.text = repo_file("docs", "commands.md")
         p = self.paragraph("What a run does")
         self.assertIn("lint", p)
         self.assertIn("base tip", p)  # AC-6: the rerun
@@ -189,13 +190,14 @@ class ReadmeParagraphs(unittest.TestCase):
         lines = self.text.splitlines()
         # AC-6; docs/readme-refresh AC-8 raised the cap from 170 to 200
         self.assertLessEqual(len(lines), 200, len(lines))
+        overview = repo_file("docs", "overview.md")
         for sentence in (
             "until the first review round is recorded",
             "not a FAIL verdict",
-            "**Why separate sessions.**",
-            "revali reviews its own changes on this",
+            "Why the roles run in separate sessions",
         ):
-            self.assertIn(sentence, self.text, sentence)
+            self.assertIn(sentence, overview, sentence)
+        self.assertIn("revali reviews its own changes", " ".join(self.text.split()))
 
 
 if __name__ == "__main__":

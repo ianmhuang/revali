@@ -272,8 +272,8 @@ class Docs(unittest.TestCase):
         self.assertIn("reviewer's tests", config)  # AC-9
 
     def test_readme_run_summary_mentions_lint(self):
-        readme = repo_file("README.md")
-        paragraph = readme.split("What a run does", 1)[1].split("\n\n", 1)[0]
+        page = repo_file("docs/commands.md")
+        paragraph = page.split("What a run does", 1)[1].split("\n\n", 1)[0]
         self.assertIn("lint", paragraph)  # AC-9
 
 

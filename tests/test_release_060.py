@@ -97,15 +97,15 @@ class ReadmeIssueComments(unittest.TestCase):
         self.assertIn(
             "comments on the issues its validations opened or reused that a branch commit "
             "says it fixes",
-            flat("README.md"),
+            flat("docs", "overview.md"),
         )
-        self.assertNotIn("comments on the issues the branch fixes", flat("README.md"))
+        self.assertNotIn("comments on the issues the branch fixes", flat("docs", "overview.md"))
 
     def test_sequence_diagram(self):
         self.assertIn(
             "R->>G: comment on the issues revali opened or reused for the branch that a branch "
             "commit says it fixes\n",
-            raw("README.md"),
+            raw("docs", "overview.md"),
         )
 
 
@@ -113,23 +113,30 @@ class ReadmeLows(unittest.TestCase):
     """AC-7"""
 
     def test_needs_info_neither_smoke_runs_nor_commits(self):
-        text = raw("README.md")
+        text = raw("docs", "overview.md")
         self.assertIn("smoke run of the tests (feature and fix, not on NEEDS_INFO)", text)
         self.assertIn("NEEDS_INFO leaves the tests uncommitted for the next round", text)
-        self.assertIn("a NEEDS_INFO round neither smoke-runs nor commits them", flat("README.md"))
+        self.assertIn(
+            "a NEEDS_INFO round neither smoke-runs nor commits them", flat("docs", "commands.md")
+        )
 
     def test_release_line_names_the_commit_without_checks(self):
-        line = next(ln for ln in raw("README.md").splitlines() if "revali.py release " in ln)
+        line = next(
+            ln for ln in raw("docs", "commands.md").splitlines() if "revali.py release " in ln
+        )
         self.assertIn("no check run failed or running (none: released with a note)", line)
         self.assertNotIn("green CI", line)
 
     def test_diagnosis_number_is_the_validations(self):
-        text = flat("README.md")
+        text = flat("docs", "overview.md")
         self.assertIn(
             "n is the validation's number, `Validation <n>` in tests.md, not the review " "round's",
             text,
         )
-        self.assertIn("`<n>` there being the validation's number, not the round's", text)
+        self.assertIn(
+            "`<n>` there being the validation's number, not the round's",
+            flat("docs", "commands.md"),
+        )
 
 
 class OtherDocuments(unittest.TestCase):

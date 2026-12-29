@@ -106,7 +106,7 @@ class AuditLows(unittest.TestCase):
     """AC-5"""
 
     def test_readme_baseline_not_on_dry_run(self):
-        text = flat("README.md")
+        text = flat("docs", "overview.md")
         self.assertIn(
             "until the first review round is recorded, and not for `kind: docs` or "
             "`run --dry-run`.",

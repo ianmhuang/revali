@@ -361,8 +361,7 @@ class DependenciesAndDocs(unittest.TestCase):
 
     def test_the_docs_name_the_tool(self):
         # AC-6
-        readme = read(os.path.join(ROOT, "README.md"))
-        development = readme.split("\n## Development\n", 1)[1]
+        development = read(os.path.join(ROOT, "docs", "development.md"))
         self.assertIn("python tools/backfill_archive.py", development)
         files = read(os.path.join(ROOT, "docs", "files.md"))
         archive_row = [ln for ln in files.splitlines() if "archive of a merged branch" in ln]

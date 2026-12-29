@@ -68,10 +68,10 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
 ## Interfaces
 - CLI flags, `revali.toml` keys, exit codes, and the files under
   `.revali/<branch>/` are public interface: a change updates the page
-  under `docs/` that describes it, or [README.md](README.md) for the command list and
-  the status line (and `templates/` when a key is involved), in the same
-  change. Which changes to them make a release major is in
-  [docs/releasing.md](docs/releasing.md#making-a-release), step 3.
+  under `docs/` that describes it ([docs/commands.md](docs/commands.md) for the command
+  list), or [README.md](README.md) for the status line and the everyday commands (and
+  `templates/` when a key is involved), in the same change. Which changes to them make a
+  release major is in [docs/releasing.md](docs/releasing.md#making-a-release), step 3.
 - Every git or GitHub side effect the tool performs is listed in
   [docs/side-effects.md](docs/side-effects.md).
 

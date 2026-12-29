@@ -234,7 +234,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_readme_usage(self):
-        self.assertIn("run [--base <b>] [--reviewer-model <m>]", self.flat("README.md"))
+        self.assertIn("run [--base <b>] [--reviewer-model <m>]", self.flat("docs", "commands.md"))
 
     def test_configuration_and_workflow(self):
         conf = self.flat("docs", "configuration.md")

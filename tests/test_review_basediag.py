@@ -182,7 +182,11 @@ class ConfigAndDocs(unittest.TestCase):
         self.assertIn("base-r", files)
 
     def test_readme_validator_row(self):
-        rows = [ln for ln in repo_file("README.md").splitlines() if ln.startswith("| Validator")]
+        rows = [
+            ln
+            for ln in repo_file("docs", "overview.md").splitlines()
+            if ln.startswith("| Validator")
+        ]
         self.assertEqual(len(rows), 1)
         self.assertIn("base", rows[0])
         self.assertIn("introduced_by", rows[0])

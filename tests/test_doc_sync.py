@@ -377,7 +377,7 @@ class Repository(unittest.TestCase):
     def test_every_command_is_in_the_usage_block(self):
         names = commands()
         self.assertIn("run", names)
-        self.assertEqual(missing_commands(names, usage_block(read("README.md"))), [])  # AC-5
+        self.assertEqual(missing_commands(names, usage_block(read("docs/commands.md"))), [])  # AC-5
 
     def test_every_stage_is_named_in_docs(self):
         docs = [

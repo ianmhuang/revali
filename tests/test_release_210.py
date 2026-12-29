@@ -50,7 +50,7 @@ class Readme(unittest.TestCase):
     def test_the_developer_role_names_codex(self):
         self.assertIn(
             "- **Developer**: the authoring session (Claude Code, agy, Codex, or you)",
-            read("README.md"),
+            read("docs/overview.md"),
         )
 
 

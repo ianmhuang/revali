@@ -75,7 +75,7 @@ class Archive(RepoCase):
         help_text = build_parser().format_help()
         self.assertIn("archive", help_text)
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "README.md"), encoding="utf-8") as fh:
+        with open(os.path.join(here, "docs", "commands.md"), encoding="utf-8") as fh:
             # docs/readme-refresh AC-4 gives each subcommand its own Usage line
             self.assertIn("revali.py archive [--branch <b>]", fh.read())
 
