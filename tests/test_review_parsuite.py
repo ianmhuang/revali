@@ -660,9 +660,8 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("unittest discover", test_cmd)
 
     def test_readme_development_block_shows_the_runner(self):
-        with open(os.path.join(ROOT, "README.md"), "r", encoding="utf-8") as fh:
-            readme = fh.read()
-        dev = readme.split("## Development", 1)[1]
+        with open(os.path.join(ROOT, "docs", "development.md"), "r", encoding="utf-8") as fh:
+            dev = fh.read()
         self.assertIn("python tests/run_parallel.py", dev)
 
     def test_the_runner_exists_and_is_standard_library_only(self):

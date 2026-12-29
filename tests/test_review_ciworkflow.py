@@ -94,9 +94,8 @@ def scalars(lines):
 
 
 def readme_suite_command():
-    """The first command of README's Development code block, its comment dropped."""
-    section = read("README.md").split("\n## Development\n", 1)[1]
-    fence = section.split("```", 2)[1]
+    """The first command of docs/development.md's code block, its comment dropped."""
+    fence = read("docs", "development.md").split("```", 2)[1]
     first = [ln for ln in fence.splitlines() if ln.strip()][0]
     return first.split("#", 1)[0].strip()
 

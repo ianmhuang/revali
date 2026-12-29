@@ -1,8 +1,9 @@
 # Workflow
 
 How a change moves from a request to a merged PR, what the three sessions
-see, and how several agent sessions share one repository. The command
-reference is in the README; configuration keys are in [docs/configuration.md](configuration.md).
+see, and how several agent sessions share one repository. The commands
+are in [docs/commands.md](commands.md), the configuration keys in
+[docs/configuration.md](configuration.md).
 To install revali first, see Installing revali below.
 
 ## Why separate sessions

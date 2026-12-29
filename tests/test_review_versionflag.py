@@ -118,7 +118,9 @@ class VersionFlagSubprocess(unittest.TestCase):
 class ReadmeListsTheFlag(unittest.TestCase):
     def test_usage_block_mentions_the_flag(self):
         """AC-4: the fenced usage block under `## Usage` contains a `--version` line."""
-        with open(os.path.join(ROOT, "README.md"), "r", encoding="utf-8", newline="") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "commands.md"), "r", encoding="utf-8", newline=""
+        ) as fh:
             text = fh.read()
         self.assertIn("\n## Usage\n", text)
         usage = text.split("\n## Usage\n", 1)[1]

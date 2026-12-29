@@ -67,8 +67,8 @@ def anchors(path):
     return [a for a, _ in headings(path)]
 
 
-def capability_rows(readme):
-    block = readme.split("**What it does.**", 1)[1].split("\n\n", 2)[1]
+def capability_rows(overview):
+    block = h2(overview, "What it does")
     rows = [ln for ln in block.splitlines() if ln.startswith("|")]
     return rows[2:]  # header and separator
 
@@ -167,18 +167,18 @@ def exit_action_stops(node):
 class WhatItDoes(unittest.TestCase):
     """AC-1"""
 
-    def test_the_table_follows_the_roles_and_comes_before_the_why(self):
-        text = read("README.md")
-        at = text.index("**What it does.**")
+    def test_the_table_follows_the_roles_and_comes_before_the_diagram(self):
+        text = read("docs", "overview.md")
+        at = text.index("\n## What it does\n")
         self.assertGreater(at, text.index("- **Validator**"))
-        self.assertLess(at, text.index("**Why separate sessions.**"))
+        self.assertLess(at, text.index("```mermaid"))
 
     def test_every_row_links_a_page_and_every_link_resolves(self):
-        rows = capability_rows(read("README.md"))
+        rows = capability_rows(read("docs", "overview.md"))
         self.assertGreaterEqual(len(rows), 10)
         for row in rows:
             self.assertTrue(LINK.search(row), row)
-        self.assertEqual(broken_links(rows), [])
+        self.assertEqual(broken_links(rows, os.path.join(ROOT, "docs")), [])
 
     def test_a_wrong_anchor_or_file_is_reported(self):
         rows = [
@@ -193,7 +193,7 @@ class WhatItDoes(unittest.TestCase):
         self.assertEqual(found["workflow"], "# Workflow")
         self.assertEqual(found["workflow-1"], "## Workflow")
         # the acceptance-criteria row lands on the section, not on the page title
-        self.assertIn("(docs/workflow.md#workflow-1)", capability_rows(read("README.md"))[0])
+        self.assertIn("(workflow.md#workflow-1)", capability_rows(read("docs", "overview.md"))[0])
 
     def test_every_heading_link_on_the_linked_pages_resolves(self):  # round 1 follow-up
         # test_doc_links accepts `#heading` on these pages; the heading is checked here
@@ -215,7 +215,7 @@ class WhatItDoes(unittest.TestCase):
         self.assertEqual(prose_lines(text), ["[a](docs/x.md#y)", "end", ""])
 
     def test_the_rows_name_the_newer_capabilities(self):
-        table = " ".join(capability_rows(read("README.md")))
+        table = " ".join(capability_rows(read("docs", "overview.md")))
         for phrase in (
             "release label",
             "`windows`",
@@ -232,7 +232,7 @@ class DiagramAndRoleTable(unittest.TestCase):
     """AC-2"""
 
     def setUp(self):
-        text = read("README.md")
+        text = read("docs", "overview.md")
         self.diagram = text.split("```mermaid", 1)[1].split("```", 1)[0]
         self.reviewer = next(ln for ln in text.splitlines() if ln.startswith("| Reviewer |"))
 
@@ -264,9 +264,9 @@ class RunnerTable(unittest.TestCase):
     """AC-3"""
 
     def test_one_row_per_runner_with_the_recorded_values(self):
-        req = h2(read("README.md"), "Requirements")
+        page = read("docs", "sandbox.md")
         rows = {}
-        for line in req.splitlines():
+        for line in page.splitlines():
             m = re.match(r'\| `runner = "(\w+)"`', line)
             if m:
                 rows[m.group(1)] = [c.strip() for c in line.strip("|").split("|")]
@@ -290,11 +290,11 @@ class UsageNamesTheCli(unittest.TestCase):
         names = cli_names()
         for expected in ("run", "--dry-run", "--foreground", "--branch", "--verbose", "--version"):
             self.assertIn(expected, names)
-        usage = code_block(h2(read("README.md"), "Usage"))
+        usage = code_block(h2(read("docs", "commands.md"), "Usage"))
         self.assertEqual(missing_names(names, usage), [])
 
     def test_every_subcommand_line_says_what_it_does(self):
-        usage = code_block(h2(read("README.md"), "Usage"))
+        usage = code_block(h2(read("docs", "commands.md"), "Usage"))
         lines = [ln for ln in usage.splitlines() if ln.strip()]
         commands = {n for n in cli_names() if not n.startswith("-")}
         for name in commands:
@@ -313,7 +313,7 @@ class DevelopmentNamesTheTools(unittest.TestCase):
     """AC-5"""
 
     def test_every_tool_is_named(self):
-        dev = code_block(h2(read("README.md"), "Development"))
+        dev = code_block(read("docs", "development.md"))
         self.assertEqual(missing_tools(dev), [])
 
     def test_a_missing_tool_is_reported(self):

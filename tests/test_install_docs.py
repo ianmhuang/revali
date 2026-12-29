@@ -246,7 +246,10 @@ class Readme(unittest.TestCase):
     def test_usage_names_the_checkout_as_revali_dir(self):  # follow-up of round 1
         text = raw("README.md")
         self.assertNotIn("<path-to>", text)
-        self.assertIn("python <revali dir>/revali.py run ", text)
+        self.assertIn("python <revali dir>/revali.py init", text)
+        commands = raw("docs", "commands.md")
+        self.assertNotIn("<path-to>", commands)
+        self.assertIn("python <revali dir>/revali.py run ", commands)
 
 
 if __name__ == "__main__":

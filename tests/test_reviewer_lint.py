@@ -231,8 +231,8 @@ class Docs(unittest.TestCase):
         ][0]
         self.assertIn("reviewer", template_line.lower())
         self.assertIn("reviewer's tests", read_repo_file("docs/configuration.md"))
-        readme = read_repo_file("README.md").split("What a run does")[1].split("\n\n")[0]
-        self.assertIn("lint", readme)  # AC-9
+        steps = read_repo_file("docs/commands.md").split("What a run does")[1].split("\n\n")[0]
+        self.assertIn("lint", steps)  # AC-9
 
 
 if __name__ == "__main__":

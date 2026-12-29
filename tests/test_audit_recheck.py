@@ -27,24 +27,30 @@ class Readme(unittest.TestCase):
     """AC-1"""
 
     def test_public_repositories_get_summaries(self):
-        text = flat("README.md")
+        text = flat("docs/overview.md")
         self.assertIn(
             "with each round's review as a comment (a summary when the repository is not private)",
             text,
         )
         self.assertIn("and a PR comment (a summary when the repository is not private)", text)
-        self.assertIn("as PR comments (summaries when the repository is not private)", text)
+        self.assertIn(
+            "as PR comments (summaries when the repository is not private)",
+            flat("docs/commands.md"),
+        )
 
     def test_the_sequence_line_too(self):  # round 1 F1
         self.assertIn(
             "R->>G: commit tests, PR comment (a summary unless the repo is private)",
-            raw("README.md"),
+            raw("docs/overview.md"),
         )
 
     def test_several_platforms_name_their_diagnosis_file(self):
-        text = flat("README.md")
-        self.assertIn("`diagnose-n-<platform>.json` for each failing platform", text)
-        self.assertIn("`diagnose-<n>-<platform>.json` per failing platform", text)
+        self.assertIn(
+            "`diagnose-n-<platform>.json` for each failing platform", flat("docs/overview.md")
+        )
+        self.assertIn(
+            "`diagnose-<n>-<platform>.json` per failing platform", flat("docs/commands.md")
+        )
 
     def test_within_its_cap(self):
         self.assertLessEqual(raw("README.md").count("\n"), 200)

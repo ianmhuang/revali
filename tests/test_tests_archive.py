@@ -648,7 +648,7 @@ class Docs(unittest.TestCase):
             ("docs", "configuration.md"),
             ("docs", "files.md"),
             ("docs", "side-effects.md"),
-            ("README.md",),
+            ("docs", "overview.md"),
             ("templates", "revali.toml"),
         ):
             text = read(os.path.join(ROOT, *rel))

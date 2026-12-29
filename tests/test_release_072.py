@@ -125,7 +125,7 @@ class AuditLows(unittest.TestCase):
     """AC-5"""
 
     def command_line(self, start):
-        lines = [ln for ln in raw("README.md").split("\n") if ln.startswith(start)]
+        lines = [ln for ln in raw("docs", "commands.md").split("\n") if ln.startswith(start)]
         self.assertEqual(len(lines), 1, lines)
         return lines[0]
 

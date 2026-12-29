@@ -412,8 +412,8 @@ class DocsAndSchema(unittest.TestCase):
         sandbox = read("docs", "sandbox.md")
         self.assertIn("base", sandbox)
         self.assertIn("introduced_by", sandbox)
-        readme = read("README.md")
-        row = [ln for ln in readme.splitlines() if ln.startswith("| Validator")][0]
+        overview = read("docs", "overview.md")
+        row = [ln for ln in overview.splitlines() if ln.startswith("| Validator")][0]
         self.assertIn("base", row)
 
     def test_reset_is_described_as_redoing_the_baseline(self):

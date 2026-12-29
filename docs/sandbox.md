@@ -3,6 +3,15 @@
 Where the Validator runs the existing suite and the Reviewer's tests, and
 what the three runners need.
 
+A project validates on `linux`, `windows` or both (`[project] platforms`), and
+`[validate.<platform>] runner` picks where each platform's sandbox runs:
+
+| Runner | Where the sandbox runs | Isolation | Platforms | Verified end to end |
+|---|---|---|---|---|
+| `runner = "wsl"` (default) | a clone inside a WSL distro (Ubuntu) on a Windows host | its own Linux system | `linux` | yes, 2026-08-30 and 2026-09-04 |
+| `runner = "ssh"` | a clone on a machine reached by key-based ssh, with git, bash and coreutils installed (a Mac: Homebrew's coreutils, its `gnubin` on the PATH of the non-interactive ssh shell; not verified end to end) | another machine | `linux`; `windows` when bash is its ssh shell | `linux` yes, 2026-08-30; `windows` not yet |
+| `runner = "local"` | a git worktree on the host itself: a host that is its own sandbox, or a first look before setting one up | no isolation | `linux`; `windows` on a Windows host | no record |
+
 `[validate.linux] runner = "wsl"` clones the branch into the WSL distro's own
 filesystem, as `repo/` in the session's directory, which is
 at `<sandbox_dir>/<repo>/<branch>-<key>/<label>/` (`sandbox_dir`

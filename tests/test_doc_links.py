@@ -60,7 +60,7 @@ def repo_file(page, ref):
 
 class Diagram(unittest.TestCase):
     def setUp(self):
-        text = read("README.md")
+        text = read("docs/overview.md")
         block = text.split("```mermaid", 1)[1].split("```", 1)[0]
         self.lines = block.split("\n")
 

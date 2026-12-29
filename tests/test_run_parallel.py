@@ -394,7 +394,7 @@ class RepositoryWiring(unittest.TestCase):
     def test_revali_toml_and_readme_use_the_runner(self):
         with open(os.path.join(ROOT, "revali.toml"), "r", encoding="utf-8") as fh:
             self.assertIn('test = "python3 tests/run_parallel.py"', fh.read())
-        with open(os.path.join(ROOT, "README.md"), "r", encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "development.md"), "r", encoding="utf-8") as fh:
             self.assertIn("python tests/run_parallel.py", fh.read())
 
 

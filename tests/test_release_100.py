@@ -168,8 +168,9 @@ class ReadmeTable(Needles):
     """AC-5"""
 
     def setUp(self):
-        block = raw("README.md").split("**Claude Code, agy and Codex.**", 1)[1].split("\n\n", 2)
-        self.lead, table = " ".join(block[0].split()), block[1]
+        block = raw("docs", "overview.md").split("\n## Claude Code, agy and Codex\n\n", 1)[1]
+        lead, table = block.split("\n\n", 2)[:2]
+        self.lead = " ".join(lead.split())
         rows = [[c.strip() for c in ln.strip("|").split("|")] for ln in table.splitlines()]
         self.header, self.rows = rows[0], rows[2:]
 
@@ -249,7 +250,7 @@ class AuditLow(Needles):
     """AC-7"""
 
     def test_readme(self):
-        text = flat("README.md")
+        text = flat("docs", "commands.md") + flat("docs", "development.md")
         self.all_in(
             (
                 "checks only (no lint, no sandbox probe, no baseline)",

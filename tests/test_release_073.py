@@ -144,7 +144,7 @@ class AuditLows(unittest.TestCase):
     """AC-6"""
 
     def test_reviewer_inputs(self):
-        for parts in (("README.md",), ("docs", "workflow.md")):
+        for parts in (("docs", "workflow.md"),):
             with self.subTest(file=parts):
                 text = flat(*parts)
                 self.assertIn(

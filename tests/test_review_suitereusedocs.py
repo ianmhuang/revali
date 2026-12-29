@@ -48,7 +48,7 @@ class TheKeyIsDeclared(unittest.TestCase):
 
 class TheDocsDescribeTheRule(unittest.TestCase):
     def test_readme_says_when_the_existing_suite_is_left_out(self):
-        text = read("README.md")
+        text = read("docs", "commands.md")
         # AC-6: the "what a run does" paragraph names the exception
         idx = text.index("What a run does")
         paragraph = text[idx : idx + 1200]

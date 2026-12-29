@@ -4,7 +4,6 @@
 previous README by hand; AC-12 is the rest of the suite."""
 
 import os
-import re
 import subprocess
 import unittest
 from unittest import mock
@@ -22,6 +21,9 @@ DOCS = (
     "sandbox.md",
     "side-effects.md",
     "releasing.md",
+    "overview.md",
+    "commands.md",
+    "development.md",
 )
 
 
@@ -42,38 +44,70 @@ class ReadmeFrontPage(unittest.TestCase):
         self.text = read("README.md")
 
     def test_length(self):
-        # docs/readme-refresh AC-8: 170 became 200 when README gained the capability and runner
-        # tables and the full command list
-        self.assertLessEqual(len(self.text.splitlines()), 200)
+        # docs/readme-front-page AC-1: 200 became 140 when the tables and the command list moved
+        # to docs/; the word cap is for long lines, which a line count does not see
+        self.assertLessEqual(len(self.text.splitlines()), 140)
+        self.assertLessEqual(len(self.text.split()), 1000)
+
+    def test_the_diagram_is_short(self):
+        # docs/readme-front-page AC-2: the detailed one is in docs/overview.md
+        diagram = self.text.split("```mermaid\n", 1)[1].split("```", 1)[0]
+        self.assertLessEqual(len(diagram.splitlines()), 25)
+        self.assertNotIn(";", diagram)  # ends a Mermaid statement
 
     def test_parts_in_order(self):
         markers = [
             "- **Developer**",
             "- **Reviewer**",
             "- **Validator**",
-            "**Why separate sessions.**",
             "```mermaid",
             "sequenceDiagram",
-            "| Role |",
-            "Three user actions",
-            "Exit codes:",
+            "You make three decisions",
             "\nStatus:",
             "\n## Requirements\n",
-            "\n## Usage\n",
+            "\n## Getting started\n",
+            "\n## Commands\n",
+            "Exit codes:",
             "\n## Documentation\n",
-            "\n## Development\n",
             "\n## License\n",
         ]
         positions = [self.text.index(m) for m in markers]
         self.assertEqual(positions, sorted(positions), markers)
 
-    def test_why_paragraph_is_at_most_four_sentences(self):
-        m = re.search(r"\*\*Why separate sessions\.\*\*(.*?)\n\n", self.text, flags=re.S)
-        self.assertIsNotNone(m)
-        body = " ".join(m.group(1).split())
-        sentences = [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z`(])", body) if s.strip()]
-        self.assertLessEqual(len(sentences), 4, sentences)
-        self.assertIn("docs/workflow.md", body)
+    def test_the_overview_holds_the_moved_parts_in_order(self):
+        # docs/readme-front-page AC-3
+        overview = read("docs", "overview.md")
+        markers = [
+            "- **Developer**",
+            "- **Reviewer**",
+            "- **Validator**",
+            "(workflow.md#why-separate-sessions)",
+            "\n## Claude Code, agy and Codex\n",
+            "\n## What it does\n",
+            "sequenceDiagram",
+            "| Role |",
+            "Three user actions",
+        ]
+        positions = [overview.index(m) for m in markers]
+        self.assertEqual(positions, sorted(positions), markers)
+
+    def test_the_overview_diagram_shows_the_validation_comment_and_the_last_cycle(self):
+        # docs/readme-front-page AC-3
+        lines = read("docs", "overview.md").split("```mermaid", 1)[1].split("```", 1)[0]
+        lines = [ln.strip() for ln in lines.splitlines()]
+        comment = (
+            "R->>G: PR comment with the validation result (a summary unless the repo is private)"
+        )
+        fail = lines.index("else FAIL")
+        self.assertIn(comment, lines[lines.index("alt PASS") : fail])
+        self.assertIn(comment, lines[fail : lines.index("R-->>D: exit 2")])
+        loop = next(ln for ln in lines if ln.startswith("loop "))
+        self.assertIn("stops for a human, exit 3", loop)
+
+    def test_the_moved_command_list_is_named_where_the_old_place_was(self):
+        # docs/readme-front-page AC-7
+        self.assertIn("[docs/commands.md](docs/commands.md)", read("CONVENTIONS.md"))
+        self.assertIn("[docs/commands.md](commands.md)", read("docs", "workflow.md"))
 
     def test_documentation_index_links_every_docs_file(self):
         index = h2_section(self.text, "Documentation")

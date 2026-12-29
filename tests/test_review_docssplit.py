@@ -18,6 +18,9 @@ DOCS = (
     "sandbox.md",
     "side-effects.md",
     "releasing.md",
+    "overview.md",
+    "commands.md",
+    "development.md",
 )
 
 
@@ -53,17 +56,15 @@ class ReadmeIsAFrontPage(unittest.TestCase):
             "- **Developer**",
             "- **Reviewer**",
             "- **Validator**",
-            "**Why separate sessions.**",
             "```mermaid",
             "sequenceDiagram",
-            "| Role |",
-            "Three user actions",
-            "Exit codes:",
+            "You make three decisions",
             "\nStatus:",
             "\n## Requirements\n",
-            "\n## Usage\n",
+            "\n## Getting started\n",
+            "\n## Commands\n",
+            "Exit codes:",
             "\n## Documentation\n",
-            "\n## Development\n",
             "\n## License\n",
         ]
         positions = []
@@ -71,14 +72,6 @@ class ReadmeIsAFrontPage(unittest.TestCase):
             self.assertIn(marker, self.text, marker)
             positions.append(self.text.index(marker))
         self.assertEqual(positions, sorted(positions), "README parts out of order: %s" % markers)
-
-    def test_why_paragraph_has_at_most_four_sentences_and_points_at_the_full_text(self):
-        m = re.search(r"\*\*Why separate sessions\.\*\*(.*?)\n\n", self.text, flags=re.S)
-        self.assertIsNotNone(m, "no 'Why separate sessions' paragraph")
-        body = unwrap(m.group(1))
-        sentences = [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z])", body) if s.strip()]
-        self.assertLessEqual(len(sentences), 4, sentences)
-        self.assertIn("[docs/workflow.md](docs/workflow.md)", body)
 
     def test_documentation_index_links_every_file_under_docs(self):
         index = h2(self.text, "Documentation")
@@ -100,7 +93,8 @@ class ReadmeIsAFrontPage(unittest.TestCase):
             self.assertNotIn(heading, self.text, heading)
 
     def test_gates_and_exit_codes_stay_on_the_front_page(self):
-        para = unwrap(self.text.split("Three user actions", 1)[1].split("\n\n", 1)[0])
+        self.assertIn("You make three decisions", self.text)
+        para = unwrap(self.text.split("Exit codes:", 1)[1].split("\n\n", 1)[0])
         for code in (
             "`0` done / ready to merge",
             "`1` pipeline error",
