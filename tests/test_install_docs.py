@@ -247,7 +247,9 @@ class Readme(unittest.TestCase):
         text = raw("README.md")
         self.assertNotIn("<path-to>", text)
         self.assertIn("python <revali dir>/revali.py init", text)
-        self.assertIn("python <revali dir>/revali.py run ", raw("docs", "commands.md"))
+        commands = raw("docs", "commands.md")
+        self.assertNotIn("<path-to>", commands)
+        self.assertIn("python <revali dir>/revali.py run ", commands)
 
 
 if __name__ == "__main__":

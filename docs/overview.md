@@ -71,7 +71,7 @@ sequenceDiagram
         alt APPROVE
             R->>V: sandbox: new tests, plus the existing suite unless the baseline still covers it
             alt PASS
-                R->>G: PR comment with the validation result
+                R->>G: PR comment with the validation result (a summary unless the repo is private)
                 R->>G: PR marked ready
                 R-->>D: READY TO MERGE, exit 0
             else FAIL
@@ -80,15 +80,14 @@ sequenceDiagram
                 opt bug the base already had
                     R->>G: issue
                 end
-                R->>G: PR comment with the validation result
+                R->>G: PR comment with the validation result (a summary unless the repo is private)
                 R-->>D: exit 2
             end
         else CHANGES_REQUESTED / NEEDS_INFO
             R-->>D: exit 2
         end
         opt exit 2
-            D->>D: fixes or answers (response-n.md), commits
-            U->>D: /revali
+            D->>D: fixes or answers (response-n.md), commits, runs again
         end
     end
     U->>D: merge

@@ -3,8 +3,8 @@
 Where the Validator runs the existing suite and the Reviewer's tests, and
 what the three runners need.
 
-A place to run the sandbox, one of three runners (`[validate.<platform>] runner`); a
-project validates on `linux`, `windows` or both (`[project] platforms`):
+A project validates on `linux`, `windows` or both (`[project] platforms`), and
+`[validate.<platform>] runner` picks where each platform's sandbox runs:
 
 | Runner | Where the sandbox runs | Isolation | Platforms | Verified end to end |
 |---|---|---|---|---|

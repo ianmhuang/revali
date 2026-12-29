@@ -53,8 +53,9 @@ on this public one.
 - Python 3.11+ (standard library only; where Python 3 is only `python3`, type `python3` for
   `python` in the commands below), git, and the GitHub CLI after `gh auth login`
 - The command line tool of the Developer, and the CLI for the engine the project configures for
-  the review, both on PATH and logged in (a role on agy or Codex also needs `budget_tokens`,
-  [docs/configuration.md](docs/configuration.md)):
+  the review and the diagnosis, both on PATH and logged in. Reviewing or diagnosing with agy or
+  Codex also needs `budget_tokens` ([docs/configuration.md](docs/configuration.md)); writing the
+  code with them does not:
 
 | | As the Developer | As the Reviewer and diagnosis |
 |---|---|---|

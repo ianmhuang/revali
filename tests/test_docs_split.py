@@ -95,7 +95,9 @@ class ReadmeFrontPage(unittest.TestCase):
         # docs/readme-front-page AC-3
         lines = read("docs", "overview.md").split("```mermaid", 1)[1].split("```", 1)[0]
         lines = [ln.strip() for ln in lines.splitlines()]
-        comment = "R->>G: PR comment with the validation result"
+        comment = (
+            "R->>G: PR comment with the validation result (a summary unless the repo is private)"
+        )
         fail = lines.index("else FAIL")
         self.assertIn(comment, lines[lines.index("alt PASS") : fail])
         self.assertIn(comment, lines[fail : lines.index("R-->>D: exit 2")])

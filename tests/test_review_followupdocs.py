@@ -197,7 +197,7 @@ class ReadmeParagraphs(unittest.TestCase):
             "Why the roles run in separate sessions",
         ):
             self.assertIn(sentence, overview, sentence)
-        self.assertIn("revali reviews its own changes", " ".join(self.text.split()))
+        self.assertIn("revali reviews its own changes on this", " ".join(self.text.split()))
 
 
 if __name__ == "__main__":
