@@ -23,6 +23,11 @@ max_diff_lines = 1500             # the ssh-runner PR reached 855 after its roun
 
 [validate]
 budget_usd = 1.0
+# Several tests here read every file under tests/, so a new reviewer test file can break the
+# suite the baseline passed. With the default (true) round 1 validation leaves the suite out:
+# in #183 it said PASS while the suite failed. Costs one more run of the suite (1.5 to 2
+# minutes) when round 1 approves; a fix round runs it anyway.
+reuse_baseline = false
 
 [validate.linux]
 runner = "wsl"
