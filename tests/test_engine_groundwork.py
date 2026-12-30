@@ -76,6 +76,18 @@ class PromptsNameNoEngine(unittest.TestCase):
                 self.assertIn("your\nfile tools" if name == "diagnose.md" else "your file", text)
         self.assertGreaterEqual(int(PROMPT_VERSION), 24)
 
+    def test_a_diagnosis_with_only_a_shell_may_read_through_it(self):
+        """fix/diagnosis-shell-reads: Codex has no file tool, and "you cannot run anything"
+        made it answer without reading a file."""
+        text = " ".join(read_file(ROOT, "prompts", "diagnose.md").split())
+        self.assertIn(
+            "with your file tools, or, where your only tool is a shell, with shell commands that "
+            "only read; you cannot run the tests or the program.",
+            text,
+        )
+        self.assertNotIn("cannot run anything", text)
+        self.assertGreaterEqual(int(PROMPT_VERSION), 31)
+
 
 class TokenBudgetKeys(Case):
     """AC-2"""
