@@ -96,6 +96,14 @@ class Page(unittest.TestCase):
                     "- **When Claude is not available:",
                 ):
                     self.assertEqual(text.count(answer), 1, answer)
+        # review round 1 F1: the answer in the section and the one in the first table are the same
+        for role, model in (
+            ("Reviewer", "`claude-sonnet-5-6`"),
+            ("Diagnosis", "`gemini-helium`"),
+            ("Developer", "`claude-sonnet-5-6`"),
+        ):
+            self.assertIn("**Cheapest with no quality drop: %s" % model, section(self.text, role))
+            self.assertTrue(first[role]["Cheapest with no quality drop"].startswith(model), role)
         reviewer = " ".join(section(self.text, "Reviewer").split())
         self.assertIn("**When Claude is not available: none reached the mark.**", reviewer)
         self.assertIn("`gemini-4-neon` at `xhigh` caught 45.", reviewer)

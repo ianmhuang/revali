@@ -431,20 +431,21 @@ there are any, comes between the two) count the branch's sessions on the key and
 cost. When the session on the key reports no cost (a timeout), the login attempt's cost is
 still counted, and the tools charge the key session its cap on top of it.
 
-The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
-the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
-logged in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
+The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with the
+Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and logged
+in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
 "gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a Claude
 developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`. The order was set before revali
 compared the three: Neon is on top because the public coding benchmarks read for this
 (Artificial Analysis, BenchLM, December 2026) rank it above Carbon and it needs less than half
 the time, and Helium is at the bottom on Google's word: Google names it the successor of
-Hydrogen, which had that place until Helium came out (2026-12-18), and its announcement compares
-it with neither Carbon nor Neon. What revali measured since is below; it has not changed the
-order. `[engines.agy] effort` is `"high"` and `[engines.agy] tier_effort` makes
-`gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium` and `high`, Neon, Helium and
-Hydrogen also `xhigh`. `[engines.agy] helper_prefix` and `[engines.agy] api_key_env` are empty
-and unused.
+Hydrogen, which had that place until Helium came out (2026-12-18), and its announcement
+compares it with neither Carbon nor Neon. What revali measured since is below; it has not
+changed the order. At the efforts `auto` uses Carbon caught more bugs than Neon, which is why
+the advice below sets Neon's effort by hand. `[engines.agy] effort` is `"high"` and
+`[engines.agy] tier_effort` makes `gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium`
+and `high`, Neon, Helium and Hydrogen also `xhigh`. `[engines.agy] helper_prefix` and
+`[engines.agy] api_key_env` are empty and unused.
 agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
 `preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
 when its running count passes the budget.
