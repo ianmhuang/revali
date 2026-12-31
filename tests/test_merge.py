@@ -52,7 +52,11 @@ class MergeTests(RepoCase):
         self.assertIn("tests/test_review_mul.py", out)
         gh = [c["argv"] for c in self.fake_calls("gh")]
         merge_calls = [a for a in gh if a[:2] == ["pr", "merge"]]
-        self.assertEqual(merge_calls, [["pr", "merge", "7", "--squash", "--delete-branch"]])
+        (call,) = merge_calls
+        self.assertEqual(
+            call[:-1], ["pr", "merge", "7", "--squash", "--delete-branch", "--body-file"]
+        )
+        self.assertEqual(os.path.basename(call[-1]), "merge-body.md")
         self.assertTrue(any(a[:2] == ["pr", "checks"] for a in gh))
         self.assertEqual(git(["rev-parse", "--abbrev-ref", "HEAD"], self.repo).strip(), "main")
         self.assertNotIn("feature/mul", git(["branch", "--list"], self.repo))

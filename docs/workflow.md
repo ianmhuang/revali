@@ -55,7 +55,7 @@ shows the criteria to the user. Approval means deleting the `status: draft`
 line; preflight refuses a draft (`change.md: status is 'draft'; review it and
 remove the status line`), so nothing runs on unapproved criteria.
 Then the author implements, writes its own tests, runs the existing suite,
-fills in `What`, commits, runs `revali preflight`, updates any document its list of
+fills in `What` and, when users notice the change, `Impact on users`, commits, runs `revali preflight`, updates any document its list of
 related documents shows the change has made stale and rewraps the long lines it names
 (committing again), and the user asks
 for the review (types `/revali`, or says so in other words). The reviewer's

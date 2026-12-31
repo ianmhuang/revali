@@ -2,9 +2,10 @@
 
 The body revali hands to `gh pr create` and to every `gh pr edit` after a round is
 change.md without its `## Request` section, on a private repository as on a public one;
-the other sections and the status table are unchanged. The section goes wherever it sits
-in change.md, and only a heading line counts. The local change.md is not touched and is
-still validated (an empty Request stops the run before the push), and the PR comment
+the other sections and the status table are unchanged. Since feature/merge-commit-text What
+and Why come first and the rest is in a collapsed block (`laid_out`). The Request goes
+wherever it sits in change.md, and only a heading line counts. The local change.md is not
+touched and is still validated (an empty Request stops the run before the push), and the PR comment
 rules (summaries on a non-private repository, full text on a private one) stay as they
 were. Black-box through the CLI and the fake gh / claude / runner.
 """
@@ -21,8 +22,22 @@ REQUEST_BLOCK = "## Request\n" + REQUEST_LINE + "\n\n"
 # the fixture change.md with its Request section (heading, text, blank line) removed
 WITHOUT_REQUEST = CHANGE_MD.replace(REQUEST_BLOCK, "", 1)
 STATUS_HEADING = "\n## revali status\n"
+FOLD_START = "<details>\n<summary>The rest of change.md, and the review rounds</summary>\n\n"
+FOLD_END = "\n</details>\n"
 SUMMARIES_LINE = "public repository: PR comments will carry summaries only"
 FINDING_TEXT = "mul returns a float when both operands are large ints"
+
+
+def laid_out(text, end=FOLD_END):
+    """The PR body for change.md `text` (without its Request): What and Why first, everything
+    else in the collapsed block, each section as it was written. `end` "" leaves the block
+    open, for a body whose status table follows."""
+    top = ""
+    for name in ("What", "Why"):
+        section = re.search(r"^## %s\n.*?(?=^## |\Z)" % name, text, re.M | re.S).group(0)
+        text = text.replace(section, "", 1)
+        top += section.rstrip("\n") + "\n\n"
+    return top + FOLD_START + text.rstrip("\n") + "\n" + end
 
 
 def review_with_a_low_finding():
@@ -69,7 +84,7 @@ class BodyCase(RepoCase):
 
     def assert_other_sections_verbatim(self, body):
         """Everything but the Request section is on the PR, unchanged."""
-        self.assertTrue(body.startswith("---\ntitle: Add mul to calc\nkind: feature\n"), body)
+        self.assertIn("---\ntitle: Add mul to calc\nkind: feature\n", body)
         for section in (
             "## What\nAdded `mul(a, b)` to `src/calc.py`.\n",
             "## Why\nThe calculator only had add and sub.\n",
@@ -103,7 +118,7 @@ class PublicRepoBody(BodyCase):
         self.assertEqual(len(created), 1, self.fake_calls("gh"))
         self.assert_no_request(created[0])
         self.assert_other_sections_verbatim(created[0])
-        self.assertEqual(created[0], WITHOUT_REQUEST)
+        self.assertEqual(created[0], laid_out(WITHOUT_REQUEST))
 
     def test_every_edited_body_keeps_the_status_table_and_no_request(self):  # AC-1
         self.run_ok()
@@ -112,8 +127,8 @@ class PublicRepoBody(BodyCase):
         for body in edited:
             self.assert_no_request(body)
             self.assert_other_sections_verbatim(body)
-            # the sections come first, verbatim, then the status table
-            self.assertTrue(body.startswith(WITHOUT_REQUEST + STATUS_HEADING), body)
+            # the sections, verbatim, then the status table
+            self.assertTrue(body.startswith(laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING), body)
             self.assertIn("| round | verdict | model | cost |", body)
             self.assertIn("| 1 | APPROVE | claude-fable-5 | $0.50 |", body)
             self.assertIn("stage: `", body)
@@ -137,11 +152,13 @@ class PrivateRepoBody(BodyCase):
         created, edited = self.bodies("create"), self.bodies("edit")
         self.assertEqual(len(created), 1, self.fake_calls("gh"))
         self.assertTrue(edited, self.fake_calls("gh"))
-        self.assertEqual(created[0], WITHOUT_REQUEST)
+        self.assertEqual(created[0], laid_out(WITHOUT_REQUEST))
         for body in created + edited:
             self.assert_no_request(body)
             self.assert_other_sections_verbatim(body)
-        self.assertTrue(edited[-1].startswith(WITHOUT_REQUEST + STATUS_HEADING), edited[-1])
+        self.assertTrue(
+            edited[-1].startswith(laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING), edited[-1]
+        )
 
     def test_comments_keep_the_full_text(self):  # AC-1, AC-4
         out = self.run_ok(review_with_a_low_finding())
@@ -162,17 +179,17 @@ class RequestPlacement(BodyCase):
         self.assertIn(REQUEST_LINE, text)
         body = self.body_for(text)
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
     def test_request_last_with_no_heading_after_it_goes(self):  # AC-2
         body = self.body_for(WITHOUT_REQUEST + "\n## Request\n" + REQUEST_LINE + "\n")
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
     def test_request_last_without_a_trailing_newline_goes(self):  # AC-2
         body = self.body_for(WITHOUT_REQUEST + "\n## Request\n" + REQUEST_LINE)
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
     def test_multi_paragraph_request_goes_whole(self):  # AC-1, AC-2
         second = "and keep the signature (a, b), no keyword arguments"
@@ -180,13 +197,13 @@ class RequestPlacement(BodyCase):
         body = self.body_for(text)
         self.assert_no_request(body)
         self.assertNotIn(second, body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
     def test_heading_with_trailing_spaces_still_counts(self):  # AC-2
         text = CHANGE_MD.replace("## Request\n", "## Request  \n", 1)
         body = self.body_for(text)
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
     def test_the_words_inside_another_section_stay(self):  # AC-2
         why = "## Why\nThe calculator only had add and sub; see ## Request above.\n"
@@ -198,7 +215,7 @@ class RequestPlacement(BodyCase):
         self.assertNotIn(REQUEST_LINE, body)
         self.assertNotIn("withheld", body)
         expected = WITHOUT_REQUEST.replace("## Why\nThe calculator only had add and sub.\n", why, 1)
-        self.assertEqual(body, expected)
+        self.assertEqual(body, laid_out(expected))
 
     def test_a_longer_heading_is_not_the_request(self):  # AC-2
         # `## Requests handled` is another section; the Request itself is still dropped
@@ -208,7 +225,7 @@ class RequestPlacement(BodyCase):
         self.assert_no_request(body)
         self.assertIn(extra, body)
         expected = WITHOUT_REQUEST.replace("## Out of scope\n", extra + "## Out of scope\n", 1)
-        self.assertEqual(body, expected)
+        self.assertEqual(body, laid_out(expected))
 
 
 # ---- AC-1, AC-2: every spelling of the heading that validates is the one dropped ---
@@ -221,13 +238,15 @@ class HeadingRule(BodyCase):
         crlf = CHANGE_MD.replace("\n", "\r\n")
         body = self.body_for(crlf)  # normalised by the stub; the content is what matters here
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
         # the file on disk, read without newline translation: CRLF kept, no Request heading
         on_disk = self.read(".revali/feature__mul/logs/pr-body.md")
         self.assert_no_request(on_disk)
         self.assertIn("## Goal\r\n`mul` multiplies two integers.\r\n", on_disk)
         self.assertNotIn("\n## Request", on_disk)
-        expected_head = WITHOUT_REQUEST.replace("\n", "\r\n").rstrip("\r\n") + "\n"
+        # revali's own two lines end in LF
+        expected_head = laid_out(WITHOUT_REQUEST, "").replace("\n", "\r\n")
+        expected_head = expected_head.replace(FOLD_START.replace("\n", "\r\n"), FOLD_START)
         self.assertTrue(on_disk.startswith(expected_head + STATUS_HEADING), on_disk)
         # the local change.md is still the CRLF file the author wrote (AC-3)
         self.assertEqual(self.read(".revali/feature__mul/change.md"), crlf)
@@ -237,14 +256,14 @@ class HeadingRule(BodyCase):
         self.assertIn("## request\n" + REQUEST_LINE, text)
         body = self.body_for(text)
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
     def test_extra_spaces_after_the_hashes_are_the_request(self):  # AC-2
         text = CHANGE_MD.replace("## Request\n", "##  Request\n", 1)
         self.assertIn("##  Request\n" + REQUEST_LINE, text)
         body = self.body_for(text)
         self.assert_no_request(body)
-        self.assertEqual(body, WITHOUT_REQUEST)
+        self.assertEqual(body, laid_out(WITHOUT_REQUEST))
 
 
 # ---- AC-3: the local change.md is untouched and still validated -----------------
@@ -269,7 +288,7 @@ class LocalChangeMd(BodyCase):
         # the request is stripped from the PR body only; the local file keeps it
         self.assertEqual(self.read(".revali/feature__mul/change.md"), CHANGE_MD)
         created = self.bodies("create")
-        self.assertEqual(created, [WITHOUT_REQUEST])
+        self.assertEqual(created, [laid_out(WITHOUT_REQUEST)])
         for body in self.bodies("edit"):
             self.assert_no_request(body)
 

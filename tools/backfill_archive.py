@@ -4,7 +4,8 @@
 history file:
 
 - the PR body: change.md without its Request section (revali keeps the request local) plus
-  the status table revali appends;
+  the status table revali appends; since the PR body opens with what users notice, the rest
+  of change.md and the table are in a collapsed block below it;
 - the PR comments revali posted: one per review round, one per validation;
 - the history file (`~/.revali/history.jsonl` unless the user file moves it): one row
   per run.
@@ -43,6 +44,7 @@ from revali.config import (  # noqa: E402
     load_defaults,
     load_user_config,
 )
+from revali.pr import FOLD_END, FOLD_START  # noqa: E402
 from revali.procs import ExeNotFound, resolve  # noqa: E402
 from revali.state import read_history, safe_branch  # noqa: E402
 
@@ -122,7 +124,16 @@ def classify(comment):
 
 
 def split_body(body):
+    """(change.md, status table) from a PR body. In the collapsed form the sections above the
+    block go back below the rest, where change.md's template has them."""
     body = lf(body)
+    if FOLD_START in body:
+        first, rest = body.split(FOLD_START, 1)
+        rest = rest.rstrip()
+        if rest.endswith(FOLD_END):
+            rest = rest[: -len(FOLD_END)].rstrip() + "\n"
+        change, status = split_body(rest)
+        return change + "\n" + first.rstrip() + "\n", status
     if STATUS_MARKER in body:
         change, status = body.split(STATUS_MARKER, 1)
         return change.rstrip() + "\n", "## revali status\n" + status
@@ -130,7 +141,10 @@ def split_body(body):
 
 
 def is_revali_pr(body):
-    return lf(body).startswith("---\ntitle:")
+    body = lf(body)
+    if FOLD_START in body:
+        body = body.split(FOLD_START, 1)[1]
+    return body.startswith("---\ntitle:")
 
 
 def plan_files(pr, repo, history):
