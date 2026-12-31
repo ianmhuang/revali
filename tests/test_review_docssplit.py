@@ -18,6 +18,7 @@ DOCS = (
     "sandbox.md",
     "side-effects.md",
     "releasing.md",
+    "model-comparison.md",
     "overview.md",
     "commands.md",
     "development.md",

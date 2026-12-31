@@ -49,9 +49,15 @@ class Ladder(unittest.TestCase):
             text,
         )
         self.assertNotIn("first guess", text)
-        # feature/agy-helium AC-5: what Helium's place rests on
+        # feature/agy-helium AC-5: what Helium's place rests on; docs/model-comparison: it has
+        # been measured since, and the ladder is the same
         self.assertIn("Helium is at the bottom on Google's word", text)
-        self.assertIn("revali has not measured it", text)
+        self.assertIn(
+            "What revali measured since is below; it has not changed the order.",
+            text,
+        )
+        self.assertNotIn("revali has not measured it", text + raw("defaults.toml"))
+        self.assertNotIn("has not compared these models", text)
 
 
 class Pairing(unittest.TestCase):
@@ -73,8 +79,8 @@ class Pairing(unittest.TestCase):
         self.assertIn("To go back to Claude, set both `budget_tokens` to 0 again", text)
         self.assertNotIn("take the Reviewer from the other vendor", text)
         self.assertIn(
-            "With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` "
-            "Reviewer",
+            "With agy for both, develop on `gemini-4-carbon` or `gemini-4-neon`: `auto` then "
+            "gives a `gemini-4-neon` Reviewer",
             text,
         )
         self.assertIn("A `gemini-helium` Developer gets `gemini-4-carbon`", text)
@@ -91,19 +97,23 @@ class Pairing(unittest.TestCase):
 
     def test_the_evidence_and_its_limits(self):
         text = flat(raw("docs", "configuration.md"))
+        # docs/model-comparison AC-5: the comparison on ten cases gave way to the one on 18
         for part in (
-            "one comparison (2026-12-16, `PROMPT_VERSION` 29, effort `high`, the ten public cases",
-            "| `claude-fable-5-2` | 1 | 9 |",
-            "| `gemini-4-neon` | 3 | 7, 5 and 5 |",
-            "The 12 other medium or high findings of neon's first run were checked against the "
-            "code and none was false",
-            "Every case is a bug a Claude Reviewer found first, which favours Claude.",
-            "A Claude model read every answer, so the counts are not the tool's scores",
-            "ten cases and a single Claude run, and the reader was a Claude model, not a person",
-            "counted that way neon has 8, 6 and 6",
+            "made from 2026-12-29 to 2027-01-01: [docs/model-comparison.md](model-comparison.md)",
+            "with revali's prompts of today and 18 known bugs, three runs each",
+            "| `claude-fable-5-2` | `high` | 46 | 0.22 |",
+            "| `gemini-4-neon` | `xhigh` | 45 | 0.19 |",
+            "| `gemini-4-carbon` | `medium` | 38 | 0.15 |",
+            "| `gemini-4-neon` | `high` | 34 | 0.09 |",
+            "| `gemini-helium` | `high` | 34 | 0.11 |",
+            "It caught one bug fewer than the mark set for a stand-in, 46.",
+            "Ten of the 18 bugs were first found by a Claude Reviewer, which favours Claude, and "
+            "the prompts were tuned on Claude only.",
         ):
             with self.subTest(part=part):
                 self.assertIn(part, text)
+        for gone in ("2026-12-16", "7, 5 and 5", "of 10 |"):
+            self.assertNotIn(gone, text)
 
     def test_the_overview_calls_agy_the_fallback(self):
         rows = [
@@ -122,6 +132,7 @@ class Pairing(unittest.TestCase):
     def test_the_models_are_what_auto_picks(self):
         for author, reviewer in (
             ("gemini-4-neon", "gemini-4-neon"),
+            ("gemini-4-carbon", "gemini-4-neon"),
             ("gemini-helium", "gemini-4-carbon"),
             ("gemini-4-hydrogen", "gemini-4-neon"),
         ):

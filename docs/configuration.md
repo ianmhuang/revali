@@ -431,17 +431,18 @@ there are any, comes between the two) count the branch's sessions on the key and
 cost. When the session on the key reports no cost (a timeout), the login attempt's cost is
 still counted, and the tools charge the key session its cap on top of it.
 
-The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with
-the Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and
-logged in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
+The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with the
+Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and logged
+in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
 "gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a Claude
-developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`. Neon is on top because, on two
-cases of revali's review benchmark, it found what Carbon found in less than half the time,
-while Carbon ran past the 20-minute session limit on the other case; the public coding
-benchmarks read for this (Artificial Analysis, BenchLM, December 2026) rank Neon above Carbon
-too. Helium is at the bottom on Google's word: Google names it the successor of Hydrogen, which
-had that place until Helium came out (2026-12-18), and its announcement compares it with
-neither Carbon nor Neon; revali has not measured it. `[engines.agy] effort` is `"high"` and
+developer `gemini-4-neon` and the diagnosis `gemini-4-carbon`. The order was set before revali
+compared the three: Neon is on top because the public coding benchmarks read for this
+(Artificial Analysis, BenchLM, December 2026) rank it above Carbon and it needs less than half
+the time, and Helium is at the bottom on Google's word: Google names it the successor of
+Hydrogen, which had that place until Helium came out (2026-12-18), and its announcement
+compares it with neither Carbon nor Neon. What revali measured since is below; it has not
+changed the order. At the efforts `auto` uses Carbon caught more bugs than Neon, which is why
+the advice below sets Neon's effort by hand. `[engines.agy] effort` is `"high"` and
 `[engines.agy] tier_effort` makes `gemini-4-carbon` `"medium"`; Carbon takes `low`, `medium`
 and `high`, Neon, Helium and Hydrogen also `xhigh`. `[engines.agy] helper_prefix` and
 `[engines.agy] api_key_env` are empty and unused.
@@ -461,30 +462,32 @@ limit there are other ways on that keep a Claude Reviewer: `[engines.claude] api
 the project's `.git/revali.toml` (above), and waiting for the reset or `--reviewer-model`
 ([docs/workflow.md](workflow.md)).
 
-The advice rests on one comparison (2026-12-16, `PROMPT_VERSION` 29, effort `high`, the ten
-public cases of [the benchmark](../bench/README.md)). A Claude model read every answer, so the
-counts are not the tool's scores:
+The advice rests on a comparison of all the models in every role, made from 2026-12-29 to
+2027-01-01: [docs/model-comparison.md](model-comparison.md) has the tables, the limits and
+which model to set for which role. For the Reviewer it comes to this, with revali's prompts of
+today and 18 known bugs, three runs each:
 
-| Reviewer | Runs | Known bugs caught, of 10 |
-|---|---|---|
-| `claude-fable-5-2` | 1 | 9 |
-| `gemini-4-neon` | 3 | 7, 5 and 5 |
+| Reviewer | Effort | Known bugs caught, of 54 | Overrated or wrong findings, per review |
+|---|---|---|---|
+| `claude-fable-5-2` | `high` | 46 | 0.22 |
+| `gemini-4-neon` | `xhigh` | 45 | 0.19 |
+| `gemini-4-carbon` | `medium` | 38 | 0.15 |
+| `gemini-4-neon` | `high` | 34 | 0.09 |
+| `gemini-helium` | `high` | 34 | 0.11 |
 
-The 12 other medium or high findings of neon's first run were checked against the code and
-none was false, so its findings are worth acting on. In all three runs its medium and high
-findings were about bugs a Claude Reviewer had also reported, in this comparison or an
-earlier round or benchmark run: a Reviewer of another vendor may see what models of one
-vendor miss, but this comparison did not show it. What limits it:
+- For the Reviewer set `[review] model = "gemini-4-neon"` and `[review] effort = "xhigh"`:
+  `auto` runs Neon at `high`. A review then takes about 9 minutes. It caught one bug fewer than
+  the mark set for a stand-in, 46.
+- For the diagnosis set `[validate] model = "gemini-helium"`: the three Gemini models all had
+  every one of the 94 deep tests right in three runs, and Helium was the fastest and cheapest.
+- Ten of the 18 bugs were first found by a Claude Reviewer, which favours Claude, and the
+  prompts were tuned on Claude only.
 
-- Every case is a bug a Claude Reviewer found first, which favours Claude.
-- It is ten cases and a single Claude run, and the reader was a Claude model, not a person.
-- One case depends on the reading. In all three runs neon reported another bug close to the
-  expected one, which the benchmark's own score takes for a catch; counted that way neon has
-  8, 6 and 6.
-
-With agy for both, develop on `gemini-4-neon`: `auto` then gives a `gemini-4-neon` Reviewer,
-the top of the ladder. A `gemini-helium` Developer gets `gemini-4-carbon`, which ran past
-the session limit on one of the two benchmark cases the order of Carbon and Neon rests on.
+With agy for both, develop on `gemini-4-carbon` or `gemini-4-neon`: `auto` then gives a
+`gemini-4-neon` Reviewer, the top of the ladder. Carbon solved 18 of 21 changes in the
+comparison and Neon 15, at half the time and price. A `gemini-helium` Developer gets
+`gemini-4-carbon`, whose longest review in the comparison took 19.9 of the 20 minutes a session
+may take (`[review] timeout_min`).
 `gemini-4-hydrogen` is not on the ladder: a Developer on it gets what a Claude developer
 gets, and a role can still be set to it by name. It is in `[engines.agy] retired_tiers`, so
 `tier_effort` may still name it.
@@ -572,8 +575,10 @@ as on agy), and one login of its own:
 
 `[engines.codex] tiers` (default `["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol",
 "gpt-6.3-astra"]`, weakest first) follows OpenAI's own order, and every tier runs at effort
-`high`; revali has not compared these models with each other or with a Claude Reviewer. `auto`
-gives a Claude developer a `gpt-6.3-astra` Reviewer and a `gpt-6.2-sol` diagnosis.
+`high`. In revali's comparison ([docs/model-comparison.md](model-comparison.md))
+`gpt-6.3-astra` caught 49 and `gpt-6.2-sol` 47 of 54 known bugs, as many as the Claude
+Reviewers, and graded 2.0 and 2.6 findings per review too high, against 0.1 to 0.2 for Claude.
+`auto` gives a Claude developer a `gpt-6.3-astra` Reviewer and a `gpt-6.2-sol` diagnosis.
 `[engines.codex] helper_prefix` and `[engines.codex] api_key_env` are empty and unused.
 
 On codex:

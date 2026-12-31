@@ -195,9 +195,18 @@ class ReadmeTable(Needles):
         self.assertTrue(name.startswith("Reviewer and diagnosis"), name)
         self.assertIn('`"claude"`, the default', claude)
         self.all_in(("logged in once", "not on macOS", "`budget_tokens`"), agy)
+        # docs/model-comparison: compared since, so the row says what came out and where it is
         self.all_in(
-            ("logged in once", "not on macOS", "`budget_tokens`", "not yet compared"), codex
+            (
+                "logged in once",
+                "not on macOS",
+                "`budget_tokens`",
+                "as many known bugs as Claude and overrated more findings",
+                "(model-comparison.md)",
+            ),
+            codex,
         )
+        self.assertIn("(model-comparison.md)", agy)
         defaults = load_defaults()
         self.assertEqual(defaults["review"]["engine"], "claude")
         self.assertEqual(defaults["validate"]["engine"], "claude")

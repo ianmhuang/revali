@@ -76,11 +76,12 @@ on this public one.
   | | As the Developer | As the Reviewer and diagnosis |
   |---|---|---|
   | Claude Code (`claude`) | yes | yes, the default |
-  | Antigravity CLI (`agy`, Gemini models) | yes | yes, as the fallback when Claude is not available: it caught fewer known bugs |
-  | Codex CLI (`codex`, GPT models) | tried on Windows only | yes, not yet compared with a Claude Reviewer |
+  | Antigravity CLI (`agy`, Gemini models) | yes | yes, as the fallback when Claude is not available |
+  | Codex CLI (`codex`, GPT models) | tried on Windows only | yes; it grades more findings too high than Claude does |
 
   Reviewing or diagnosing with agy or Codex also needs `budget_tokens`
-  ([docs/configuration.md](docs/configuration.md)).
+  ([docs/configuration.md](docs/configuration.md)). Which model suits which role:
+  [docs/model-comparison.md](docs/model-comparison.md).
 
 - A place to run the tests: WSL on a Windows host (`runner = "wsl"`, the default), another
   machine over ssh (`runner = "ssh"`), or a local git worktree (`runner = "local"`), which gives
@@ -141,6 +142,7 @@ step.
 - [docs/commands.md](docs/commands.md): every command and option
 - [docs/configuration.md](docs/configuration.md): models, engines, platforms, budgets, release
   labels, and the API key for when the usage limit is hit
+- [docs/model-comparison.md](docs/model-comparison.md): which model suits which role, measured
 - [docs/sandbox.md](docs/sandbox.md): where the tests run
 - [docs/files.md](docs/files.md): every file revali reads or writes
 - [docs/side-effects.md](docs/side-effects.md): every git and GitHub action revali takes
