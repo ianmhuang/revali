@@ -95,8 +95,11 @@ class WhatAutoPicks(unittest.TestCase):
 class Case(RepoCase):
     def setUp(self):
         super().setUp()
+        self.set_author(OPUS)
+
+    def set_author(self, model):
         text = self.read(CHANGE)
-        self.write(CHANGE, re.sub(r"author_model: .*", "author_model: " + OPUS, text, count=1))
+        self.write(CHANGE, re.sub(r"author_model: .*", "author_model: " + model, text, count=1))
 
     def user_config(self, text):
         with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as fh:
@@ -126,6 +129,13 @@ class TheRecordsSayTheLimit(Case):  # AC-6
         self.assert_limit(self.read(COMMENT_1))
 
     def test_the_comment_of_a_public_repository(self):
+        self.scenario({"visibility": "PUBLIC"})
+        self.reviewed()
+        self.assert_limit(self.read(COMMENT_1))
+
+    def test_the_public_comment_for_a_developer_on_no_ladder(self):
+        # round 2: the limit is reached another way when the author's tier is unknown
+        self.set_author("somebody")
         self.scenario({"visibility": "PUBLIC"})
         self.reviewed()
         self.assert_limit(self.read(COMMENT_1))
