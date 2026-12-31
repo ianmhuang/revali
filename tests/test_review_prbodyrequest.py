@@ -130,7 +130,7 @@ class PublicRepoBody(BodyCase):
             # the sections, verbatim, then the status table
             self.assertTrue(body.startswith(laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING), body)
             self.assertIn("| round | verdict | model | cost |", body)
-            self.assertIn("| 1 | APPROVE | claude-fable-5 | $0.50 |", body)
+            self.assertIn("| 1 | APPROVE | claude-opus-5 | $0.50 |", body)
             self.assertIn("stage: `", body)
         # the copy on disk is the last body sent
         self.assertEqual(self.read(".revali/feature__mul/logs/pr-body.md"), edited[-1])

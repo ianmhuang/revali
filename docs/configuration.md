@@ -276,21 +276,27 @@ A project's own `[review] prompt` also needs `$real_step_section` and
 ([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
 AC is reviewed like any other.
 
-Models: `model = "auto"` (the default) picks the Reviewer one tier above
-the Developer's model (`author_model` in `change.md`) and the diagnosis
-session one tier below, on the ladder of the configured engine
-(`[engines.claude] tiers = ["haiku", "sonnet", "opus", "fable"]`). A model
-is on the tier whose name it contains, with case ignored and spaces and
-underscores read as hyphens, so a display name an author tool writes
-(`Gemini 4 Neon (Medium)`) matches the tier `gemini-4-neon` as its id does. An
-unknown or missing `author_model` means the top tier for the Reviewer and
-one below the top for diagnosis. `fallback_model = "auto"` is the tiers
-below the chosen one, strongest first. For the Reviewer `auto` means no
-fallback: it runs on the model `[review] model` or `--reviewer-model` gives,
-and when that model is at its usage limit or busy the run stops so the user
-decides; an explicit `fallback_model` (a model the user named) is used as
-written. The claude engine falls back when the model is busy or unavailable. Any explicit model name passes
-through unchanged. The chosen model and the reason are printed at spawn
+Models: `model = "auto"` (the default) picks the Reviewer one tier above the Developer's
+model (`author_model` in `change.md`) and the diagnosis session one tier below, on the
+ladder of the configured engine (`[engines.claude] tiers = ["haiku", "sonnet", "opus",
+"fable"]`). `[engines.<name>] reviewer_top` is the highest tier `auto` gives the Reviewer.
+It is `"opus"` for claude, so an Opus or a Fable Developer gets an Opus Reviewer
+([docs/model-comparison.md](model-comparison.md) says why), and empty for agy and codex,
+which stands for the top of the ladder. `reviewer_top = "fable"` brings back the rule
+without a limit. It must be one of the engine's `tiers`; when a project or user file
+replaces `tiers` by a ladder without `opus` and names no `reviewer_top`, there is no
+limit. A model named in `[review] model` or `--reviewer-model` is not limited, and neither
+is the documentation audit ([docs/releasing.md](releasing.md)). A model is on the tier
+whose name it contains, with case ignored and spaces and underscores read as hyphens, so a
+display name an author tool writes (`Gemini 4 Neon (Medium)`) matches the tier
+`gemini-4-neon` as its id does. An unknown or missing `author_model` means the top tier
+for the Reviewer (`reviewer_top` when it is set) and one below the top for diagnosis.
+`fallback_model = "auto"` is the tiers below the chosen one, strongest first. For the
+Reviewer `auto` means no fallback: it runs on the model `[review] model` or
+`--reviewer-model` gives, and when that model is at its usage limit or busy the run stops
+so the user decides; an explicit `fallback_model` (a model the user named) is used as
+written. The claude engine falls back when the model is busy or unavailable. Any explicit
+model name passes through unchanged. The chosen model and the reason are printed at spawn
 time and recorded in the review and diagnosis headers.
 `revali run --reviewer-model <model>` puts `<model>` in place of `[review] model`
 for that run only (`fallback_model` is unaffected: none with `auto`, or the

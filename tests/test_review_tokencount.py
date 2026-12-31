@@ -225,7 +225,7 @@ class PricedSessionsOnly(Case):
         self.assertEqual([v["tokens"] for v in state.validations], [0])
         # the lines of 0.9.0, with nothing between them
         self.assertIn(
-            "\n  cost: $0.50, models: claude-fable-5\n  cost per round: r1 $0.50\n"
+            "\n  cost: $0.50, models: claude-opus-5\n  cost per round: r1 $0.50\n"
             "  merge with: revali merge; the PR is no longer a draft",
             out,
         )

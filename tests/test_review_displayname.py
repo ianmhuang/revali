@@ -108,7 +108,7 @@ class ForeignDisplayNameInADryRun(RepoCase):
         code, out = run_cli(["run", "--dry-run"])
         self.assertEqual(code, EXIT_OK, out)
         self.assertIn(
-            "reviewer fable (auto: author Vendor 2 Large (High) is on another engine's ladder",
+            "reviewer opus (auto: author Vendor 2 Large (High) is on another engine's ladder",
             out,
         )
         self.assertNotIn("Vendor 2 Large (High) is not on the ladder", out)

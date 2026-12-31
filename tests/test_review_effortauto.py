@@ -15,6 +15,8 @@ from tests.helpers import RepoCase, claude_entry, run_cli
 ENTRIES = (["preflight"], ["run", "--dry-run"], ["run", "--foreground"])
 # the engine's level, and one tier with a level of its own
 TIERED = '[engines.claude]\neffort = "medium"\ntier_effort = { %s }\n'
+# the Reviewer on another model than the diagnosis: the fixture's author gives both opus
+TOP_FABLE = 'reviewer_top = "fable"\n'
 
 
 class Case(RepoCase):
@@ -76,11 +78,11 @@ class EffortAuto(Case):
         self.assertNotIn("effort high", text)
 
     def test_a_tier_of_its_own_runs_at_its_level(self):
-        # the fixture's Reviewer runs on the top tier, fable
-        self.user_config(TIERED % 'fable = "max"')
+        # the fixture's Reviewer runs on reviewer_top, opus
+        self.user_config(TIERED % 'opus = "max"')
         text = self.run_ready()
         argv = self.reviewer_argv()
-        self.assertEqual(argv[argv.index("--model") + 1], "fable")
+        self.assertEqual(argv[argv.index("--model") + 1], "opus")
         self.assertEqual(self.effort_passed(), "max")
         self.assertIn("effort max", text)
 
@@ -92,7 +94,7 @@ class EffortAuto(Case):
     def test_a_level_written_for_the_role_is_used_as_written(self):
         self.user_config(
             '[review]\neffort = "low"\n[engines.claude]\neffort = "medium"\n'
-            'tier_effort = { fable = "max" }\n'
+            'tier_effort = { opus = "max" }\n'
         )
         text = self.run_ready()
         self.assertEqual(self.effort_passed(), "low")
@@ -128,15 +130,15 @@ class DiagnosisEffort(Case):
         return found, self.logged(out)
 
     def test_each_session_runs_at_the_level_of_its_own_tier(self):
-        # the fixture's Reviewer runs on fable, the diagnosis one tier below, on opus
-        self.user_config(TIERED % 'opus = "low"')
+        # the Reviewer runs on fable, the diagnosis one tier below, on opus
+        self.user_config(TIERED % 'opus = "low"' + TOP_FABLE)
         found, text = self.levels()
         self.assertEqual(found, {"fable": "medium", "opus": "low"})
         self.assertIn("effort low", text)
         self.assertNotIn("effort auto", text)
 
     def test_a_level_written_for_the_diagnosis_is_used_as_written(self):
-        self.user_config('[validate]\neffort = "max"\n' + TIERED % 'opus = "low"')
+        self.user_config('[validate]\neffort = "max"\n' + TIERED % 'opus = "low"' + TOP_FABLE)
         found, text = self.levels()
         self.assertEqual(found, {"fable": "medium", "opus": "max"})
         self.assertIn("effort max", text)
@@ -199,8 +201,8 @@ class PlannedSessions(Case):
 
         return calls, mock.patch.object(ClaudeEngine, "session_problems", session_problems)
 
-    def by_model(self, calls):
-        return {c["model"]: c for c in calls}
+    def by_role(self, calls):
+        return {c["role"]: c for c in calls}
 
     def test_both_sessions_with_what_they_resolve_to(self):
         calls, patch = self.asked()
@@ -208,14 +210,17 @@ class PlannedSessions(Case):
             code, out = run_cli(["preflight"])
         self.assertEqual(code, EXIT_OK, out)
         self.assertEqual(len(calls), 2, calls)
-        self.assertNotEqual(calls[0]["role"], calls[1]["role"])
-        seen = self.by_model(calls)
-        # the fixture's author is on the top tier: the Reviewer stays there with no fallback,
-        # the diagnosis runs one tier below with the tiers under it as its fallback
-        self.assertEqual(sorted(seen), ["fable", "opus"])
-        self.assertEqual((seen["fable"]["effort"], seen["fable"]["fallback"]), ("high", ""))
+        seen = self.by_role(calls)
+        # the fixture's author is on no ladder: the Reviewer runs on reviewer_top with no
+        # fallback, the diagnosis one tier below the top with the tiers under it as its own
+        self.assertEqual(sorted(seen), ["diagnoser", "reviewer"])
+        reviewer, diagnoser = seen["reviewer"], seen["diagnoser"]
         self.assertEqual(
-            (seen["opus"]["effort"], seen["opus"]["fallback"]), ("high", "sonnet,haiku")
+            (reviewer["model"], reviewer["effort"], reviewer["fallback"]), ("opus", "high", "")
+        )
+        self.assertEqual(
+            (diagnoser["model"], diagnoser["effort"], diagnoser["fallback"]),
+            ("opus", "high", "sonnet,haiku"),
         )
         self.assertEqual({c["cache_ttl"] for c in calls}, {"5m"})
 
@@ -229,13 +234,18 @@ class PlannedSessions(Case):
         with patch:
             code, out = run_cli(["preflight"])
         self.assertEqual(code, EXIT_OK, out)
-        seen = self.by_model(calls)
-        self.assertEqual(sorted(seen), ["fable", "sonnet"])
-        self.assertEqual((seen["fable"]["effort"], seen["fable"]["fallback"]), ("low", "haiku"))
-        self.assertEqual(seen["sonnet"]["effort"], "medium")  # resolved, never "auto"
+        seen = self.by_role(calls)
+        reviewer, diagnoser = seen["reviewer"], seen["diagnoser"]
+        self.assertEqual(
+            (reviewer["model"], reviewer["effort"], reviewer["fallback"]),
+            ("opus", "low", "haiku"),
+        )
+        self.assertEqual(diagnoser["model"], "sonnet")
+        self.assertEqual(diagnoser["effort"], "medium")  # resolved, never "auto"
         self.assertNotIn("auto", [c["effort"] for c in calls])
 
     def test_a_problem_stops_every_entry_before_a_session(self):
+        self.user_config("[engines.claude]\n" + TOP_FABLE)
         for refuse in ("fable", "opus"):  # the Reviewer's model, then the diagnosis'
             for argv in ENTRIES:
                 calls, patch = self.asked(refuse=(refuse,))
@@ -256,8 +266,7 @@ class PlannedSessions(Case):
             code, out = run_cli(["run", "--foreground", "--reviewer-model", "sonnet"])
         self.assertEqual(code, EXIT_ERROR, out)
         self.assertIn("the engine cannot run sonnet", out)
-        self.assertIn("sonnet", [c["model"] for c in calls])
-        self.assertNotIn("fable", [c["model"] for c in calls])
+        self.assertEqual([c["model"] for c in calls if c["role"] == "reviewer"], ["sonnet"])
         self.assertEqual(self.fake_calls("claude"), [])  # refused before the run started
 
     def test_without_the_option_the_same_engine_lets_the_run_through(self):

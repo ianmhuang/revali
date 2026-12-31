@@ -230,6 +230,7 @@ def planned_session(ctx: Context, role: str) -> models.Resolved:
         author,
         engine.tiers,
         ctx.cfg.foreign_ladders(engine.name),
+        reviewer_top=engine.cfg.reviewer_top,
     )
     if override:
         chosen.reason = "--reviewer-model, %s" % models.against_author(

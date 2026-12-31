@@ -24,8 +24,10 @@ or Codex's `~/.codex/AGENTS.md`) unless
 `[review] user_context` says so ([configuration.md](configuration.md)); the user's review
 rules reach the Reviewer as the user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
-Developer) and by vendor: the engine seam lets the Reviewer and the diagnosis run on
-another vendor's models (`claude`, `agy` and `codex` exist today). Fresh context
+Developer, but on Claude none above Opus, so an Opus Developer gets an Opus Reviewer;
+`[engines.claude] reviewer_top` changes that) and by vendor: the engine seam lets the
+Reviewer and the diagnosis run on another vendor's models (`claude`, `agy` and `codex`
+exist today). Fresh context
 removes the author's bias toward its own change; it does not remove blind spots the
 models share, which is why `revali stats` tracks the first-try pass rate (branches that
 reached `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last

@@ -142,7 +142,9 @@ class Page(unittest.TestCase):
         blocks = re.findall(r"```toml\n(.*?)```", self.text, re.S)
         self.assertEqual(len(blocks), 2)
         claude, agy = (parse_project_config(PROJECT + b, defaults=load_defaults()) for b in blocks)
-        self.assertEqual((claude.review.engine, claude.review.model), ("claude", "claude-opus-5-6"))
+        self.assertEqual(
+            (claude.review.engine, claude.review.model), ("claude", "claude-sonnet-5-6")
+        )
         self.assertEqual(
             (agy.review.engine, agy.review.model, agy.review.effort),
             ("agy", "gemini-4-neon", "xhigh"),

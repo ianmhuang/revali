@@ -45,12 +45,12 @@ class ModelResolutionTests(RepoCase):
             re.sub(r"author_model: .*", "author_model: " + model, text, count=1),
         )
 
-    def test_unknown_author_gives_top_tier(self):
+    def test_unknown_author_gives_reviewer_top(self):
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         argv = self.fake_calls("claude")[0]["argv"]
-        self.assertEqual(argv_after(argv, "--model"), "fable")
+        self.assertEqual(argv_after(argv, "--model"), "opus")
         self.assertNotIn(
             "--fallback-model", argv
         )  # feature/usage-limit AC-8: a Reviewer has no auto fallback
@@ -58,20 +58,21 @@ class ModelResolutionTests(RepoCase):
         review_md = self.read(".revali/feature__mul/review-1.md")
         self.assertIn("model_reason: auto:", review_md)
 
-    def test_reviewer_one_above_author(self):
+    def test_reviewer_one_above_author_up_to_reviewer_top(self):
         self.set_author("claude-opus-5")
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         argv = self.fake_calls("claude")[0]["argv"]
-        self.assertEqual(argv_after(argv, "--model"), "fable")
-        self.assertIn("one tier above author claude-opus-5", out)
+        self.assertEqual(argv_after(argv, "--model"), "opus")
+        self.assertIn("auto: reviewer_top is opus (author claude-opus-5)", out)
         self.set_author("claude-sonnet-5")
         run_cli(["reset"])
         self.claude(claude_entry())
-        run_cli(["run", "--foreground"])
+        code, out = run_cli(["run", "--foreground"])
         argv = self.fake_calls("claude")[-1]["argv"]
         self.assertEqual(argv_after(argv, "--model"), "opus")
+        self.assertIn("one tier above author claude-sonnet-5", out)
         # feature/usage-limit AC-8: a Reviewer has no auto fallback
         self.assertNotIn("--fallback-model", argv)
 
@@ -91,7 +92,7 @@ class ModelResolutionTests(RepoCase):
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ACTION, out)
         reviewer, diag = [c["argv"] for c in self.fake_calls("claude")]
-        self.assertEqual(argv_after(reviewer, "--model"), "fable")
+        self.assertEqual(argv_after(reviewer, "--model"), "opus")
         self.assertEqual(argv_after(diag, "--model"), "opus")
         self.assertEqual(argv_after(diag, "--fallback-model"), "sonnet,haiku")
         self.assertIn("--tools", diag)

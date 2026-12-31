@@ -156,7 +156,7 @@ class PublicRepoReviewComment(CommentCase):
         self.assertEqual(code, EXIT_ACTION, out)
         c = self.comment("review-1")
         self.assertIn("# Review round 1: CHANGES_REQUESTED", c)
-        self.assertIn("claude-fable-5", c)
+        self.assertIn("claude-opus-5", c)
         self.assertIn("$0.50", c)
         self.assertIn("F1 [high correctness] `src/calc.py:3`", c)
         self.assertIn("F2 [low convention] `src/calc.py:1`", c)

@@ -80,7 +80,8 @@ on this public one.
   | Codex CLI (`codex`, GPT models) | tried on Windows only | yes; it grades more findings too high than Claude does |
 
   Reviewing or diagnosing with agy or Codex also needs `budget_tokens`
-  ([docs/configuration.md](docs/configuration.md)). Which model suits which role:
+  ([docs/configuration.md](docs/configuration.md)). The Reviewer is Opus by default, since it
+  caught as many known bugs as Fable at a third of the price; which model suits which role is in
   [docs/model-comparison.md](docs/model-comparison.md).
 
 - A place to run the tests: WSL on a Windows host (`runner = "wsl"`, the default), another

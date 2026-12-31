@@ -160,7 +160,7 @@ class StatsTests(RepoCase):
         self.assertEqual(code, EXIT_OK)
         self.assertIn("me/sample", out)
         self.assertIn("| 1/1 |", out)
-        self.assertIn("claude-fable-5", out)
+        self.assertIn("claude-opus-5", out)
 
     def test_summarise_empty_and_mixed(self):
         self.assertEqual(summarise([]), "no runs recorded yet")

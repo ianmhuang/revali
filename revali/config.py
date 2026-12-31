@@ -75,6 +75,8 @@ class EngineCfg:
     tier_effort: Dict[str, str] = field(default_factory=dict)
     # models that left `tiers`: `auto` picks none of them, and `tier_effort` may still name them
     retired_tiers: List[str] = field(default_factory=list)
+    # the highest tier `auto` gives the Reviewer; "" = the top of the ladder
+    reviewer_top: str = ""
     # environment variables the sessions get although their names say they hold a credential
     # (Engine.withheld)
     keep_env: List[str] = field(default_factory=list)
@@ -675,6 +677,18 @@ def parse_project_config(
                 "engines.%s.keep_env must list names of environment variables (a letter or "
                 "underscore, then letters, digits or underscores, at most 64)" % ename
             )
+        if eng.reviewer_top and eng.reviewer_top not in eng.tiers:
+            if any(
+                "reviewer_top" in layer.get("engines", {}).get(ename, {})
+                for layer in (user_sections, data)
+            ):
+                problems.append(
+                    "engines.%s.reviewer_top is %s, which is not one of its tiers (%s)"
+                    % (ename, eng.reviewer_top, ", ".join(eng.tiers))
+                )
+            else:
+                # revali's own default, and the user replaced the ladder it names a tier of
+                eng.reviewer_top = ""
         for tier, level in eng.tier_effort.items():
             if tier not in eng.tiers and tier not in eng.retired_tiers:
                 problems.append(

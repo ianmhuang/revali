@@ -77,10 +77,11 @@ class TheReviewerHasNoAutoFallback(Case):
 
     def test_one_tier_above_an_opus_author(self):
         # the case of round 5: the fallback list would have held the author's own tier
+        self.user_config('[engines.claude]\nreviewer_top = "fable"\n')
         self.reviewed_on("claude-opus-5-5", "fable")
 
     def test_an_author_on_no_ladder(self):
-        self.reviewed_on("fixture", "fable")
+        self.reviewed_on("fixture", "opus")
 
     def test_the_diagnosis_keeps_its_fallback(self):
         self.set_author("claude-fable-5")
@@ -94,7 +95,7 @@ class TheReviewerHasNoAutoFallback(Case):
         argvs = self.claude_argvs()
         self.assertEqual(len(argvs), 2, out)
         reviewer, diagnoser = argvs
-        self.assertEqual(value_after(reviewer, "--model"), "fable")
+        self.assertEqual(value_after(reviewer, "--model"), "opus")
         self.assertNotIn("--fallback-model", reviewer)
         # one tier below the author, then the tiers below that one, strongest first
         self.assertEqual(value_after(diagnoser, "--model"), "opus")
@@ -133,22 +134,22 @@ class TheReviewerModelIsBusy(Case):
 
     def test_one_line_names_the_model_the_text_and_the_ways_on(self):
         line, out = self.busy_run()
-        # author `fixture` is on no ladder, so auto picks the top tier
-        self.assert_busy_line(line, "fable")
+        # author `fixture` is on no ladder, so auto picks reviewer_top
+        self.assert_busy_line(line, "opus")
         self.assertNotIn("session failed", out)
         self.assertNotIn("usage limit", out)
 
     def test_a_status_written_as_text_is_the_same_stop(self):
         # round 7 follow-up: the result may carry the status as "529"
         line, out = self.busy_run(status="529")
-        self.assert_busy_line(line, "fable")
+        self.assert_busy_line(line, "opus")
         self.assertNotIn("session failed", out)
 
     def test_no_other_model_is_tried(self):
         self.busy_run()
         argvs = self.claude_argvs()
         self.assertEqual(len(argvs), 1)
-        self.assertEqual(value_after(argvs[0], "--model"), "fable")
+        self.assertEqual(value_after(argvs[0], "--model"), "opus")
         self.assertNotIn("--fallback-model", argvs[0])
 
     def test_recorded_as_stage_error_and_shown_by_wait(self):
@@ -156,18 +157,18 @@ class TheReviewerModelIsBusy(Case):
         state = State.load(self.rdir())
         self.assertEqual(state.stage, "error")
         self.assertEqual(state.last_exit, EXIT_ERROR)
-        self.assert_busy_line(state.message.split("\n")[0], "fable")
+        self.assert_busy_line(state.message.split("\n")[0], "opus")
         code, waited = run_cli(["wait", "--timeout", "1s"])
         self.assertEqual(code, EXIT_ERROR, waited)
         self.assertIn(BUSY_TEXT, waited)
         self.assertIn("--reviewer-model", waited)
 
     def test_the_line_names_the_model_the_option_gave(self):
-        line, _ = self.busy_run(("run", "--foreground", "--reviewer-model", "opus"))
-        self.assert_busy_line(line, "opus")
+        line, _ = self.busy_run(("run", "--foreground", "--reviewer-model", "sonnet"))
+        self.assert_busy_line(line, "sonnet")
         named = line.split(BUSY_TEXT)[0]  # what comes before the engine's text
-        self.assertIn("opus", named)
-        self.assertNotIn("fable", named)
+        self.assertIn("sonnet", named)
+        self.assertNotIn("opus", named)
 
     def test_the_run_after_it_reviews_again(self):
         self.busy_run()
