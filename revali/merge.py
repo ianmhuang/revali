@@ -47,6 +47,39 @@ def _branch_messages(
     return None
 
 
+def _other_authors(state: State, root: str, log: RunLog) -> List[Tuple[str, str]]:
+    """(name, email) of the authors of the branch's commits who are not the PR's author: a
+    squash leaves only that one on the base branch. GitHub says which addresses are the PR
+    author's; when it does not, nobody is named and a warning says so."""
+    try:
+        res = run(
+            resolve("gh") + ["pr", "view", str(state.pr_number), "--json", "author,commits"],
+            cwd=root,
+            log=log.detail,
+            timeout=120,
+        )
+        if not res.ok:
+            raise ValueError(one_line(res.text) or "gh exited %d" % res.returncode)
+        seen = json.loads(res.stdout)
+        login = seen["author"]["login"]
+        writers = [c["authors"][0] for c in seen["commits"] if c["authors"]]
+        own = {str(w["email"]).lower() for w in writers if w["login"] == login}
+        authors = gitops.commit_authors(state.base_sha, "HEAD", root)
+    except (ProcError, gitops.GitError, ValueError, LookupError, TypeError) as exc:
+        reason = (
+            "not in gh's answer"
+            if isinstance(exc, (LookupError, TypeError))
+            else one_line(str(exc))
+        )
+        log.stage(
+            "merge",
+            "warning: could not read the authors of the PR's commits (%s); the merge commit names "
+            "only the co-authors the commit messages name" % reason,
+        )
+        return []
+    return [(name, email) for name, email in authors if email.lower() not in own]
+
+
 def _round_engines(rdir: str, state: State) -> Dict[int, str]:
     """The engine of each round, from the review files; a round without one is left out."""
     engines = {}
@@ -60,7 +93,9 @@ def _round_engines(rdir: str, state: State) -> Dict[int, str]:
     return engines
 
 
-def commit_body(cfg, state: State, rdir: str, messages: List[tuple]) -> str:
+def commit_body(
+    cfg, state: State, rdir: str, messages: List[tuple], authors: List[Tuple[str, str]]
+) -> str:
     """Write the merge commit's body (mergetext) and return its path. Stops with exit 2 when
     it looks like it holds a credential: a commit on the base branch cannot be taken back."""
     try:
@@ -76,6 +111,7 @@ def commit_body(cfg, state: State, rdir: str, messages: List[tuple]) -> str:
         # GitHub's title for a merge commit is "Merge pull request #n ..."; the PR's own title
         # is the body it would have written
         title=doc.title if cfg.merge.method == "merge" else "",
+        authors=authors,
     )
     hits = scan_text(text.plain, label="the merge commit")
     if hits:
@@ -301,7 +337,9 @@ def do_merge(cwd: str, rdir: str, state: State, log: RunLog) -> int:
     messages = _branch_messages(state, root, new_commit, log)
     body_path = ""
     if messages is not None and new_commit:
-        body_path = commit_body(cfg, state, rdir, messages)
+        # with `merge` the branch's own commits stay on the base branch and name their authors
+        authors = _other_authors(state, root, log) if cfg.merge.method == "squash" else []
+        body_path = commit_body(cfg, state, rdir, messages, authors)
 
     if cfg.merge.wait_for_checks:
         wait_for_checks(

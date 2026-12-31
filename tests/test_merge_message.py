@@ -32,9 +32,14 @@ def state(rounds=None, platforms=(("linux", "PASS"),)):
     )
 
 
-def body(document=None, messages=(), st=None, engines=None):
+def body(document=None, messages=(), st=None, engines=None, authors=()):
     return mergetext.compose(
-        CFG, document or doc(), st or state(), list(messages), engines or {1: "claude"}
+        CFG,
+        document or doc(),
+        st or state(),
+        list(messages),
+        engines or {1: "claude"},
+        authors=list(authors),
     ).body
 
 
@@ -209,6 +214,15 @@ class CarriedOver(unittest.TestCase):
         tail = self.tail("a\n\nBREAKING CHANGE: x is gone.\nNote: rename it\nto y.\nRefs: #9")
         self.assertEqual(tail.splitlines()[0], "BREAKING CHANGE: x is gone. Note: rename it to y.")
 
+    def test_a_last_wrapped_line_with_a_colon_stays(self):  # PR #188 r2 F1
+        tail = self.tail("a\n\nBREAKING CHANGE: `method` takes one more\nvalue: `rebase`.\n")
+        self.assertEqual(
+            tail.splitlines()[0], "BREAKING CHANGE: `method` takes one more value: `rebase`."
+        )
+        tail = self.tail("a\n\nBREAKING CHANGE: one more\nvalue: `rebase`.\nRefs: #9\n")
+        self.assertEqual(tail.splitlines()[0], "BREAKING CHANGE: one more value: `rebase`.")
+        self.assertNotIn("#9", tail)
+
     def test_nothing_else_comes_along(self):
         text = body(
             messages=[
@@ -234,6 +248,40 @@ class CarriedOver(unittest.TestCase):
         tail = self.tail("a\r\n\r\nFixes #1\r\nSigned-off-by: S <s@x>\r\n")
         self.assertNotIn("\r", tail)
         self.assertTrue(tail.startswith("Fixes #1\n\n"))
+
+
+class OtherAuthors(unittest.TestCase):
+    """AC-1 of fix/merge-commit-authors"""
+
+    def people(self, **kwargs):
+        last = body(**kwargs).rstrip("\n").split("\n\n")[-1]
+        return [line for line in last.splitlines() if not line.startswith("Revali-")]
+
+    def test_a_line_each_after_the_written_ones(self):
+        self.assertEqual(
+            self.people(
+                messages=["a\n\nCo-Authored-By: W <w@x>"], authors=[("B b", "b@x"), ("C", "c@x")]
+            ),
+            ["Co-Authored-By: W <w@x>", "Co-Authored-By: B b <b@x>", "Co-Authored-By: C <c@x>"],
+        )
+
+    def test_one_line_an_email_whatever_its_case(self):
+        self.assertEqual(
+            self.people(authors=[("B", "b@x"), ("B again", "B@X"), ("B", "b@x")]),
+            ["Co-Authored-By: B <b@x>"],
+        )
+
+    def test_none_for_an_email_a_message_names(self):
+        self.assertEqual(
+            self.people(messages=["a\n\nco-authored-by: Bee <B@x>"], authors=[("B", "b@x")]),
+            ["co-authored-by: Bee <B@x>"],
+        )
+
+    def test_a_sign_off_is_not_an_authorship(self):
+        self.assertEqual(
+            self.people(messages=["a\n\nSigned-off-by: B <b@x>"], authors=[("B", "b@x")]),
+            ["Signed-off-by: B <b@x>", "Co-Authored-By: B <b@x>"],
+        )
 
 
 class ModelRecord(unittest.TestCase):
@@ -319,6 +367,44 @@ class AtMerge(RepoCase):
         self.assertRegex(text, r"Revali-Reviewer-Model: \S+ \(claude, round 1\)\n")
         self.assertIn("Co-Authored-By: Claude", text)  # the reviewer's test commit
         self.assertNotIn("Claude-Session", text)
+
+    def by_others(self, method="squash", **scenario):
+        """The PR author's commits, one of them under a second address, and two by B."""
+        for name, email in (
+            ("Me", "me@home.invalid"),
+            ("B b", "b@x.invalid"),
+            ("B", "B@x.invalid"),
+        ):
+            author = "%s <%s>" % (name, email)
+            git(["commit", "-q", "--allow-empty", "--author", author, "-m", "more"], self.repo)
+        self.scenario(scenario)
+        self.ready(method=method)
+        code, out = run_cli(["merge"])
+        self.assertEqual(code, EXIT_OK, out)
+        return self.merges()[0], out
+
+    KNOWN = [
+        {"authors": [{"login": "me", "email": "fixture@example.invalid"}]},
+        {"authors": [{"login": "me", "email": "Me@home.invalid"}]},
+        {"authors": [{"login": "", "email": "b@x.invalid"}, {"login": "me", "email": "z@x"}]},
+    ]
+
+    def test_a_squash_names_the_other_authors(self):  # fix/merge-commit-authors AC-1, AC-2
+        call, out = self.by_others(pr_commits=self.KNOWN)
+        lines = [x for x in call["body"].splitlines() if "invalid>" in x]
+        self.assertEqual(lines, ["Co-Authored-By: B b <b@x.invalid>"])
+        self.assertNotIn("warning", out)
+
+    def test_authors_github_does_not_tell_are_a_warning(self):  # fix/merge-commit-authors AC-3
+        call, out = self.by_others(pr_commits=None)
+        self.assertNotIn("invalid>", call["body"])
+        self.assertIn("- Type: feature\n- What: Added `mul(a, b)`", call["body"])
+        self.assertIn("warning: could not read the authors of the PR's commits", out)
+
+    def test_a_merge_commit_needs_no_authors(self):  # fix/merge-commit-authors AC-4
+        call, out = self.by_others(method="merge", pr_commits=None)
+        self.assertNotIn("invalid>", call["body"])
+        self.assertNotIn("warning: could not read the authors", out)
 
     def test_a_merge_commit_starts_with_the_title(self):  # AC-1
         # GitHub's own merge commit has the PR title as its body, below "Merge pull request #7"

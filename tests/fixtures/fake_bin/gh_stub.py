@@ -39,6 +39,8 @@ DEFAULT = {
     "label_create_exists": [],  # names `label create` reports as already existing (a race)
     "label_view_exit": 0,  # `api repos/{owner}/{repo}/labels/<name>`: a failure other than 404
     "label_edit_exit": 0,  # `pr edit` with --add-label / --remove-label
+    # who wrote the PR's commits, for `pr view`; the PR's author is "me"; None: not in the answer
+    "pr_commits": [{"authors": [{"login": "me", "email": "fixture@example.invalid"}]}],
     "pr_labels": [],  # the labels `pr view` reports on the PR
     "issue_create": {"number": 41, "url": "https://github.example/me/sample/issues/41"},
     "issue_exit": 0,
@@ -182,7 +184,10 @@ def main(argv):
             print("gh_stub: pr view failed", file=sys.stderr)
             return int(sc["pr_view_exit"])
         labels = [{"name": n} for n in sc["pr_labels"]]
-        print(json.dumps(dict(sc["pr_create"], title=sc["pr_title"], labels=labels)))
+        seen = dict(sc["pr_create"], title=sc["pr_title"], labels=labels)
+        if sc["pr_commits"] is not None:
+            seen.update(author={"login": "me"}, commits=sc["pr_commits"])
+        print(json.dumps(seen))
         return 0
     if argv[:2] == ["pr", "comment"]:
         return int(sc["comment_exit"])

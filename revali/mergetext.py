@@ -10,7 +10,7 @@ import re
 import textwrap
 from collections import Counter
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 from revali.config import Config, release_label
 from revali.state import State
@@ -33,12 +33,13 @@ _CLOSES = re.compile(
     re.I,
 )
 _PEOPLE = re.compile(r"^(?:co-authored-by|signed-off-by):\s*\S", re.I)
+_CO_AUTHOR = re.compile(r"^co-authored-by:.*<([^<>]*)>\s*$", re.I)
 _BREAKING = re.compile(r"^BREAKING[ -]CHANGE:\s*\S")
 # Another trailer ends the wrapped lines of a BREAKING CHANGE. A name with a dash is always
-# one; one word is only when nothing but trailers follows (_only_trailers), since a wrapped
-# line can start with "Note: " too.
+# one; one word is only with a capital and when nothing but trailers follows (_only_trailers),
+# since a wrapped line can start with "Note: " or "value: " too.
 _TRAILER = re.compile(r"^[A-Za-z]+(?:-[A-Za-z]+)+:\s")
-_WORD_TRAILER = re.compile(r"^[A-Za-z]+:\s")
+_WORD_TRAILER = re.compile(r"^[A-Z][A-Za-z]*:\s")
 
 
 @dataclass
@@ -117,6 +118,18 @@ def carried_over(messages: List[str]) -> Tuple[List[str], List[str]]:
     return notes, people
 
 
+def uncredited(people: List[str], authors: List[Tuple[str, str]]) -> List[str]:
+    """A co-author line for each of `authors` (name, email) whose email no line of `people`
+    names as a co-author yet. GitHub adds these to its own squash text, not to a given one."""
+    credited = {m.group(1).strip().lower() for m in map(_CO_AUTHOR.match, people) if m}
+    lines = []
+    for name, email in authors:
+        if email.lower() not in credited:
+            credited.add(email.lower())
+            lines.append("Co-Authored-By: %s <%s>" % (name, email))
+    return lines
+
+
 def _count(n: int, noun: str) -> str:
     return "%d %s%s" % (n, noun, "" if n == 1 else "s")
 
@@ -178,11 +191,19 @@ def _wrap(text: str) -> str:
 
 
 def compose(
-    cfg: Config, doc, state: State, messages: List[str], engines: Dict[int, str], title: str = ""
+    cfg: Config,
+    doc,
+    state: State,
+    messages: List[str],
+    engines: Dict[int, str],
+    title: str = "",
+    authors: Sequence[Tuple[str, str]] = (),
 ) -> MergeText:
     """The commit's body. `messages` are the branch's commit messages, oldest first;
-    `engines` maps a round to the engine that ran it; `title` goes on top when given."""
+    `engines` maps a round to the engine that ran it; `title` goes on top when given;
+    `authors` are the (name, email) of the commit authors to credit beside the PR's."""
     notes, people = carried_over(messages)
+    people += uncredited(people, list(authors))
     bullets = [
         ("Type", doc.kind or NOT_STATED),
         ("What", first_block(doc.section("what")) or NOT_STATED),
