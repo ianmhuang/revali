@@ -62,6 +62,8 @@ def _other_authors(state: State, root: str, log: RunLog) -> List[Tuple[str, str]
             raise ValueError(one_line(res.text) or "gh exited %d" % res.returncode)
         seen = json.loads(res.stdout)
         login = seen["author"]["login"]
+        if not login:  # a commit author without an account has none either
+            raise LookupError("login")
         writers = [c["authors"][0] for c in seen["commits"] if c["authors"]]
         own = {str(w["email"]).lower() for w in writers if w["login"] == login}
         authors = gitops.commit_authors(state.base_sha, "HEAD", root)

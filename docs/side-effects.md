@@ -230,7 +230,8 @@ stated.
   no label and is a warning. Last, with `squash`, `gh pr view <n> --json
   author,commits` tells the PR author's commits from those of others, who are
   named in the commit's text; a failure is a warning and the merge goes on
-  without their names
+  without their names. gh reports a PR's first 100 commits: an address the
+  PR's author uses only after them is named like another author's
 - on `revali merge` (human-started, refused unless a run ended READY TO
   MERGE, no run has started its `pr` stage since, and HEAD has not moved; a
   later run that stopped before that stage does not count): with `[merge]

@@ -401,6 +401,12 @@ class AtMerge(RepoCase):
         self.assertIn("- Type: feature\n- What: Added `mul(a, b)`", call["body"])
         self.assertIn("warning: could not read the authors of the PR's commits", out)
 
+    def test_a_pr_author_without_a_login_is_not_told(self):  # AC-3, PR #189 r1 F1
+        # an author GitHub knows no account for has an empty login too
+        call, out = self.by_others(pr_author="", pr_commits=self.KNOWN)
+        self.assertNotIn("invalid>", call["body"])
+        self.assertIn("warning: could not read the authors of the PR's commits", out)
+
     def test_a_merge_commit_needs_no_authors(self):  # fix/merge-commit-authors AC-4
         call, out = self.by_others(method="merge", pr_commits=None)
         self.assertNotIn("invalid>", call["body"])
