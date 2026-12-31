@@ -73,16 +73,17 @@ def capability_rows(overview):
     return rows[2:]  # header and separator
 
 
-def broken_links(rows, here=ROOT):
+def broken_links(rows, here=ROOT, page=""):
     """Links in `rows` (relative to the directory `here`) whose file is missing or whose
-    `#anchor` names no heading there."""
+    `#anchor` names no heading there. A link that is only `#anchor` names a heading of `page`,
+    a file in `here`."""
     broken = []
     for row in rows:
         for href in LINK.findall(row):
             if "://" in href:
                 continue
             path, _, anchor = href.partition("#")
-            full = os.path.normpath(os.path.join(here, path))
+            full = os.path.normpath(os.path.join(here, path or page))
             if not os.path.isfile(full):
                 broken.append(href)
             elif anchor and anchor not in anchors(os.path.relpath(full, ROOT)):
@@ -207,7 +208,8 @@ class WhatItDoes(unittest.TestCase):
         for page in pages:
             lines = [ln for ln in prose_lines(read(page)) if "#" in ln and "](" in ln]
             here = os.path.dirname(os.path.join(ROOT, page))
-            broken += ["%s: %s" % (page, b) for b in broken_links(lines, here) if "#" in b]
+            found = broken_links(lines, here, os.path.basename(page))
+            broken += ["%s: %s" % (page, b) for b in found if "#" in b]
         self.assertEqual(broken, [])
 
     def test_a_link_shape_in_fenced_code_is_not_a_link(self):  # round 3 follow-up

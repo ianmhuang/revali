@@ -1,4 +1,22 @@
+<div align="center">
+
 # revali
+
+[![test](https://github.com/ianmhuang/revali/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ianmhuang/revali/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/ianmhuang/revali)](https://github.com/ianmhuang/revali/releases/latest)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](#requirements)
+[![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](#requirements)
+[![platform: Linux, Windows, macOS](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](.github/workflows/test.yml)
+
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-D97757?logo=claude&logoColor=white)](https://code.claude.com/docs/en/overview)
+[![Codex](https://img.shields.io/badge/Codex-412991)](https://developers.openai.com/codex/cli)
+[![Antigravity](https://img.shields.io/badge/Antigravity-4285F4?logo=googlegemini&logoColor=white)](https://antigravity.google)
+
+[Requirements](#requirements) · [Getting started](#getting-started) · [Commands](#commands) ·
+[Documentation](#documentation) · [License](#license)
+
+</div>
 
 Review, validate, merge: a headless pipeline for feature branches on your own GitHub
 repositories. An independent AI session reviews the branch against its acceptance criteria and

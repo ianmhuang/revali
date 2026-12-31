@@ -46,7 +46,10 @@ class ReadmeFrontPage(unittest.TestCase):
     def test_length(self):
         # docs/readme-front-page AC-1: 200 became 140 when the tables and the command list moved
         # to docs/; the word cap is for long lines, which a line count does not see
-        self.assertLessEqual(len(self.text.splitlines()), 140)
+        # docs/readme-badges: the centred header (title, badges, section links) is not counted;
+        # tests/test_readme_header.py says exactly what may be in it
+        body = self.text.split("\n</div>\n", 1)[1]
+        self.assertLessEqual(len(body.splitlines()), 140)
         self.assertLessEqual(len(self.text.split()), 1000)
 
     def test_the_diagram_is_short(self):
