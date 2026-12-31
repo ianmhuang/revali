@@ -227,7 +227,11 @@ stated.
   same label edit (and creation) as during a run; here every failure is a
   warning and the merge goes on, since labels never reach the base branch.
   A change.md edited since the run to a `release:` outside the list changes
-  no label and is a warning
+  no label and is a warning. Last, with `squash`, `gh pr view <n> --json
+  author,commits` tells the PR author's commits from those of others, who are
+  named in the commit's text; a failure is a warning and the merge goes on
+  without their names. gh reports a PR's first 100 commits: an address the
+  PR's author uses only after them is named like another author's
 - on `revali merge` (human-started, refused unless a run ended READY TO
   MERGE, no run has started its `pr` stage since, and HEAD has not moved; a
   later run that stopped before that stage does not count): with `[merge]
@@ -269,8 +273,10 @@ stated.
   rounds, the last round's findings). Below them stand the lines carried
   over from the branch's commits, equal ones once: closing references
   (`Fixes #1` and GitHub's other forms), `BREAKING CHANGE:`, `Co-Authored-By`
-  and `Signed-off-by`; and the models, `Revali-Author-Model` and one
-  `Revali-Reviewer-Model` per reviewer model with its engine and rounds.
+  and `Signed-off-by`, and with `squash` a `Co-Authored-By` for each author of
+  the branch's commits who is not the PR's author and is not named yet (GitHub
+  adds those only to its own text); and the models, `Revali-Author-Model` and
+  one `Revali-Reviewer-Model` per reviewer model with its engine and rounds.
   Nothing else of the commit messages reaches the base branch; they stay on
   the PR's page. The commit's title is the PR's, as before; with `merge` it
   is GitHub's `Merge pull request #n ...`, and the PR's title is the first

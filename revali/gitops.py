@@ -493,6 +493,13 @@ def commit_messages(base: str, head: str, cwd: str) -> List[Tuple[str, str]]:
     return out
 
 
+def commit_authors(base: str, head: str, cwd: str) -> List[Tuple[str, str]]:
+    """(name, email) of each commit's author in base..head, oldest first, repeats included."""
+    res = git_ok(["log", "--reverse", "--format=%an%x1f%ae%x1e", "%s..%s" % (base, head)], cwd)
+    records = (r.strip("\n").partition("\x1f") for r in res.stdout.split("\x1e"))
+    return [(name, email.strip()) for name, _, email in records if email.strip()]
+
+
 def commit_paths(sha: str, cwd: str, diff_filter: str = "AM") -> List[str]:
     """Paths one commit touches, filtered like `git diff --diff-filter` (default: added or
     modified), forward slashes, NUL-separated so a path with spaces arrives unquoted. The
