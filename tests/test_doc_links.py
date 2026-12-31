@@ -119,14 +119,19 @@ class LinksToRepositoryFiles(unittest.TestCase):
 
     def test_every_link_target_exists_and_is_relative(self):
         broken = []
+        # docs/readme-badges: the badges in README.md's centred header are images on the web and
+        # link to web pages; everywhere else a link still names a file of the repository
+        header = read("README.md").split("\n</div>\n", 1)[0].count("\n") + 1
         for page in PAGES:
             here = os.path.dirname(os.path.join(ROOT, page))
             for no, line in prose_lines(read(page)):
                 for m in LINK.finditer(line):
                     # docs/readme-refresh AC-1: a link may name a heading (`docs/x.md#part`);
                     # the file must still exist, and tests/test_readme_refresh.py checks the
-                    # heading
-                    href = m.group(1).split("#", 1)[0]
+                    # heading, `#part` of the page itself included
+                    href = m.group(1).split("#", 1)[0] or os.path.basename(page)
+                    if page == "README.md" and no <= header and href.startswith("https://"):
+                        continue
                     if "://" in href or href.startswith("/"):
                         broken.append("%s:%d not relative: %s" % (page, no, href))
                     elif not os.path.isfile(os.path.join(here, href)):
