@@ -5,9 +5,9 @@ change.md without its `## Request` section, on a private repository as on a publ
 the other sections and the status table are unchanged. Since feature/merge-commit-text What
 and Why come first and the rest is in a collapsed block (`laid_out`). The Request goes
 wherever it sits in change.md, and only a heading line counts. The local change.md is not
-touched and is still validated (an empty Request stops the run before the push), and the PR comment
-rules (summaries on a non-private repository, full text on a private one) stay as they
-were. Black-box through the CLI and the fake gh / claude / runner.
+touched and is still validated (an empty Request stops the run before the push), and the
+PR comment rules (summaries on a non-private repository, full text on a private one) stay
+as they were. Black-box through the CLI and the fake gh / claude / runner.
 """
 
 import re

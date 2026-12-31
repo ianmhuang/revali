@@ -238,8 +238,9 @@ stated.
   pending one, also when the PR reports no checks. A `gh pr checks` that fails, for
   another reason than a PR without checks, is tried once more and then ends the merge with
   exit 1. After the wait `gh pr merge --<method> --delete-branch`, with
-  `--body-file` for `squash` and `merge` (the commit's text, below), which also deletes the
-  local branch and checks out the base branch; then `git pull --prune`, tried
+  `--body-file` for `squash` and `merge` (the commit's text, below), which
+  also deletes the local branch and checks out the base branch; then
+  `git pull --prune`, tried
   twice (revali checks out the base first when gh did not, and does not pull
   when that checkout fails); a pull or checkout that fails is printed as a
   note with git's error, saying the tree is not up to date, and the merge
