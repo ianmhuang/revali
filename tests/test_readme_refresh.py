@@ -200,7 +200,8 @@ class WhatItDoes(unittest.TestCase):
         # test_doc_links accepts `#heading` on these pages; the heading is checked here
         # round 2 follow-up: bench/README.md is in the documentation graph too (skill/SKILL.md
         # carries no links, test_doc_links.CopiedAndSessionFilesHaveNoLinks)
-        pages = ["README.md", "CONVENTIONS.md", "CLAUDE.md", "bench/README.md"] + sorted(
+        pages = ["README.md", "CONVENTIONS.md", "AGENTS.md", "CLAUDE.md", "bench/README.md"]
+        pages += sorted(
             os.path.relpath(p, ROOT).replace(os.sep, "/")
             for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))
         )

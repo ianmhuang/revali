@@ -9,15 +9,11 @@ import unittest
 
 from revali import VERSION
 from tests.helpers import ROOT
+from tests.test_readme_refresh import slug
 
 OPEN, CLOSE = '<div align="center">\n\n', "\n\n</div>\n\n"
 BADGE = re.compile(r"\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)")
 SECTION_LINK = re.compile(r"\[([^\]]+)\]\(#([^)]+)\)")
-
-
-def anchor(heading):
-    """The fragment GitHub gives a heading: lower case, punctuation dropped, spaces to `-`."""
-    return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
 class Header(unittest.TestCase):
@@ -57,12 +53,14 @@ class Header(unittest.TestCase):
 
     def test_every_section_has_its_link_in_order(self):  # AC-3
         links = SECTION_LINK.findall(self.parts[3])
-        self.assertEqual(links, [(h, anchor(h)) for h in self.headings])
+        self.assertEqual(links, [(h, slug(h)) for h in self.headings])
+        between = SECTION_LINK.sub("", self.parts[3]).split()
+        self.assertEqual(between, ["·"] * (len(links) - 1))  # the links and nothing else
 
     def test_a_badge_that_links_to_a_section_or_a_file_finds_it(self):  # AC-3
         for alt, _, target in BADGE.findall(self.header):
             if target.startswith("#"):
-                self.assertIn(target[1:], [anchor(h) for h in self.headings], alt)
+                self.assertIn(target[1:], [slug(h) for h in self.headings], alt)
             elif not target.startswith("https://"):
                 self.assertTrue(os.path.isfile(os.path.join(ROOT, target)), alt)
 
