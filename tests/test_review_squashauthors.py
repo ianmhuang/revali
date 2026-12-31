@@ -1,4 +1,5 @@
-"""Reviewer acceptance tests for fix/merge-commit-authors, round 1: who a squash commit names.
+"""Reviewer acceptance tests for fix/merge-commit-authors, rounds 1 and 2: who a squash commit
+names.
 
 AC-1 with `squash` the merge commit has `Co-Authored-By: <name> <email>` for every author of the
      branch's commits other than the PR's author, in the paragraph of the co-authors; one email
@@ -6,7 +7,7 @@ AC-1 with `squash` the merge commit has `Co-Authored-By: <name> <email>` for eve
 AC-2 the PR's author is recognised by the GitHub account, so a commit of theirs under another
      address that GitHub links to the account gives no line
 AC-3 when GitHub does not say who the authors are: a warning, and the merge goes on with the
-     rest of the text
+     rest of the text (round 2: also when it names no account for the PR's author)
 AC-4 with `merge` and `rebase` nothing changes
 
 All through `revali merge`: a state written straight into `ready_to_merge`, real git commits
@@ -169,9 +170,11 @@ class GitHubDoesNotSay(SquashAuthorsCase):
     """AC-3"""
 
     def not_told(self, scenario):
+        """`scenario` is what the fake gh is told, or a function that gives it once the
+        branch has its commits."""
         self.commit(DANA, "Dana's part")
         self.commit(FIXTURE, "Paired with Eli\n\nFixes #5\n%s\n" % ELI_NAMED)
-        self.scenario(scenario)
+        self.scenario(scenario() if callable(scenario) else scenario)
         self.ready()
         call, out = self.merge()
         # it merged, and a warning says the authors could not be read
@@ -196,6 +199,19 @@ class GitHubDoesNotSay(SquashAuthorsCase):
 
     def test_a_gh_that_fails_is_a_warning(self):
         self.not_told({"pr_view_exit": 1})
+
+    def test_a_pr_author_without_an_account_is_a_warning(self):  # round 1 F1
+        # GitHub names no account for the PR's author, and none for an address it links to
+        # nobody: the two cannot be told apart, so it has not said who the authors are
+        def nameless():
+            commits = self.pr_commits()
+            for commit in commits:
+                for author in commit["authors"]:
+                    if author["login"] == "me":
+                        author.update(login="", id="")
+            return {"pr_author": "", "pr_commits": commits}
+
+        self.not_told(nameless)
 
 
 class OtherMethodsAreAsBefore(SquashAuthorsCase):
