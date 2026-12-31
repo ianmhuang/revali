@@ -44,8 +44,9 @@ budget_tokens = 3000000
 
 - **The review cases favour Claude.** Ten of the 18 bugs were first found by a Claude Reviewer. The
   Reviewer table gives the scores by group for that reason.
-- **The prompts were tuned on Claude only.** Every vendor got the same ones, agy with a
-  short note on its tools above them. The numbers say what a model did with revali's prompts of today, not what it can do.
+- **The prompts were tuned on Claude only.** Every vendor got the same ones, agy with a short note
+  on its tools above them. The numbers say what a model did with revali's prompts of today, not what
+  it can do.
 - **Two repositories, both developed with Claude** and both in Python: revali and bmc-toolkit.
 - **Some sets are too easy to tell models apart**, the diagnosis above all.
 - **The runs are few.** One or two cases more or less are within chance.
