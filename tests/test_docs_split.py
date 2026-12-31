@@ -24,6 +24,7 @@ DOCS = (
     "overview.md",
     "commands.md",
     "development.md",
+    "model-comparison.md",
 )
 
 
