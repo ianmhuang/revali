@@ -123,13 +123,15 @@ class Table(unittest.TestCase):
             table = self.cfg.engines[on]
             foreign = self.cfg.foreign_ladders(on)
             return [
-                models.resolve(role, "auto", "auto", author, table.tiers, foreign).model
+                models.resolve(
+                    role, "auto", "auto", author, table.tiers, foreign, table.reviewer_top
+                ).model
                 for role in (models.REVIEWER, models.DIAGNOSER)
             ]
 
         self.assertEqual(pick("codex", "claude-opus-5-6"), ["gpt-6.3-astra", "gpt-6.2-sol"])
         self.assertEqual(pick("codex", "gpt-6.2-sol"), ["gpt-6.3-astra", "gpt-6.1-terra"])
-        self.assertEqual(pick("claude", "gpt-6.2-sol"), ["fable", "opus"])
+        self.assertEqual(pick("claude", "gpt-6.2-sol"), ["opus", "opus"])
 
 
 class Preflight(StubCase):

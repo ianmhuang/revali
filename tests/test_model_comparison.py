@@ -77,7 +77,7 @@ class Page(unittest.TestCase):
             for r in self.tables["Reviewer"]
         }
         rows = table(advice)
-        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(rows), 6)
         for row in rows:
             model, effort, caught, false = row.values()
             self.assertEqual(here[(model, effort.strip("`"))], (caught, false), model)

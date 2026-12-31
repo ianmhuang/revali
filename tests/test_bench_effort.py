@@ -46,9 +46,9 @@ class Effort(BenchCase):
         out, so a new default in defaults.toml does not break these tests)."""
         cfg = parse_project_config(self.read("revali.toml"), repo_root=self.repo)
         engine = engines.for_role(cfg, "review")
-        # "auto" stands for the engine's level for the reviewer's model, the top tier with
+        # "auto" stands for the engine's level for the reviewer's model, reviewer_top with
         # the fixture's author (feature/engine-seam-2 AC-1); the bench records that level
-        effort = engine.effort_for(cfg.review.effort, engine.tiers[-1])
+        effort = engine.effort_for(cfg.review.effort, engine.cfg.reviewer_top)
         self.assertNotEqual(effort, "low")
         return effort
 

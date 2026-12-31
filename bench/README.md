@@ -19,7 +19,9 @@ A session cost $2.80 to $6.10 with claude-fable-5-2; the 10 committed cases cost
 the 18 with the private ones $81.13. The budget has to leave one session cap free for the last
 case (see below), so 10 cases at a cap of $8 need about $55 and 18 about $95. `~` in a
 `--cases` value is expanded by the tool, and a `--cases` value that is not a directory stops
-the run before anything starts.
+the run before anything starts. These costs are from before 2.2.0: since then `auto` gives no
+higher Reviewer than Opus ([docs/model-comparison.md](../docs/model-comparison.md)), so name the
+model with `--model` when you compare a run with an older one.
 
 `--dry-run` does everything up to the session for each case (clone, isolate, configuration,
 prompt, written to `<case>/prompt.md`), spends nothing and needs no budget; each case is

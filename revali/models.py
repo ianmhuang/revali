@@ -16,6 +16,7 @@ class Resolved:
     model: str
     fallback: str
     reason: str  # "" when the model was set explicitly
+    limited: bool = False  # `reviewer_top` kept `auto` from picking a higher tier
 
 
 def _normal(name: str) -> str:
@@ -80,7 +81,7 @@ def resolve(
     if not tiers:
         raise ValueError("engine has no tiers")
     top = len(tiers) - 1
-    reason = ""
+    reason, limited = "", False
     if requested.strip().lower() == AUTO:
         idx = tier_index(author_model, tiers)
         highest = tiers.index(reviewer_top) if role == REVIEWER and reviewer_top else top
@@ -92,6 +93,7 @@ def resolve(
             else:
                 why = "author model %s is not on the ladder" % author_model
             chosen = highest if role == REVIEWER else max(0, top - 1)
+            limited = highest < top
             if chosen == top:
                 using = "the top tier"
             elif role == REVIEWER:
@@ -100,7 +102,7 @@ def resolve(
                 using = "one below the top"
             reason = "auto: %s, using %s" % (why, using)
         elif role == REVIEWER and min(top, idx + 1) > highest:
-            chosen = highest
+            chosen, limited = highest, True
             reason = "auto: reviewer_top is %s (author %s)" % (reviewer_top, author_model)
         elif role == REVIEWER:
             chosen = min(top, idx + 1)
@@ -125,4 +127,4 @@ def resolve(
         fallback = ",".join(reversed(tiers[:j])) if j and role != REVIEWER else ""
     else:
         fallback = fallback_requested.strip()
-    return Resolved(model=model, fallback=fallback, reason=reason)
+    return Resolved(model=model, fallback=fallback, reason=reason, limited=limited)

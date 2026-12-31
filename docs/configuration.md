@@ -304,7 +304,8 @@ model the user named);
 the reason then reads `--reviewer-model, ` and where the model stands against
 the author's tier (above, the same tier as, below; or `<model> is not on the ladder`,
 `author model not given`, or `author <model> is not on the ladder`), and a non-private
-repository's PR comment carries it too. revali never lowers the Reviewer's tier
+repository's PR comment carries it too, as it does the reason when `reviewer_top` limited
+what `auto` picked. revali never lowers the Reviewer's tier
 on its own: a session that hits its model's usage limit, or whose model is
 overloaded, stops the run instead
 ([docs/workflow.md](workflow.md)).
@@ -475,12 +476,15 @@ today and 18 known bugs, three runs each:
 
 | Reviewer | Effort | Known bugs caught, of 54 | Overrated or wrong findings, per review |
 |---|---|---|---|
+| `claude-opus-5-6` | `high` | 50 | 0.11 |
 | `claude-fable-5-2` | `high` | 46 | 0.22 |
 | `gemini-4-neon` | `xhigh` | 45 | 0.19 |
 | `gemini-4-carbon` | `medium` | 38 | 0.15 |
 | `gemini-4-neon` | `high` | 34 | 0.09 |
 | `gemini-helium` | `high` | 34 | 0.11 |
 
+- The default Reviewer of an Opus or Fable Developer is Opus. When this was measured it was
+  Fable, so the mark for a stand-in comes from Fable's row.
 - For the Reviewer set `[review] model = "gemini-4-neon"` and `[review] effort = "xhigh"`:
   `auto` runs Neon at `high`. A review then takes about 9 minutes. It caught one bug fewer than
   the mark set for a stand-in, 46.

@@ -195,6 +195,7 @@ class ReviewerModelOption(Case):
 
     def test_public_comment_without_the_option_is_unchanged(self):
         self.scenario({"visibility": "PUBLIC"})
+        self.set_author("claude-sonnet-5")  # one tier above it is no higher than reviewer_top
         self.claude(claude_entry())
         run_cli(["run", "--foreground"])
         comment = self.read(os.path.join(".revali", "feature__mul", "logs", "comment-review-1.md"))
