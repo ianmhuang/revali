@@ -2,6 +2,7 @@
 and `merge`, and what it carries over from the branch's commits."""
 
 import os
+import shutil
 import unittest
 from types import SimpleNamespace
 
@@ -77,6 +78,14 @@ class Bullets(unittest.TestCase):
         ):
             text = body(doc("## What\n\n%s\n## Why\ny\n" % listed))
             self.assertIn("- What: %s\n- Why: y\n" % said, text)
+
+    def test_a_list_right_below_the_first_paragraph_is_left_out(self):  # PR #188 r1 F2
+        for listed in ("- a\n- b\n", "* a\n* b\n", "  - a\n", "1. a\n2. b\n"):
+            text = body(doc("## What\nChanged:\n%s\n## Why\ny\n" % listed))
+            self.assertIn("- What: Changed:\n- Why: y\n", text)
+        # as in Markdown, only a list that starts at 1 can follow a paragraph's line directly
+        text = body(doc("## What\nThe limit is\n30. It was 20.\n\n## Why\ny\n"))
+        self.assertIn("- What: The limit is 30. It was 20.\n", text)
 
     def test_comments_are_not_text(self):
         text = body(doc("## What\n<!-- a\n\nhint -->\nreal\n\n## Why\ny\n"))
@@ -184,6 +193,21 @@ class CarriedOver(unittest.TestCase):
         self.assertEqual(
             tail.split("\n\n")[0], "BREAKING CHANGE: `x` is now `y`; rename it.\nCloses #3"
         )
+
+    def test_a_one_word_trailer_ends_a_breaking_change(self):  # PR #188 r1 F1
+        for trailers in (
+            "Refs: #9",
+            "Ticket: ABC-1\nCo-Authored-By: A <a@x>",
+            "Session: https://c/1\nFixes #1",
+            "Refs: #9,\n  #10",
+        ):
+            tail = self.tail("a\n\nBREAKING CHANGE: x is\ngone.\n" + trailers)
+            self.assertEqual(tail.splitlines()[0], "BREAKING CHANGE: x is gone.")
+            for gone in ("Refs", "Ticket", "Session", "#10"):
+                self.assertNotIn(gone, tail)
+        # text follows it, so this is a wrapped line and not a trailer
+        tail = self.tail("a\n\nBREAKING CHANGE: x is gone.\nNote: rename it\nto y.\nRefs: #9")
+        self.assertEqual(tail.splitlines()[0], "BREAKING CHANGE: x is gone. Note: rename it to y.")
 
     def test_nothing_else_comes_along(self):
         text = body(
@@ -337,6 +361,33 @@ class AtMerge(RepoCase):
         self.assertEqual(code, EXIT_OK, out)
         self.assertNotIn("--body-file", self.merges()[0]["argv"])
         self.assertIn("warning: could not read the branch's commits", out)
+        self.assertIn("the merge commit keeps GitHub's own text", out)
+
+    def test_unreadable_commits_do_not_matter_to_a_rebase(self):  # AC-1, PR #188 r1 F3
+        self.ready(method="rebase")
+        saved = State.load(self.rdir())
+        saved.base_sha = "0" * 40
+        saved.save(self.rdir())
+        code, out = run_cli(["merge"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertNotIn("could not read", out)
+        self.assertNotIn("GitHub's own text", out)
+
+    def test_a_merge_from_a_linked_worktree_sends_the_body(self):  # AC-1, PR #188 r1 F4
+        linked = os.path.join(self.tmp, "linked")
+        git(["checkout", "-q", "main"], self.repo)
+        git(["worktree", "add", "-q", linked, "feature/mul"], self.repo)
+        shutil.copytree(os.path.join(self.repo, ".revali"), os.path.join(linked, ".revali"))
+        os.chdir(linked)
+        self.claude(claude_entry())
+        code, out = run_cli(["run", "--foreground"])
+        self.assertEqual(code, EXIT_OK, out)
+        code, out = run_cli(["merge"])
+        self.assertEqual(code, EXIT_OK, out)
+        (call,) = self.merges()
+        self.assertEqual(call["argv"][:5], ["pr", "merge", "7", "--squash", "--body-file"])
+        self.assertEqual(len(call["argv"]), 6)
+        self.assertTrue(call["body"].startswith("- Type: feature\n- What: Added `mul(a, b)`"))
 
     def test_no_change_md_still_makes_a_body(self):  # AC-1
         self.ready()

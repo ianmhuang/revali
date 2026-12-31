@@ -314,7 +314,7 @@ def lay_out(text: str, status: str) -> str:
         if k in parts and any(ln.strip() and changedoc.section_key(ln) != k for ln in parts[k])
     ]
     if not first:
-        return text.strip() + "\n" + ("\n" + status if status else "")
+        return text.strip() + "\n" + ("\n" + status + "\n" if status else "")
     eol = "\r\n" if "\r\n" in text else "\n"
     folded = "".join(rest).strip() + eol + ("\n" + status if status else "")
     top = "".join(part.strip() + eol + eol for part in first)

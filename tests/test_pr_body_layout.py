@@ -44,7 +44,8 @@ class LayOut(unittest.TestCase):
     def test_none_of_the_three_leaves_the_body_as_it_was(self):
         self.assertEqual(lay_out(FRONT + GOAL + ACS, ""), FRONT + GOAL + ACS.rstrip() + "\n")
         self.assertEqual(
-            lay_out(FRONT + GOAL + ACS, STATUS), FRONT + GOAL + ACS.rstrip() + "\n\n" + STATUS
+            lay_out(FRONT + GOAL + ACS, STATUS),
+            FRONT + GOAL + ACS.rstrip() + "\n\n" + STATUS + "\n",
         )
 
     def test_a_blank_line_follows_the_summary_line(self):

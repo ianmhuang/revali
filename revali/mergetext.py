@@ -22,6 +22,9 @@ SEVERITIES = ("high", "medium", "low")
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _ITEM = re.compile(r"^([ \t]*)(?:[-*+]|\d+[.)])\s+(.*)$")
+# The items that end a paragraph without a blank line between, as in Markdown: a wrapped line
+# may well start with another number.
+_LIST_BELOW = re.compile(r"^[ \t]*(?:[-*+]|1[.)])\s+\S")
 # What GitHub closes an issue on: a keyword, an optional colon, then #n, owner/repo#n or the
 # issue's URL. Wider than issues.FIX_REF, which only decides where revali itself comments.
 _CLOSES = re.compile(
@@ -31,9 +34,11 @@ _CLOSES = re.compile(
 )
 _PEOPLE = re.compile(r"^(?:co-authored-by|signed-off-by):\s*\S", re.I)
 _BREAKING = re.compile(r"^BREAKING[ -]CHANGE:\s*\S")
-# Another trailer ends the wrapped lines of a BREAKING CHANGE. The dash is required, so a
-# wrapped line that starts with "Note: " is still part of it.
+# Another trailer ends the wrapped lines of a BREAKING CHANGE. A name with a dash is always
+# one; one word is only when nothing but trailers follows (_only_trailers), since a wrapped
+# line can start with "Note: " too.
 _TRAILER = re.compile(r"^[A-Za-z]+(?:-[A-Za-z]+)+:\s")
+_WORD_TRAILER = re.compile(r"^[A-Za-z]+:\s")
 
 
 @dataclass
@@ -51,7 +56,7 @@ def first_block(section: str) -> str:
     first = _ITEM.match(lines[0]) if lines else None
     block = [first.group(2)] if first else lines[:1]
     for line in lines[1:]:
-        if not line.strip() or (first and _ITEM.match(line)):
+        if not line.strip() or (_ITEM if first else _LIST_BELOW).match(line):
             break
         block.append(line)
     text = " ".join(" ".join(block).split())
@@ -63,6 +68,18 @@ def first_block(section: str) -> str:
         elif line.strip() and not item and not line[:1].isspace():
             break  # the list has ended
     return text + (" (and %d more in the PR)" % more if more else "")
+
+
+def _only_trailers(lines: List[str]) -> bool:
+    """Whether `lines`, up to the first blank one, are trailers and their indented wraps."""
+    for line in lines:
+        if not line.strip():
+            break
+        if not line[0].isspace() and not any(
+            p.match(line) for p in (_WORD_TRAILER, _TRAILER, _CLOSES, _BREAKING)
+        ):
+            return False
+    return True
 
 
 def carried_over(messages: List[str]) -> Tuple[List[str], List[str]]:
@@ -80,10 +97,12 @@ def carried_over(messages: List[str]) -> Tuple[List[str], List[str]]:
 
     for message in messages:
         breaking = ""
-        for line in message.splitlines() + [""]:
+        lines = message.splitlines() + [""]
+        for i, line in enumerate(lines):
             closes = [m.group(0) for m in _CLOSES.finditer(line)]
             starts = _BREAKING.match(line)
             ends = not line.strip() or starts or _TRAILER.match(line) or _CLOSES.match(line)
+            ends = ends or (_WORD_TRAILER.match(line) and _only_trailers(lines[i:]))
             if breaking and ends:
                 add(notes, breaking)
                 breaking = ""
