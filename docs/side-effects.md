@@ -274,9 +274,9 @@ stated.
   Nothing else of the commit messages reaches the base branch; they stay on
   the PR's page. The commit's title is the PR's, as before; with `merge` it
   is GitHub's `Merge pull request #n ...`, and the PR's title is the first
-  line of the text. A text that looks like it holds a credential ends the merge with exit 2 before the
-  wait for CI. When the branch's commits cannot be read, a warning says so
-  and the commit keeps GitHub's own text.
+  line of the text. A text that looks like it holds a credential ends the
+  merge with exit 2 before the wait for CI. When the branch's commits cannot
+  be read, a warning says so and the commit keeps GitHub's own text.
   When `gh pr merge` exits non-zero but `gh pr view`
   reports the PR as MERGED, the merge counts as done and the local
   follow-up still runs
