@@ -1,4 +1,4 @@
-"""Reviewer acceptance tests for feature/merge-commit-text, round 1: the PR body opens with
+"""Reviewer acceptance tests for feature/merge-commit-text, rounds 1 and 2: the PR body opens with
 what users notice, change.md may say it in a section of its own, and the backfill tool reads
 the new body.
 
@@ -111,6 +111,14 @@ class Layout(unittest.TestCase):
         with_table = body_of(plain, ROUNDS)
         self.assertTrue(with_table.startswith(kept + "\n\n## revali status\n"), with_table)
         self.assertIn(TABLE_ROW, with_table)
+        # to the last byte what revali sent before this change (round 1, F5)
+        self.assertEqual(
+            with_table,
+            kept
+            + "\n\n## revali status\n\n| round | verdict | model | cost |\n|---|---|---|---|\n"
+            + TABLE_ROW
+            + "\n\nstage: `ready_to_merge`\n\n",
+        )
         for tag in ("<details", "</details>", "<summary"):
             self.assertNotIn(tag, with_table)
 

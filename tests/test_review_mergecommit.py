@@ -1,5 +1,5 @@
-"""Reviewer acceptance tests for feature/merge-commit-text, round 1: the text `revali merge`
-gives the commit it leaves on the base branch.
+"""Reviewer acceptance tests for feature/merge-commit-text, rounds 1 and 2: the text
+`revali merge` gives the commit it leaves on the base branch.
 
 AC-1 the bullets Type, What, Why and Checked, in that order, for `squash` and `merge`; the
      title is left to GitHub; `rebase` gets no text
@@ -152,6 +152,23 @@ class Bullets(unittest.TestCase):
             self.assertNotIn(left_out, text)
         self.assertEqual(bullet(text, "Why"), "It was missing.")
 
+    def test_a_list_right_below_the_first_paragraph_is_not_part_of_it(self):  # round 1, F2
+        # Markdown ends a paragraph at a list that follows it without a blank line
+        text = text_for(
+            change(
+                "## What\nChanged two files:\n- `src/calc.py`: the new function\n"
+                "- `README.md`: one line\n\n## Why\nIt was missing:\n* nobody had written it\n"
+            )
+        )
+        self.assertEqual(names(text), ["Type", "What", "Why", "Checked"])
+        self.assertEqual(bullet(text, "What"), "Changed two files:")
+        self.assertEqual(bullet(text, "Why"), "It was missing:")
+        for left_out in ("src/calc.py", "README.md", "nobody had written"):
+            self.assertNotIn(left_out, text)
+        # a wrapped line that starts with a number is still the paragraph, as in Markdown
+        text = text_for(change("## What\nThe limit is\n30. It was 20.\n\n## Why\nIt was low.\n"))
+        self.assertEqual(bullet(text, "What"), "The limit is 30. It was 20.")
+
     def test_a_missing_or_empty_section_reads_not_stated(self):
         text = text_for(change("## What\n\n## Goal\ng\n"))
         self.assertEqual(names(text), ["Type", "What", "Why", "Checked"])
@@ -247,6 +264,19 @@ class CarriedOver(unittest.TestCase):
             "BREAKING CHANGE: the key `old_name` is now `new_name`; rename it in revali.toml.",
             joined,
         )
+
+    def test_a_trailer_right_below_a_breaking_change_is_not_part_of_it(self):  # round 1, F1
+        text = text_for(
+            messages=[
+                "Rename the key\n\nBREAKING CHANGE: the key `old_name` is\ngone.\n"
+                "Ticket: ABC-1\nRefs: #9\nSigned-off-by: S <s@x.invalid>\n"
+            ]
+        )
+        carried = lines_below(text)
+        self.assertIn("BREAKING CHANGE: the key `old_name` is gone.", carried)
+        self.assertIn("Signed-off-by: S <s@x.invalid>", carried)
+        for gone in ("Ticket", "ABC-1", "Refs", "#9"):
+            self.assertNotIn(gone, text)
 
     def test_co_authors_and_sign_offs_come_along(self):
         text = text_for(
@@ -472,6 +502,18 @@ class AtMerge(RepoCase):
         (call,) = self.gh("pr", "merge")
         self.assertEqual(call["argv"], ["pr", "merge", "7", "--rebase", "--delete-branch"])
         self.assertNotIn("body", call)
+
+    def test_a_rebase_says_nothing_of_commits_it_has_no_use_for(self):  # AC-1; round 1, F3
+        # no new commit and no issue in the state: whether the commits can be read changes nothing
+        self.ready(["wip\n\nCloses #5\n"], method="rebase", base_sha="deadbeef" * 5)
+        code, out = run_cli(["merge"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("MERGED: PR #7 into main", out)
+        (call,) = self.gh("pr", "merge")
+        self.assertEqual(call["argv"], ["pr", "merge", "7", "--rebase", "--delete-branch"])
+        self.assertNotIn("body", call)
+        for said in ("the branch's commits", "GitHub's own text"):
+            self.assertNotIn(said, out)
 
     def test_a_credential_in_the_text_stops_the_merge_before_the_ci_wait(self):  # AC-5
         token = "ghp_" + "Zx9k" * 9  # built here, so no file holds what looks like a token
