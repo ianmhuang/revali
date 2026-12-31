@@ -98,7 +98,10 @@ is red; by default (`[validate] parallel_baseline`) it runs alongside the
 push, the draft PR and review round 1, so a red suite can leave the branch
 pushed with its draft PR open. Later runs do not repeat it before review.
 Fill in `What` (and `Why` if the request does not already
-say) in `change.md`. Commit everything on the feature branch (with the
+say) in `change.md`, and `Impact on users` when a user of the project notices the
+change or has to do something. The PR description opens with these three, and the first
+paragraph of `What` and of `Why` goes into the merge commit: start each with one that can be
+read on its own, and put a list below it. Commit everything on the feature branch (with the
 user's go-ahead when their rules require one for commits).
 
 When an AC asks for a try on the real thing, do it before the user asks for the

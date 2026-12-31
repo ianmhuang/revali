@@ -289,13 +289,44 @@ def strip_request(text: str) -> str:
     return "".join(kept)
 
 
+# change.md's sections the PR body opens with, in this order; everything else is collapsed
+FIRST_SECTIONS = ("impact_on_users", "what", "why")
+FOLD_START = "<details>\n<summary>The rest of change.md, and the review rounds</summary>\n\n"
+FOLD_END = "</details>"
+
+
+def lay_out(text: str, status: str) -> str:
+    """The PR body for change.md `text` (without its Request) and the `status` table: what a
+    user notices first, the rest in one collapsed block. A section's text is not changed. With
+    none of FIRST_SECTIONS filled in, nothing is collapsed."""
+    parts = {}
+    rest = []
+    into = rest
+    for line in text.splitlines(keepends=True):
+        key = changedoc.section_key(line)
+        if key:
+            into = parts.setdefault(key, []) if key in FIRST_SECTIONS else rest
+        into.append(line)
+    # a section with nothing under its heading
+    first = [
+        "".join(parts[k])
+        for k in FIRST_SECTIONS
+        if k in parts and any(ln.strip() and changedoc.section_key(ln) != k for ln in parts[k])
+    ]
+    if not first:
+        return text.strip() + "\n" + ("\n" + status + "\n" if status else "")
+    eol = "\r\n" if "\r\n" in text else "\n"
+    folded = "".join(rest).strip() + eol + ("\n" + status if status else "")
+    top = "".join(part.strip() + eol + eol for part in first)
+    return top + FOLD_START + folded + "\n" + FOLD_END + "\n"
+
+
 def pr_body(ctx: Context, state: Optional[State]) -> str:
     """change.md minus the request (the user's verbatim words stay local, on every repository),
-    plus a status table once there are rounds."""
-    body = strip_request(ctx.doc.raw).strip()
+    plus a status table once there are rounds, as `lay_out` orders them."""
+    status = ""
     if state and state.rounds:
         rows = [
-            "",
             "## revali status",
             "",
             "| round | verdict | model | cost |",
@@ -314,8 +345,8 @@ def pr_body(ctx: Context, state: Optional[State]) -> str:
             )
         rows.append("")
         rows.append("stage: `%s`" % state.stage)
-        body += "\n" + "\n".join(rows) + "\n"
-    return body + "\n"
+        status = "\n".join(rows) + "\n"
+    return lay_out(strip_request(ctx.doc.raw), status)
 
 
 def _gh_problem(ctx: Context, args: List[str], log: Optional[RunLog]) -> str:

@@ -7,11 +7,12 @@ import stat
 import time
 from typing import Dict, List, Optional, Tuple
 
-from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, gitops, issues
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, changedoc, gitops, issues, mergetext
 from revali.config import ConfigError, load_project_config
 from revali.preflight import Stop
 from revali.procs import RETRY_WAIT_S, ProcError, one_line, resolve, run, run_retry
-from revali.state import RunLog, State, cost_per_round, safe_branch, tokens_line
+from revali.secretscan import scan_text
+from revali.state import RunLog, State, cost_per_round, safe_branch, tokens_line, write_text
 
 POLL_ENV = "REVALI_POLL_SECONDS"
 
@@ -23,19 +24,71 @@ def _poll_seconds() -> float:
         return 20.0
 
 
-def _branch_messages(state: State, root: str, log: RunLog) -> List[tuple]:
-    """(sha, message) of the branch's commits since the base the run compared against;
-    nothing when the state has no issue to look for or no base sha to start from."""
-    if not state.issues:
-        return []
-    if not state.base_sha:
-        log.stage("merge", "note: no base sha in the state; issue comments skipped")
-        return []
+def _branch_messages(
+    state: State, root: str, new_commit: bool, log: RunLog
+) -> Optional[List[tuple]]:
+    """(sha, message) of the branch's commits since the base the run compared against; None,
+    with a warning that names what goes without them, when they cannot be read. Not read when
+    nothing needs them: a merge that makes no `new_commit` and a state without issues."""
+    if not new_commit and not state.issues:
+        return None
+    problem = "" if state.base_sha else "no base sha in the state"
+    if not problem:
+        try:
+            return gitops.commit_messages(state.base_sha, "HEAD", root)
+        except (ProcError, gitops.GitError) as exc:
+            problem = one_line(str(exc))
+    without = ["the merge commit keeps GitHub's own text"] if new_commit else []
+    without += ["issue comments skipped"] if state.issues else []
+    log.stage(
+        "merge",
+        "warning: could not read the branch's commits (%s); %s" % (problem, ", ".join(without)),
+    )
+    return None
+
+
+def _round_engines(rdir: str, state: State) -> Dict[int, str]:
+    """The engine of each round, from the review files; a round without one is left out."""
+    engines = {}
+    for r in state.rounds:
+        number = r.get("round", 0)
+        try:
+            with open(os.path.join(rdir, "review-%s.json" % number), encoding="utf-8") as fh:
+                engines[number] = str(json.load(fh)["meta"]["engine"])
+        except (OSError, ValueError, LookupError, TypeError):
+            continue
+    return engines
+
+
+def commit_body(cfg, state: State, rdir: str, messages: List[tuple]) -> str:
+    """Write the merge commit's body (mergetext) and return its path. Stops with exit 2 when
+    it looks like it holds a credential: a commit on the base branch cannot be taken back."""
     try:
-        return gitops.commit_messages(state.base_sha, "HEAD", root)
-    except gitops.GitError as exc:
-        log.stage("merge", "note: could not read the branch's commits: %s" % exc)
-        return []
+        doc = changedoc.load(os.path.join(rdir, "change.md"))
+    except (OSError, ValueError):
+        doc = changedoc.ChangeDoc()  # reported by check_title
+    text = mergetext.compose(
+        cfg,
+        doc,
+        state,
+        [message for _, message in messages],
+        _round_engines(rdir, state),
+        # GitHub's title for a merge commit is "Merge pull request #n ..."; the PR's own title
+        # is the body it would have written
+        title=doc.title if cfg.merge.method == "merge" else "",
+    )
+    hits = scan_text(text.plain, label="the merge commit")
+    if hits:
+        raise Stop(
+            EXIT_ACTION,
+            "the merge commit's text looks like it holds a credential (%s); not merged. It comes "
+            "from What, Why and Impact on users in change.md and from the branch's commit "
+            "messages: take it out there, then merge again"
+            % ", ".join(sorted({h.pattern for h in hits})),
+        )
+    path = os.path.join(rdir, cfg.paths.logs_dir, "merge-body.md")
+    write_text(path, text.body)
+    return path
 
 
 def remove_tree(path: str) -> None:
@@ -243,14 +296,19 @@ def do_merge(cwd: str, rdir: str, state: State, log: RunLog) -> int:
     # before the CI wait, like the worktree check: a refusal must not cost that wait
     check_title(state, rdir, root, log)
     check_labels(cfg, state, rdir, root, log)
+    # read before the merge: `--delete-branch` makes the branch's commits unreachable
+    new_commit = cfg.merge.method != "rebase"
+    messages = _branch_messages(state, root, new_commit, log)
+    body_path = ""
+    if messages is not None and new_commit:
+        body_path = commit_body(cfg, state, rdir, messages)
 
     if cfg.merge.wait_for_checks:
         wait_for_checks(
             state.pr_number, root, cfg.merge.checks_timeout_min, cfg.merge.required_checks, log
         )
 
-    # read before the merge: `--delete-branch` makes the branch's commits unreachable
-    fixes = issues.referenced_issues(_branch_messages(state, root, log), state.issues)
+    fixes = issues.referenced_issues(messages or [], state.issues)
 
     argv = ["pr", "merge", str(state.pr_number), "--%s" % cfg.merge.method]
     if elsewhere:
@@ -261,6 +319,8 @@ def do_merge(cwd: str, rdir: str, state: State, log: RunLog) -> int:
     else:
         argv.append("--delete-branch")
         log.stage("merge", "gh " + " ".join(argv))
+    if body_path:
+        argv += ["--body-file", body_path]
     state.pending_effect = "merge"
     state.save(rdir)
     res = run_retry(resolve("gh") + argv, retries=0, cwd=root, log=log.detail, timeout=300)
@@ -382,7 +442,6 @@ def check_title(state: State, rdir: str, root: str, log: RunLog) -> None:
     title as the commit subject. Reads the PR's title and gives it change.md's when they
     differ; stops with exit 1 when that edit fails. When the title or change.md cannot be read
     there is nothing to compare, and the merge goes on with a warning."""
-    from revali import changedoc
     from revali.pr import sync_title
 
     path = os.path.join(rdir, "change.md")
@@ -440,7 +499,6 @@ def check_labels(cfg, state: State, rdir: str, root: str, log: RunLog) -> None:
     """Make the PR's release labels match change.md once more before the merge, as each run
     does (`pr.sync_labels`). Never refuses: the labels group release notes and do not reach
     the base branch, so whatever cannot be read or changed is a warning."""
-    from revali import changedoc
     from revali.pr import label_names, sync_labels
 
     path = os.path.join(rdir, "change.md")

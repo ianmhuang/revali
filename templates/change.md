@@ -7,8 +7,14 @@ status: draft
 
 <!-- Before implementation: fill in Request, Goal, Acceptance criteria,
      Out of scope, Dependencies; show the acceptance criteria to the user.
+     Impact on users is optional: what someone who uses the project notices,
+     and what they have to do, if anything.
      Delete the "status: draft" line only after the user approves; revali
-     refuses a draft. After implementation: fill in What and Why.
+     refuses a draft. After implementation: fill in What and Why. The PR
+     description opens with Impact on users, What and Why. The first
+     paragraph of What and of Why goes into the merge commit: start each
+     with one that can be read on its own, and put a list below it (of a
+     list that comes first, only its first item goes there).
      Each AC is "- AC-n: text", optionally with a note before the colon
      ("- AC-2 (PR #30 F1): text"); its continuation lines, indented or
      not, join its text up to a blank line, a "## " section heading, a
@@ -53,6 +59,9 @@ status: draft
 
 ## Dependencies
 <new or changed dependencies and why; "none" if none>
+
+## Impact on users
+<optional: what a user of the project notices and has to do; delete the section when it adds nothing to What>
 
 ## What
 <what changed, in terms of files / modules / behaviour>

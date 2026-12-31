@@ -178,9 +178,10 @@ stated.
   exit codes and, on a FAIL, the lines above for that platform, or its
   skipped reason. The full text stays in the state
   directory. The PR body is change.md without its `Request` section on every repository,
-  private or not (the user's verbatim words stay local; Goal, acceptance
-  criteria, Out of scope, Dependencies, What, Why and the status table are
-  on the PR). A comment that cannot be posted, a `gh` that times out or
+  private or not (the user's verbatim words stay local). It opens with the
+  sections Impact on users, What and Why, those that are filled in; the rest
+  of change.md and the status table are in one collapsed block below them.
+  A comment that cannot be posted, a `gh` that times out or
   cannot be started included, is a warning in the log and the run goes on
 - after a failed validation whose diagnosis marks a failure `cause: code`
   and `introduced_by: base` (with `[validate] issue_on`, the default): at
@@ -236,8 +237,10 @@ stated.
   (none by default) must have passed: one that is skipped or not reported is waited for like a
   pending one, also when the PR reports no checks. A `gh pr checks` that fails, for
   another reason than a PR without checks, is tried once more and then ends the merge with
-  exit 1. After the wait `gh pr merge --<method> --delete-branch`, which also deletes the
-  local branch and checks out the base branch; then `git pull --prune`, tried
+  exit 1. After the wait `gh pr merge --<method> --delete-branch`, with
+  `--body-file` for `squash` and `merge` (the commit's text, below), which
+  also deletes the local branch and checks out the base branch; then
+  `git pull --prune`, tried
   twice (revali checks out the base first when gh did not, and does not pull
   when that checkout fails); a pull or checkout that fails is printed as a
   note with git's error, saying the tree is not up to date, and the merge
@@ -257,6 +260,23 @@ stated.
   git that fails, times out or cannot be started there does not stop the
   merge: each failure in the worktree follow-up is reported, as a note or in
   the `worktree:` line, and the exit code stays 0.
+  The commit's text (`logs/merge-body.md`; none with `rebase`) replaces the
+  branch's commit messages, which GitHub would string together: Type, What
+  and Why (the first paragraph of each in change.md, or the first item of a
+  list that comes first with the count of the others, `not stated` without
+  either), Breaking when the release label is `major` and no
+  commit has a `BREAKING CHANGE:` line, and Checked (each platform, the
+  rounds, the last round's findings). Below them stand the lines carried
+  over from the branch's commits, equal ones once: closing references
+  (`Fixes #1` and GitHub's other forms), `BREAKING CHANGE:`, `Co-Authored-By`
+  and `Signed-off-by`; and the models, `Revali-Author-Model` and one
+  `Revali-Reviewer-Model` per reviewer model with its engine and rounds.
+  Nothing else of the commit messages reaches the base branch; they stay on
+  the PR's page. The commit's title is the PR's, as before; with `merge` it
+  is GitHub's `Merge pull request #n ...`, and the PR's title is the first
+  line of the text. A text that looks like it holds a credential ends the
+  merge with exit 2 before the wait for CI. When the branch's commits cannot
+  be read, a warning says so and the commit keeps GitHub's own text.
   When `gh pr merge` exits non-zero but `gh pr view`
   reports the PR as MERGED, the merge counts as done and the local
   follow-up still runs
