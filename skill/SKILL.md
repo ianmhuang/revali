@@ -130,18 +130,21 @@ round begins and comes back there for the archive (docs/files.md). Changes under
 
 Last, run `python "<revali dir>/revali.py" preflight`. It starts no review and
 commits and pushes nothing, so it is not running revali in the sense of the rule
-that the user asks for the review. When it passes it lists, at most 10, the
-documents of `[review] doc_roots` that link to a file you changed or name
-something you added or removed, and that you left as they were. Read each one:
-update a statement your change has made stale (and commit), leave the ones it has
-not. The Reviewer gets the full list: these, any past the 10, and the related
-documents you did change. Preflight also names, at most 10, the lines of
-prose you left longer than the text around them: rewrap those paragraphs and
-commit. It names new text in Markdown files that is too long to read as well (at
-most 10, `[docs] check`): give it the form the line suggests. With `[badges] check = true` it may also name README badges that do not
-match the project. Each is named once, so pass it on to the user, and change the
-README only when they want it. Run preflight again after you fix a round's
-findings, before the next `run`.
+that the user asks for the review. When it passes it may print reminders, at most 10 of
+each kind:
+
+- Documents of `[review] doc_roots` that link to a file you changed or name something you
+  added or removed, and that you left as they were. Read each one: update a statement your
+  change has made stale (and commit), leave the ones it has not. The Reviewer gets the full
+  list: these, any past the 10, and the related documents you did change.
+- New text in Markdown files that is too long to read (`[docs] check`). Give it the form the
+  line suggests.
+- Lines of prose you left longer than the text around them. Rewrap those paragraphs and
+  commit.
+- With `[badges] check = true`, README badges that do not match the project. Each is named
+  once, so pass it on to the user, and change the README only when they want it.
+
+Run preflight again after you fix a round's findings, before the next `run`.
 
 ## Phase 3: the review, when the user asks for it or has authorized it
 

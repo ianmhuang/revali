@@ -223,7 +223,7 @@ class Reminder(RepoCase):
     def test_a_page_over_its_limit_for_the_first_time(self):  # AC-5
         item = "- %s\n" % words(50)
         self.on_main("docs/big.md", item * 31)
-        for name in ("docs/big.md", "docs/page.md", "README.md", "AGENTS.md", "CONVENTIONS.md"):
+        for name in ("docs/big.md", "docs/page.md", "README.md", "AGENTS.md", "sub/SKILL.md"):
             self.write(name, item * 32)
         self.write("docs/at.md", item * 30)
         got = self.entries(self.passes())
