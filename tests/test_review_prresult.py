@@ -7,14 +7,17 @@ text has had.
 
 The text is taken from `pr.pr_body`, or from what the fake gh received in a run."""
 
+import os
 import re
+import sys
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from revali import EXIT_ERROR, EXIT_OK, changedoc
 from revali.pr import pr_body
 from revali.state import State
-from tests.helpers import RepoCase, claude_entry, run_cli
+from tests.helpers import RepoCase, _quote, claude_entry, run_cli
 from tools import backfill_archive
 
 FRONT = "---\ntitle: Add mul\nkind: feature\nauthor_model: writer\n---\n\n"
@@ -194,6 +197,22 @@ class InRuns(RepoCase):
         out = self.go(EXIT_ERROR)
         self.assertIn("PR #7", out)
         self.assertEqual(self.sent(), before)
+
+    def test_stop_says_when_gh_refuses(self):
+        """The PR goes on saying that a review runs, so the user has to hear of it."""
+        self.ready()
+        state = State.load(self.rdir())
+        state.stage, state.last_exit = "review", -1  # a run that was killed in its review
+        state.save(self.rdir())
+        refuses = os.path.join(self.tmp, "refusing_gh.py")
+        with open(refuses, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write('import sys\n\nsys.exit("HTTP 401: Bad credentials")\n')
+        gh = "%s %s" % (_quote(sys.executable), _quote(refuses))
+        with mock.patch.dict(os.environ, {"REVALI_GH_CMD": gh}):
+            code, out = run_cli(["stop"])
+        self.assertEqual(code, EXIT_OK, out)  # the run is stopped either way
+        self.assertRegex(out, r"(?i)warning: .*PR body.*401")
+        self.assertEqual(State.load(self.rdir()).stage, "stopped")
 
 
 if __name__ == "__main__":
