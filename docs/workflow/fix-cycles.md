@@ -83,5 +83,5 @@ Another `hint:` line says that the branch can be merged as it is once each findi
 - the validation passed
 
 The stage message carries a short form of this one too, and like the other it changes nothing else. What becomes
-of a finding that is put off is in [skill/SKILL.md](../../skill/SKILL.md), "Convention findings that stay". With a
+of a finding that is not fixed is in [skill/SKILL.md](../../skill/SKILL.md), "Convention findings that stay". With a
 low finding of another kind there is no hint: fix it and run again, or leave it to the user.

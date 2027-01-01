@@ -82,10 +82,16 @@ class Skill(unittest.TestCase):
         )
 
     def test_where_an_open_finding_goes(self):
-        self.assertIn(
-            "into the project's progress file as something the next item must do", self.text
-        )
-        self.assertIn("Before a release", self.text)
+        for said in (
+            # review-1 F1: a wontfix too, or nobody hears of it
+            "write every finding you did not fix, a wontfix with its reason included, into the "
+            "project's progress file as something the next item must do",
+            "When there is no such file, name them all to the user",
+            # review-1 F2: a tracked file would hold the merge back
+            "After the merge, and not on the reviewed branch",
+            "Before a release",
+        ):
+            self.assertIn(said, self.text)
 
     def test_a_changed_branch_needs_another_round(self):
         self.assertIn("A branch changed after its review needs another round", self.text)
