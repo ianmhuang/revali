@@ -106,7 +106,6 @@ class RoundOutcome:
     data: dict
     test_files: List[str] = field(default_factory=list)
     commit_sha: str = ""
-    review_md: str = ""
     review_path: str = ""
     model_actual: str = ""
     model_reason: str = ""  # why this reviewer model (auto, explicit, --reviewer-model)
@@ -1572,18 +1571,10 @@ def render_review_comment(
         out = [_header(outcome.meta).replace(" -->\n", "\n", 1).rstrip("\n") + "\n-->", ""]
     else:
         out = [SUMMARY_MARK, ""]
-    out += [
-        "# Review round %d: %s" % (n, outcome.verdict),
-        "",
-        "model: %s%s, cost: $%.2f%s"
-        % (
-            outcome.model_actual or "?",
-            " (%s)" % model_note if model_note else "",
-            outcome.cost,
-            ", %s" % tokens_text(outcome.tokens) if outcome.tokens else "",
-        ),
-        "",
-    ]
+    model = (outcome.model_actual or "?") + (" (%s)" % model_note if model_note else "")
+    tokens = ", " + tokens_text(outcome.tokens) if outcome.tokens else ""
+    out += ["# Review round %d: %s" % (n, outcome.verdict), ""]
+    out += ["model: %s, cost: $%.2f%s" % (model, outcome.cost, tokens), ""]
     if full:
         out += [data.get("summary", "").strip(), ""]
         if outcome.verdict != data.get("verdict"):
@@ -1602,18 +1593,9 @@ def render_review_comment(
         out += ["%d question(s) for the author" % len(questions), ""]
     found = []
     for f in data.get("findings", []):
-        mark = "- **%s**" if full else "- %s"
-        found.append(
-            mark % f.get("id", "?")
-            + " [%s %s] `%s:%s`%s"
-            % (
-                f.get("severity"),
-                f.get("kind"),
-                f.get("file", "?"),
-                f.get("line", 0),
-                said(f.get("text", "")),
-            )
-        )
+        mark = "- **{id}**" if full else "- {id}"
+        place = mark + " [{severity} {kind}] `{file}:{line}`"
+        found.append(place.format(**f) + said(f.get("text", "")))
         if full and f.get("suggestion"):
             found.append("  - suggestion: %s" % f["suggestion"])
     out += _section("Findings", found or ["- none"])
@@ -1628,31 +1610,20 @@ def render_review_comment(
     missing, coverage = _coverage(data, ac_ids, kind, where, full)
     out += _section("Acceptance criteria without a test", missing)
 
-    written = [
-        "- `%s` covers %s%s"
-        % (
-            t.get("path"),
-            ", ".join(t.get("covers", [])) or "-",
-            ": " + t.get("purpose", "") if full else "",
-        )
-        for t in data.get("tests", [])
-    ]
-    ideas = data.get("suggestions") or []
+    written = []
+    for t in data.get("tests", []):
+        line = "- `%s` covers %s" % (t.get("path"), ", ".join(t.get("covers", [])) or "-")
+        written.append(line + (": " + t.get("purpose", "") if full else ""))
+    ideas = ["- " + str(s) for s in data.get("suggestions") or []]
+    if ideas and not full:
+        ideas = ["- %d follow-up suggestion(s), in `%s`" % (len(ideas), where)]
     settled = (
         ("resolved findings", "Previous findings resolved", previous(True)),
         ("justified changes", "Changes to existing tests", judged("test_changes", True)),
         ("justified changes", "Dependency changes", judged("dependencies_changed", True)),
         ("tests written", "Tests written", written),
         ("AC coverage", "AC coverage", coverage),
-        (
-            "follow-up suggestions",
-            "Follow-up suggestions (not required)",
-            (
-                ["- " + str(s) for s in ideas]
-                if full or not ideas
-                else ["- %d follow-up suggestion(s), in `%s`" % (len(ideas), where)]
-            ),
-        ),
+        ("follow-up suggestions", "Follow-up suggestions (not required)", ideas),
     )
     names = list(dict.fromkeys(name for name, _, lines in settled if lines))
     inside = [line for _, title, lines in settled for line in _section(title, lines)]
@@ -1964,7 +1935,6 @@ def _run_round(
         data=rr.data,
         test_files=files,
         commit_sha=commit_sha,
-        review_md=review_md,
         review_path=review_path,
         model_actual=rr.model_actual,
         model_reason=rr.model_reason,

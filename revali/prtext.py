@@ -12,7 +12,6 @@ from revali.state import State
 
 # The result for a stage; `needs_action` depends on the last verdict (ACTIONS).
 RESULTS = {
-    "preflight": "Review running",
     "pr": "Review running",
     "review": "Review running",
     "validate": "Validation running",
@@ -20,8 +19,6 @@ RESULTS = {
     "needs_human": "A human must decide",
     "stopped": "Stopped before a result",
     "error": "Ended by an error",
-    "merged": "Merged",
-    "closed": "Closed without a merge",
 }
 ACTIONS = {
     "CHANGES_REQUESTED": "Changes requested",

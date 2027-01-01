@@ -10,52 +10,31 @@ NOTE = "the reviewer's own words"
 IDS = ["AC-1", "AC-2", "AC-3"]
 
 
+LISTS = (
+    "questions findings previous_findings scope_mismatch dependencies_changed test_changes tests "
+    "not_testable suggestions"
+)
+
+
 def answer(**more):
-    data = {"verdict": "APPROVE", "summary": "all good"}
-    for key in (
-        "questions",
-        "findings",
-        "previous_findings",
-        "scope_mismatch",
-        "dependencies_changed",
-        "test_changes",
-        "tests",
-        "not_testable",
-        "suggestions",
-    ):
-        data[key] = []
-    data.update(more)
-    return data
+    empty = {key: [] for key in LISTS.split()}
+    return {"verdict": "APPROVE", "summary": "all good", **empty, **more}
 
 
+def changes(good, bad):
+    return [{"file": f, "justified": f == good, "reason": NOTE} for f in (good, bad)]
+
+
+PLACE = {"severity": "high", "kind": "correctness", "file": "src/a.py", "line": 3}
+STATUSES = {"F1": "resolved", "F2": "unresolved", "F4": "accepted"}
 FULL = answer(
     verdict="CHANGES_REQUESTED",
     questions=["why? " + NOTE],
-    findings=[
-        {
-            "id": "F3",
-            "severity": "high",
-            "kind": "correctness",
-            "file": "src/a.py",
-            "line": 3,
-            "text": NOTE,
-            "suggestion": "better: " + NOTE,
-        }
-    ],
-    previous_findings=[
-        {"id": "F1", "status": "resolved", "note": NOTE},
-        {"id": "F2", "status": "unresolved", "note": NOTE},
-        {"id": "F4", "status": "accepted", "note": NOTE},
-    ],
+    findings=[{"id": "F3", **PLACE, "text": NOTE, "suggestion": "better: " + NOTE}],
+    previous_findings=[{"id": i, "status": s, "note": NOTE} for i, s in STATUSES.items()],
     scope_mismatch=[NOTE],
-    dependencies_changed=[
-        {"file": "good.txt", "justified": True, "reason": NOTE},
-        {"file": "bad.txt", "justified": False, "reason": NOTE},
-    ],
-    test_changes=[
-        {"file": "tests/good.py", "justified": True, "reason": NOTE},
-        {"file": "tests/bad.py", "justified": False, "reason": NOTE},
-    ],
+    dependencies_changed=changes("good.txt", "bad.txt"),
+    test_changes=changes("tests/good.py", "tests/bad.py"),
     tests=[{"path": "tests/new.py", "covers": ["AC-1"], "purpose": NOTE, "expected": NOTE}],
     not_testable=[{"ac": "AC-2", "reason": NOTE}],
     suggestions=[NOTE, NOTE],

@@ -59,13 +59,9 @@ class ResultLine(unittest.TestCase):
                 self.assertNotIn("\n", line)
 
     def test_rounds_validation_and_findings_follow(self):
+        rounds = [a_round(1, "high"), a_round(2, "low", "medium", "low")]
         self.assertEqual(
-            line_of(
-                "ready_to_merge",
-                "PASS",
-                [a_round(1, "high"), a_round(2, "low", "medium", "low")],
-                [FAILED, {"result": "PASS", "round": 2}],
-            ),
+            line_of("ready_to_merge", "PASS", rounds, [FAILED, {"result": "PASS", "round": 2}]),
             "**Ready to merge. 2 review rounds; last validation passed; "
             "last round: 1 medium finding, 2 low findings**",
         )
@@ -97,10 +93,8 @@ class Layout(unittest.TestCase):
             FRONT + RELATED + WHY + GOAL + WHAT + HOW + IMPACT,
         ):
             body = lay_out(text, STATUS, "**R**")
-            self.assertTrue(
-                body.startswith("**R**\n\n" + IMPACT + WHAT + WHY + RELATED + FOLD_START), body
-            )
-            inside = body.split(FOLD_START)[1]
+            top, inside = body.split(FOLD_START)
+            self.assertEqual(top, "**R**\n\n" + IMPACT + WHAT + WHY + RELATED)
             for folded in (FRONT, GOAL, HOW, STATUS):
                 self.assertIn(folded.strip(), inside)
             self.assertTrue(body.endswith(FOLD_END + "\n"))
@@ -136,12 +130,8 @@ class Restated(unittest.TestCase):
     BODY = "**Review running. 1 review round; not validated**\n\n## What\nx\n\nstage: `review`\n"
 
     def test_only_the_result_and_the_stage_change(self):
-        self.assertEqual(
-            restated(self.BODY, "stopped"),
-            self.BODY.replace("Review running", "Stopped before a result").replace(
-                "`review`", "`stopped`"
-            ),
-        )
+        wanted = self.BODY.replace("Review running", "Stopped before a result")
+        self.assertEqual(restated(self.BODY, "stopped"), wanted.replace("`review`", "`stopped`"))
 
     def test_a_text_without_the_line_stays(self):
         self.assertEqual(restated("## What\n**a. b**\n", "stopped"), "")
@@ -155,7 +145,7 @@ class OnThePr(RepoCase):
     def results(self):
         return [b.split(". ")[0].lstrip("*") for b in self.sent() if b.startswith("**")]
 
-    def go(self, code, *argv):
+    def go(self, code):
         got, out = run_cli(["run", "--foreground"])
         self.assertEqual(got, code, out)
         return out
@@ -163,8 +153,8 @@ class OnThePr(RepoCase):
     def asked(self):
         return claude_entry(approve_response(verdict="CHANGES_REQUESTED", findings=[finding()]))
 
-    def fix(self, text):
-        self.write("src/calc.py", self.read("src/calc.py") + text)
+    def fix(self):
+        self.write("src/calc.py", self.read("src/calc.py") + "\n# fixed\n")
         self.commit_all("fix")
 
     def test_a_fix_cycle(self):
@@ -172,14 +162,11 @@ class OnThePr(RepoCase):
         self.go(EXIT_ACTION)
         self.assertEqual(self.results(), ["Changes requested"])
         self.assertIn("1 high finding", self.sent()[-1].split("\n")[0])
-        self.fix("\n# fixed\n")
+        self.fix()
         self.go(EXIT_OK)
-        self.assertEqual(
-            self.results()[1:], ["Review running", "Validation running", "Ready to merge"]
-        )
-        self.assertTrue(
-            self.sent()[-1].startswith("**Ready to merge. 2 review rounds; last validation passed")
-        )
+        later = ["Review running", "Validation running", "Ready to merge"]
+        self.assertEqual(self.results()[1:], later)
+        self.assertIn(". 2 review rounds; last validation passed; ", self.sent()[-1].split("\n")[0])
 
     def test_a_question(self):
         self.claude(claude_entry(approve_response(verdict="NEEDS_INFO", questions=["q?"]), False))
@@ -187,13 +174,12 @@ class OnThePr(RepoCase):
         self.assertEqual(self.results(), ["Question for the author"])
 
     def test_a_human_must_decide(self):
-        self.write(
-            "revali.toml", self.read("revali.toml").replace("max_fixes = 2", "max_fixes = 0")
-        )
+        config = self.read("revali.toml").replace("max_fixes = 2", "max_fixes = 0")
+        self.write("revali.toml", config)
         self.commit_all("no fix cycles")
         self.claude(self.asked())
         self.go(EXIT_ACTION)
-        self.fix("\n# fixed\n")
+        self.fix()
         self.go(EXIT_HUMAN)
         self.assertEqual(self.results()[-1], "A human must decide")
         self.assertIn("stage: `needs_human`", self.sent()[-1])
@@ -201,7 +187,7 @@ class OnThePr(RepoCase):
     def test_an_error_in_a_later_round(self):
         self.claude(self.asked(), claude_entry(is_error=True, exit=1))
         self.go(EXIT_ACTION)
-        self.fix("\n# fixed\n")
+        self.fix()
         self.go(EXIT_ERROR)
         self.assertEqual(self.results()[-2:], ["Review running", "Ended by an error"])
 

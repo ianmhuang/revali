@@ -25,14 +25,7 @@ from revali.config import (
     release_label,
 )
 from revali.issues import opened_count
-from revali.preflight import (
-    Stop,
-    check_tree_unmoved,
-    dirty_tree_problem,
-    locate,
-    preflight,
-    tree_moved,
-)
+from revali.preflight import Stop, check_tree_unmoved, dirty_tree_problem, locate, preflight
 from revali.procs import ProcError, kill_tree, pid_alive, python_exe, spawn_detached
 from revali.state import (
     LockHeld,
@@ -668,6 +661,7 @@ def _show_stop(ctx, state: State, rdir: str, log: RunLog, stage: str) -> None:
     after this; not once the working tree has moved, when a run touches nothing more. Nothing
     that fails here may replace the reason the run ended for."""
     from revali import pr as prstage
+    from revali.preflight import tree_moved
 
     if not state.rounds:
         return
