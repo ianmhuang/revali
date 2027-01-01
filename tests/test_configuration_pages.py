@@ -36,6 +36,17 @@ OLD_SECTIONS = (
     "Reserved keys",
     "Switching revali off",
 )
+# the sections that are on a page of their own by now
+MOVED = (
+    "Validation",
+    "Lint and format",
+    "Where the review files go",
+    "What the Reviewer sees",
+    "Required CI checks",
+    "Release labels",
+    "README badges",
+    "Document length",
+)
 
 
 def defaults():
@@ -132,7 +143,7 @@ class Places(unittest.TestCase):
         text = read("docs/configuration.md")
         titles = [t for _, level, t in headings(text) if level == 2]
         self.assertEqual([t for t in OLD_SECTIONS if t not in titles], [])
-        for title in ("Required CI checks", "Release labels", "README badges", "Document length"):
+        for title in MOVED:
             part = text.split("\n## %s\n" % title, 1)[1].split("\n## ", 1)[0]
             self.assertLess(len(part.split()), 40)
             page, anchor = re.search(r"\]\((configuration/[\w-]+\.md)#([\w-]+)\)", part).groups()

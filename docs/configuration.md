@@ -143,7 +143,7 @@ What each step does when more than one is listed:
 
 When the existing suite runs and when it is skipped, your own tests beside the Reviewer's, the issue for
 a bug the base already had, and the limits in the sandbox:
-[docs/configuration/validation.md](configuration/validation.md).
+[docs/configuration/validation.md](configuration/validation.md#validation).
 
 ## Lint and format
 
