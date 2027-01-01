@@ -1,0 +1,18 @@
+# The look of the badges `revali badges` suggests for the tools named in `[badges] tools`.
+# One table per tool, its name as people write it; `logo` is a Simple Icons name. A tool that
+# is not here gets a plain grey badge without a link.
+
+["Claude Code"]
+color = "D97757"
+logo = "claude"
+link = "https://code.claude.com/docs/en/overview"
+
+["Codex"]
+color = "412991"
+logo = ""
+link = "https://developers.openai.com/codex/cli"
+
+["Antigravity"]
+color = "4285F4"
+logo = "googlegemini"
+link = "https://antigravity.google"

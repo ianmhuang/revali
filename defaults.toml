@@ -188,3 +188,11 @@ kind_labels = { feature = "minor", fix = "patch", docs = "docs" }   # change.md 
                                  # change.md `release: <label>` overrides it
 collapse_headings = ["Internal Changes"]   # release notes sections `revali release` publishes
                                  # collapsed (a <details> block); [] = none
+
+[badges]
+check = false                    # true = preflight names the README badges that do not match the
+                                 # project, each once, and the first `revali release` the release
+                                 # badge; `revali badges` prints them either way
+skip = []                        # badges no command names: license, test, release, python, or a
+                                 # name from tools
+tools = []                       # AI tools to suggest a badge for, e.g. ["Claude Code"]

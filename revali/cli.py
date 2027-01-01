@@ -147,6 +147,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run the checks, print the commands and the release notes, change nothing",
     )
+    _command(
+        sub,
+        "badges",
+        "print the README badges that fit the project and are missing, and those that "
+        "contradict it; changes no file",
+        _cmd_badges,
+    )
     p_stats = _command(sub, "stats", "summarise the run history", _cmd_stats)
     p_stats.add_argument(
         "--by",
@@ -183,6 +190,12 @@ def _cmd_release(args) -> int:
     from revali.release import cmd_release
 
     return cmd_release(args)
+
+
+def _cmd_badges(args) -> int:
+    from revali.badges import cmd_badges
+
+    return cmd_badges(args)
 
 
 def _cmd_stats(args) -> int:

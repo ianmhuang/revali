@@ -133,8 +133,10 @@ update a statement your change has made stale (and commit), leave the ones it ha
 not. The Reviewer gets the full list: these, any past the 10, and the related
 documents you did change. Preflight also names, at most 10, the lines of
 prose you left longer than the text around them: rewrap those paragraphs and
-commit. Run preflight again after you fix a round's findings, before the next
-`run`.
+commit. With `[badges] check = true` it may also name README badges that do not
+match the project. Each is named once, so pass it on to the user, and change the
+README only when they want it. Run preflight again after you fix a round's
+findings, before the next `run`.
 
 ## Phase 3: the review, when the user asks for it or has authorized it
 

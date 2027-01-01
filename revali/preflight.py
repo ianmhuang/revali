@@ -709,6 +709,17 @@ def check_lint(ctx: Context) -> None:
         )
 
 
+def remind_badges(ctx: Context) -> None:
+    """Once every check has passed, with `[badges] check`: the README badges that do not match
+    the project (revali/badges.py). A reminder only: nothing here stops preflight."""
+    if not ctx.cfg.badges.check:
+        return
+    from revali import badges
+
+    changed = ctx.changed_files + ctx.excluded_files
+    badges.remind(ctx.repo_root, ctx.cfg.badges, ctx.repo, changed, ctx.say, ctx.detail)
+
+
 def preflight(
     cwd: str,
     base_override: str = "",
@@ -774,6 +785,7 @@ def preflight(
         ctx.say("note: " + note)
     remind_long_lines(ctx)
     remind_related_docs(ctx)
+    remind_badges(ctx)
     ids = ctx.doc.ac_ids
     label = release_label(ctx.cfg, ctx.doc)
     ctx.say(

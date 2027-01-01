@@ -754,6 +754,38 @@ defaults:
 | `release: skip-changelog` | `skip-changelog` | left out of the notes |
 | (a PR revali did not open) | none of these | Other Changes |
 
+README badges: `revali badges` compares the project with its README and prints what to add
+and what to correct, each with the reason and a line of Markdown to paste. It changes no
+file. What it suggests:
+
+| Badge | Suggested when | Called wrong when |
+|---|---|---|
+| `test` | a workflow under `.github/workflows/` runs on a push to the default branch | the badge's workflow file does not exist |
+| `release` | the public repository has a published Release; shields.io cannot read those of a private or internal one, and the output says so | never |
+| `license` | GitHub recognises the license file | a badge with fixed words names another license |
+| `python` | `requires-python` is set in the pyproject.toml at the root | a badge with fixed words starts at another version |
+| a tool | `[badges] tools` names it | never |
+
+A badge the README already has counts by what it shows, whatever its service or style; an
+image in a code block or a comment does not count. The README is the one GitHub shows, in
+`.github/`, the root or `docs/`; one that is not Markdown is not checked. What cannot be read
+or asked is left out with a note, and so is a license file that differs from the one on
+the default branch. The command also works in a repository without a `revali.toml`.
+
+- `[badges] check` (default `false`): with `true`, every preflight that passes its checks
+  names the differences it has not named before, and the first `revali release` of a project
+  the release badge. Preflight names one again when the branch changes the README or a
+  Markdown page the README links to. It is a reminder: it never changes the result of
+  preflight, and what could not be checked goes to the log only.
+- `[badges] skip` (default `[]`): badges no command names, neither to add nor to correct:
+  `license`, `test`, `release`, `python`, or a name from `tools`. Any other name skips
+  nothing, and a note says so.
+- `[badges] tools` (default `[]`): the AI tools a project wants a badge for, named as the badge
+  shows them, such as `["Claude Code", "Codex", "Antigravity"]`. revali does not find out by
+  itself which ones a project supports. The look of these three is in
+  [templates/badges.toml](../templates/badges.toml); any other name gets a plain grey badge
+  without a link.
+
 Reserved keys: defaults.toml carries a few keys this version accepts but
 does not act on. `[project] change_source` only accepts `manual` and
 `[review] strategy` only `prompt` (any other value is a configuration

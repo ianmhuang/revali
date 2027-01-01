@@ -22,6 +22,7 @@ COMMANDS = (
     "archive",  # feature/archive-outside-merge
     "init",  # feature/init
     "release",  # feature/release
+    "badges",  # feature/badges-command
     "stats",
     "version",
 )
@@ -96,6 +97,7 @@ class SubcommandHelp(unittest.TestCase):
             "archive": pipeline.cmd_archive,
             "init": cli._cmd_init,
             "release": cli._cmd_release,
+            "badges": cli._cmd_badges,
             "stats": cli._cmd_stats,
             "version": pipeline.cmd_version,
         }

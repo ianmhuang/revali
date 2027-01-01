@@ -62,6 +62,7 @@ NEXT_STEPS = """next:
     examples for a Python project; set [project] lint and format if the project has them
   - AGENTS.md names revali's checkout as <revali dir>: replace it with the path, or name it
     once in your own global instructions
+  - `revali badges` prints the README badges that fit the project, each a line to paste
   - review and commit these files; then each change starts with a change.md (docs/workflow.md)"""
 
 # asked when init runs in a terminal without --author: the known tools, the default

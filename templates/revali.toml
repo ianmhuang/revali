@@ -131,6 +131,12 @@ kind_labels = { feature = "minor", fix = "patch", docs = "docs" }   # change.md 
 collapse_headings = ["Internal Changes"]   # release notes sections `revali release`
                                   # publishes collapsed; [] = none
 
+[badges]
+check = false                     # true = preflight names the README badges that do not match the
+                                  # project, each once; `revali badges` lists them either way
+skip = []                         # badges not to name: license, test, release, python, or one of tools
+tools = []                        # AI tools to suggest a badge for, e.g. ["Claude Code", "Codex"]
+
 # [paths]
 # archive_dir = "archive"         # where `revali merge` / `archive` move .revali/<branch>/ (as
 #                                 # <owner>__<repo>/<pr>-<branch>/): relative = under ~/.revali/,

@@ -20,7 +20,7 @@ import tempfile
 from dataclasses import dataclass
 from typing import List
 
-from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, gitops
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, badges, gitops
 from revali.config import load_project_config
 from revali.procs import ExeNotFound, ProcError, one_line, resolve, run, run_retry
 
@@ -498,6 +498,7 @@ def cmd_release(args) -> int:
         if not plan.commands():
             print("%s is already released on %s: %s" % (plan.tag, plan.head[:12], plan.release_url))
             return EXIT_OK
+        first = badges.awaits_first_release(root)
         url = execute(plan, root, report)
     except Refused as exc:
         print("ERROR: %s" % exc)
@@ -506,6 +507,8 @@ def cmd_release(args) -> int:
         print("ERROR: %s" % one_line(str(exc), 400))
         return EXIT_ERROR
     print("RELEASED: %s on %s: %s" % (plan.tag, plan.head[:12], url))
+    if first:
+        badges.after_first_release(root, plan.tag)
     return EXIT_OK
 
 

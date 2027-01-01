@@ -22,6 +22,8 @@ history_path = ""
 # budget_usd = 1.0
 # [validate.linux]
 # distro = "Ubuntu-24.04"   # the WSL distro on this machine
+# [badges]
+# check = true              # preflight names the README badges that do not match a project
 # [engines.claude]
 # tiers = ["haiku", "sonnet", "opus", "fable"]   # the model ladder, weakest first
 # reviewer_top = "fable"                         # the highest tier "auto" gives the Reviewer
