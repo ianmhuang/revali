@@ -13,9 +13,9 @@ README = "# sample\n\nSee [the guide](docs/guide.md).\n"
 
 
 class Reminder(RepoCase):
-    def project(self, badges="check = true\n", readme=README, **scenario):
+    def project(self, badges="check = true\n", readme=README, page="README.md", **scenario):
         """What fits is a Python badge and a release badge; the branch touches neither."""
-        self.write("README.md", readme)
+        self.write(page, readme)
         self.write("docs/guide.md", "# guide\n")
         self.write("docs/alone.md", "# nobody links here\n")
         self.write("pyproject.toml", '[project]\nname = "x"\nrequires-python = ">=3.12"\n')
@@ -52,6 +52,15 @@ class Reminder(RepoCase):
         self.change("docs/alone.md", "# nobody links here\n\nmore\n")
         self.assertNotIn(PYTHON, self.preflight())
         self.change("docs/guide.md", "# guide\n\nmore\n")
+        self.assertIn(PYTHON, self.preflight())
+
+    def test_again_when_a_page_linked_from_a_readme_markdown_changes(self):  # AC-7
+        """GitHub shows README.markdown as well, and its pages may end the same way."""
+        os.remove(os.path.join(self.repo, "README.md"))
+        self.write("docs/more.markdown", "# more\n")
+        self.project(page="README.markdown", readme="# sample\n\n[more](docs/more.markdown#a)\n")
+        self.assertIn(PYTHON, self.preflight())
+        self.change("docs/more.markdown", "# more\n\nand more\n")
         self.assertIn(PYTHON, self.preflight())
 
     def test_work_on_another_branch_does_not_bring_it_back(self):  # AC-7

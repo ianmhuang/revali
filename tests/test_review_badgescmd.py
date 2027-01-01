@@ -132,10 +132,15 @@ class Recognised(BadgesCase):
         self.project(
             readme="[![Python package](%sci.yml/badge.svg)](%sci.yml)\n" % (ACTIONS, ACTIONS)
             + "[![Release](%srelease.yml/badge.svg)](%srelease.yml)\n" % (ACTIONS, ACTIONS)
+            # nor does the result of a workflow that runs a tool say the project supports it
+            + "![Claude Code Review](%sclaude.yml/badge.svg)\n" % ACTIONS,
+            badges='tools = ["Claude Code"]\n',
         )
         self.write(".github/workflows/release.yml", ON_TAG)
+        self.write(".github/workflows/claude.yml", ON_PR)
         out = self.output()
         self.assertIn(RELEASE_IMAGE, out)
+        self.assertIn("![Claude Code](", out)
         self.assertEqual(len([ln for ln in self.pasted(out) if "3.12" in ln]), 1, out)
 
 
@@ -160,6 +165,8 @@ class Contradictions(BadgesCase):
         self.project(
             readme="![License](%sbadge/License-Apache_2.0-green)\n" % SHIELD
             + "![Python](%sbadge/python-3.12%%20%%7C%%203.13-blue)\n" % SHIELD
+            # the version of something written in Python, not a version of Python
+            + "![Python SDK](%sbadge/version-0.9.1-blue)\n" % SHIELD
             + "![CI](%sci.yml/badge.svg)\n" % ACTIONS
             + "![release](%s)\n" % RELEASE_IMAGE
             + "![docs](https://github.com/other/repo/actions/workflows/old.yml/badge.svg)\n"
