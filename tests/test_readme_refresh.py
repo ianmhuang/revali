@@ -1,6 +1,6 @@
 """docs/readme-refresh (M3.5.3.3.4): README says what revali does today and where each part
 is described, and three checks keep its command list, its tool list and the stage diagram
-in docs/workflow.md from drifting from the code."""
+in docs/workflow/ from drifting from the code."""
 
 import ast
 import glob
@@ -138,7 +138,7 @@ def diagram_states(markdown):
     return found
 
 
-# the exit-2 refusals docs/workflow.md names under the stage diagram, one phrase each
+# the exit-2 refusals of docs/workflow/results.md's table, one phrase each
 PREFLIGHT_REFUSALS = (
     "rebase",
     "`{files}`",
@@ -336,10 +336,10 @@ class StageDiagram(unittest.TestCase):
     """AC-6"""
 
     def test_the_diagram_names_exactly_the_stages_the_code_defines(self):
-        self.assertEqual(diagram_states(read("docs", "workflow.md")), set(STAGES))
+        self.assertEqual(diagram_states(read("docs", "workflow", "running.md")), set(STAGES))
 
     def test_each_end_state_names_its_exit_code(self):
-        text = read("docs", "workflow.md")
+        text = read("docs", "workflow", "running.md")
         block = text.split("```mermaid\nstateDiagram-v2\n", 1)[1].split("```", 1)[0]
         codes = {
             "ready_to_merge": 0,
@@ -367,8 +367,8 @@ class StageDiagram(unittest.TestCase):
         self.assertEqual(diagram_states(md), {"preflight", "zap"})
 
     def test_every_preflight_refusal_with_exit_2_is_named(self):  # round 3 follow-up
-        flat = " ".join(read("docs", "workflow.md").split())
-        para = flat.split("It refuses with exit 2 when", 1)[1].split(". ", 1)[0]
+        text = read("docs", "workflow", "results.md")
+        para = text.split("| It refuses with exit 2 when |", 1)[1].split("\n\n", 1)[0]
         for reason in PREFLIGHT_REFUSALS:
             self.assertIn(reason, para, reason)
         self.assertIn("since a review or validation that asked for a fix", para)  # round 4
@@ -400,7 +400,7 @@ class OtherDocs(unittest.TestCase):
         self.assertIn("(`- AC-2 (PR #30 F1): text`)", flat)
         self.assertIn("indented continuation lines", flat)
         self.assertIn("stops preflight with exit 1", flat)
-        flat = " ".join(read("docs", "workflow.md").split())
+        flat = " ".join(read("docs", "workflow", "running.md").split())
         self.assertIn("while git tracks any file under the state directory", flat)
 
     def test_configuration_has_the_label_table(self):

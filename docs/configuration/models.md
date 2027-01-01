@@ -71,7 +71,8 @@ A non-private repository's PR comment carries that reason too, as it does when `
 what `auto` picked.
 
 revali never lowers the Reviewer's tier on its own: a session that hits its model's usage limit, or
-whose model is overloaded, stops the run instead ([docs/workflow.md](../workflow.md)).
+whose model is overloaded, stops the run instead
+([docs/workflow/results.md](../workflow/results.md#usage-limits)).
 
 ## `effort`
 

@@ -162,7 +162,9 @@ class DocsHoldTheSections(unittest.TestCase):
         )
         setup = h2_section(read("docs", "getting-started.md"), "Project setup")
         self.assertIn("templates/CLAUDE-snippet.md", setup)
-        running = h2_section(text, "Running")
+        running = "".join(
+            read("docs", "workflow", page) for page in ("running.md", "results.md", "fix-cycles.md")
+        )
         for phrase in (
             "`repo: <working tree root>  branch: <branch>`",
             "`.revali/tree.lock`",

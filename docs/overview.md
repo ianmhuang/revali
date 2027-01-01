@@ -30,7 +30,7 @@ Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either
 | Capability | Described in |
 |---|---|
 | Acceptance criteria before the code: change.md's `AC-n` lines are approved first, and preflight refuses a draft | [docs/workflow/change.md](workflow/change.md#the-steps) |
-| Checks before anything is pushed: a clean tree, your own repository, an up-to-date base, the diff size, secrets, the project's lint line | [docs/workflow.md](workflow.md#running) |
+| Checks before anything is pushed: a clean tree, your own repository, an up-to-date base, the diff size, secrets, the project's lint line | [docs/workflow/running.md](workflow/running.md#the-order-of-a-run) |
 | An independent review of the diff, the documents related to it and the earlier reviewer tests it changes, with acceptance tests written from the criteria | [docs/workflow.md](workflow.md#why-separate-sessions) |
 | Sandbox validation of the new tests and the existing suite through WSL, ssh or a local worktree, on each listed platform (`linux`, `windows`) | [docs/sandbox.md](sandbox.md) |
 | A diagnosis of each failure (code, test or environment, from the branch or the base) and a GitHub issue for a bug the base already had | [docs/configuration/validation.md](configuration/validation.md#issue_on) |

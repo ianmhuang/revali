@@ -542,7 +542,7 @@ class Docs(unittest.TestCase):
         self.assertIn("Console organization", conf)
 
     def test_workflow(self):
-        flow = self.flat("docs", "workflow.md")
+        flow = self.flat("docs", "workflow", "results.md")
         self.assertIn("runs again on the API key", flow)
 
     def test_defaults_and_template(self):

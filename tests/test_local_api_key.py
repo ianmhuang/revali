@@ -328,7 +328,7 @@ class Docs(unittest.TestCase):
             ("docs", "overview.md"),
             ("docs", "configuration.md"),
             ("docs", "configuration", "api-key.md"),
-            ("docs", "workflow.md"),
+            ("docs", "workflow", "results.md"),
             ("docs", "files.md"),
             ("docs", "releasing.md"),
             ("bench", "README.md"),

@@ -75,7 +75,7 @@ WORKFLOW = (
     "Installing revali",
     "Project setup",
 )
-WORKFLOW_MOVED = ("Workflow", "Several agents on one repository")
+WORKFLOW_MOVED = ("Workflow", "Several agents on one repository", "Running")
 
 
 def defaults():

@@ -202,7 +202,8 @@ class Documented(unittest.TestCase):
             return fh.read()
 
     def test_readme_defaults_and_template_carry_the_change(self):
-        readme = self.read("docs", "workflow.md")
+        readme = self.read("docs", "workflow", "results.md")
+        readme = readme.split("\n## A run that stops without a result\n", 1)[1]
         self.assertIn("without a result", readme)  # AC-6: the crash message
         self.assertIn("died at stage", readme)
         self.assertIn(

@@ -310,7 +310,7 @@ class HelpAndReadme(unittest.TestCase):
         effects = doc("side-effects/run.md")
         self.assertIn("tree.lock", effects)
         self.assertIn("HEAD", effects)  # the mid-run check
-        usage = section(doc("workflow.md"), "Running")
+        usage = section(doc("workflow/running.md"), "One run per working tree")
         self.assertIn("wait --branch", usage)
         self.assertIn("stop", usage)
         self.assertIn("working tree", usage)

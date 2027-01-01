@@ -153,11 +153,11 @@ class OtherDocuments(unittest.TestCase):
         self.assertIn(
             "carries a short form of it, followed by `; last fix cycle: the next run stops for "
             "a human` when that round used the last fix cycle",
-            flat("docs", "workflow.md"),
+            flat("docs", "workflow", "fix-cycles.md"),
         )
 
     def test_workflow_unavailable_lines_end_with_the_raw_path(self):
-        text = flat("docs", "workflow.md")
+        text = flat("docs", "workflow", "results.md")
         self.assertIn("for this run only; raw output saved to <path>`", text)
         self.assertIn("again later, or ...; raw output saved to <path>`", text)
 

@@ -80,12 +80,12 @@ class Workflow(unittest.TestCase):
     """AC-3"""
 
     def test_merge_from_a_stage_a_later_run_stopped_in(self):
-        text = flat("docs", "workflow.md")
+        text = flat("docs", "workflow", "running.md")
         self.assertIn("`revali merge` also merges from the stage a later run stopped in", text)
         self.assertIn("while HEAD is still the commit the last validation passed on", text)
 
     def test_which_cycles_count(self):
-        text = flat("docs", "workflow.md")
+        text = flat("docs", "workflow", "fix-cycles.md")
         self.assertIn(
             "a cycle after a CHANGES_REQUESTED round or a failed validation counts against "
             "`review.max_fixes`, and answering a NEEDS_INFO round or fixing a preflight "
@@ -97,7 +97,7 @@ class Workflow(unittest.TestCase):
         self.assertIn(
             "`running: no; the last run stopped at stage '<stage>' without a result (see <path to "
             "logs/run.log>)`",  # round 1 F6: the line as pipeline.py prints it
-            flat("docs", "workflow.md"),
+            flat("docs", "workflow", "results.md"),
         )
 
     def test_pull_in_the_tree_that_holds_the_base(self):

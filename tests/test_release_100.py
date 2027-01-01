@@ -238,7 +238,7 @@ class AuditHighAndMedium(Needles):
                 "The claude and codex engines recognise a limit and an overload",
                 "`reviewer session failed (exit <n>): <agy's error>; raw output saved to <path>`",
             ),
-            flat("docs", "workflow.md"),
+            flat("docs", "workflow", "results.md"),
         )
 
     def test_one_issue_per_failing_platform(self):

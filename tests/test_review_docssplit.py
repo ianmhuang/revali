@@ -130,11 +130,13 @@ class DocsHoldTheFormerSections(unittest.TestCase):
         self.assertIn("the Developer never reviews the change it wrote", why)
         self.assertIn("derives its tests from the criteria", why)
         self.assertIn("it does not remove blind spots the models share", why)
-        whole = unwrap(text)
-        self.assertIn("`repo: <working tree root>  branch: <branch>`", text)  # the identity line
-        self.assertIn("`run` takes `.revali/tree.lock`", whole)  # the tree lock
-        self.assertIn("After exit code 2 the author fixes or answers", whole)  # exit 2
-        self.assertIn("A run that stops without a result", whole)  # a dead run
+        running = read("docs", "workflow", "running.md")
+        self.assertIn("`repo: <working tree root>  branch: <branch>`", running)  # the identity line
+        self.assertIn("`run` takes `.revali/tree.lock`", unwrap(running))  # the tree lock
+        cycles = unwrap(read("docs", "workflow", "fix-cycles.md"))
+        self.assertIn("After exit code 2 the author fixes or answers", cycles)  # exit 2
+        results = unwrap(read("docs", "workflow", "results.md"))
+        self.assertIn("A run that stops without a result", results)  # a dead run
         self.assertIn("status: draft", h2(read("docs", "workflow", "change.md"), "The steps"))
         self.assertIn(
             "[templates/revali.toml](../templates/revali.toml)",
@@ -206,7 +208,7 @@ class MovedTextIsVerbatim(unittest.TestCase):
             "runs on unapproved criteria.",
         ),
         (
-            "workflow.md",
+            "workflow/running.md",
             "A working tree runs one pipeline at a time: `run` takes `.revali/tree.lock` next to "
             "the branch lock, and a second `run` in the same checkout, on any branch, is refused "
             "with the running branch and pid.",
