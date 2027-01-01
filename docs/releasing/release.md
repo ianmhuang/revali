@@ -1,7 +1,8 @@
 # Making a release
 
-When a release is made, which number it gets, and what `revali release` checks and does. The steps are revali's own; a
-project that uses revali picks its number by step 3, sets its own version and runs step 5.
+When a release is made, which number it gets, and what `revali release` checks and does.
+The steps are revali's own; a project that uses revali picks its number by step 3, sets
+its own version and runs step 5.
 
 ## The steps
 
@@ -108,7 +109,8 @@ project that uses revali picks its number by step 3, sets its own version and ru
 
 ## What it checks first
 
-`revali release` makes these checks in order. The first that does not hold ends it, with nothing created.
+`revali release` makes these checks in order. The first that does not hold ends it, with
+nothing created.
 
 | It requires | Exit if not | What to do |
 |---|---|---|
@@ -126,33 +128,37 @@ project that uses revali picks its number by step 3, sets its own version and ru
 | GitHub says whether the Release exists, and generates its notes | 1 | run the same command again |
 
 - Any other git or gh call that fails or times out ends it with exit 1.
-- Only check runs are read (GitHub Actions and other apps; the older commit statuses are not), every page of them.
-- A commit with no check run passes with a note, which is also what GitHub reports in the first seconds after a push,
-  before a workflow has registered its runs.
+- Only check runs are read (GitHub Actions and other apps; the older commit statuses are
+  not), every page of them.
+- A commit with no check run passes with a note, which is also what GitHub reports in
+  the first seconds after a push, before a workflow has registered its runs.
 
 ## What it does
 
-1. It asks GitHub for the notes it generates for the tag on HEAD
-   (`gh api -X POST repos/{owner}/{repo}/releases/generate-notes`, which stores nothing): the merged PRs since the
-   previous tag, grouped by their release labels through [.github/release.yml](../../.github/release.yml).
+1. It asks GitHub for the notes it generates for the tag on HEAD (`gh api -X POST
+   repos/{owner}/{repo}/releases/generate-notes`, which stores nothing): the merged PRs
+   since the previous tag, grouped by their release labels through
+   [.github/release.yml](../../.github/release.yml).
 2. It makes the tag, its message `<repository name> <version>: <lead line>`.
 3. It pushes the tag.
-4. It publishes the Release with those notes
-   (`gh release create v<version> --verify-tag --title <title> --notes-file <file>`).
+4. It publishes the Release with those notes (`gh release create v<version> --verify-tag
+   --title <title> --notes-file <file>`).
 
 | Option | What it does |
 |---|---|
 | `--notes "<lead line>"` | one line above the notes, saying why the version exists; the first sentence of its changelog section will do |
 | `--dry-run` | runs the checks, then prints the release branch and the base it checked against, the commands it would run and the notes it would publish |
 
-- `--notes` may be left out: the tag message is then `<repository name> <version>` and the Release carries the
-  generated notes alone.
-- Each section of the notes whose heading `[pr] collapse_headings` lists (by default `Internal Changes`) is folded into
-  a `<details>` block: the Release shows it closed, with its number of entries, and a click opens it.
+- `--notes` may be left out: the tag message is then `<repository name> <version>` and
+  the Release carries the generated notes alone.
+- Each section of the notes whose heading `[pr] collapse_headings` lists (by default
+  `Internal Changes`) is folded into a `<details>` block: the Release shows it closed,
+  with its number of entries, and a click opens it.
 
 ## When it stops half-way
 
-A step that fails ends it with exit 1. A tag already on HEAD is kept, and only the steps still missing run:
+A step that fails ends it with exit 1. A tag already on HEAD is kept, and only the steps
+still missing run:
 
 | What failed | What exists by then | The same command again |
 |---|---|---|
@@ -162,8 +168,9 @@ A step that fails ends it with exit 1. A tag already on HEAD is kept, and only t
 | `gh release create` | the tag, here and on origin | makes the checks again without CI, then publishes |
 | nothing, or only GitHub's answer was lost | the tag and the Release | prints the Release's URL and exits 0 |
 
-- Once the tag is on origin on HEAD the rerun does not check CI again: when `revali release` pushed it, the check ran
-  before the push, and a workflow that runs on every push runs for the tag too, on the same commit.
+- Once the tag is on origin on HEAD the rerun does not check CI again: when `revali
+  release` pushed it, the check ran before the push, and a workflow that runs on every
+  push runs for the tag too, on the same commit.
 - A tag pushed by hand is taken as it is, with no CI check.
-- Run it again before anything else is merged. Once the branch has moved on, the tag is on another commit and the
-  command refuses; finish by hand then, as in step 5.
+- Run it again before anything else is merged. Once the branch has moved on, the tag is
+  on another commit and the command refuses; finish by hand then, as in step 5.
