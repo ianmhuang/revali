@@ -254,7 +254,7 @@ class ReadmeLayoutTests(unittest.TestCase):
     """AC-7"""
 
     def setUp(self):
-        with open(os.path.join(ROOT, "docs", "sandbox.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "sandbox", "wsl.md"), encoding="utf-8") as fh:
             self.text = fh.read()
         with open(os.path.join(ROOT, "docs", "files.md"), encoding="utf-8") as fh:
             self.text += fh.read()
@@ -270,7 +270,7 @@ class ReadmeLayoutTests(unittest.TestCase):
         # fix/sandbox-key-collision: the branch level carries the checkout's key
         self.assertIn("`~/.revali/sandbox/<repo>/<branch>-<key>/<label>/`", self.text)
         self.assertNotIn("sandbox/<repo>/<label>/", self.text)
-        section = self.section(self.text, "# Sandbox")
+        section = self.section(self.text, "# The wsl runner")
         self.assertIn("<repo>/<branch>/<label>", section)
         self.assertIn("__", section)  # how <branch> is written
 

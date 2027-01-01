@@ -39,7 +39,7 @@ What `run` and `wait` can also print:
 | `error: the run (pid <n>) ended before it recorded anything` | `wait` | 1 | use `--foreground` ([docs/workflow/running.md](running.md#when-the-author-tool-ends-the-run)) |
 | `no revali run recorded for this branch` | `wait` | 1 | no run was started here: start one. After `revali merge` or `revali archive`: nothing, the review files are no longer here |
 | `interrupted` | both | 1 | you pressed Ctrl-C. In `wait`: the run goes on, call `wait` again. In `run --foreground`: the run has ended [without a result](#a-run-that-stops-without-a-result) |
-| `usage: ...` and `revali: error: ...` | both | 2 | the command line is wrong; no run was started |
+| `usage: ...`, then `revali: error: ...` or `revali <command>: error: ...` | both | 2 | the command line is wrong; no run was started |
 | ``ERROR: ...; fix the file or run `revali reset` to clear it`` | both | 1 | do one of the two |
 | `ERROR:` that it is not in a git repository, or that HEAD is detached | both | 1 | go to a checkout of the branch; `wait` also takes `--branch <b>` |
 | `ERROR:` and a problem in revali's own [defaults.toml](../../defaults.toml) | both | 1 | restore that file |

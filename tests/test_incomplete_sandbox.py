@@ -175,7 +175,7 @@ class DiedPartWay(RepoCase):
 class Docs(unittest.TestCase):
     def test_sandbox_md(self):  # AC-5
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "docs", "sandbox.md"), encoding="utf-8") as fh:
+        with open(os.path.join(here, "docs", "sandbox", "session.md"), encoding="utf-8") as fh:
             text = " ".join(fh.read().split())
         self.assertIn("ended before", text)
         self.assertIn("never a pass", text)

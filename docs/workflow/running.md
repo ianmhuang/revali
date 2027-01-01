@@ -1,7 +1,7 @@
 # Starting and following a run
 
 How to start a run, what the commands print, the stages a run goes through and in which order it works. What a
-run can end with, and what to do then, is in [docs/workflow/results.md](results.md).
+run can end with is in [docs/workflow/results.md](results.md).
 
 ## Starting a run
 
@@ -16,7 +16,7 @@ result.
 - After an interrupted review round it leaves the check to the run itself, which first cleans up what that round
   left.
 - On Windows the detached run starts every subprocess (git, gh, claude, wsl, the `lint` line and the `local`
-  runner's steps) with `CREATE_NO_WINDOW`, so no console windows appear while it works.
+  runner's steps) with `CREATE_NO_WINDOW`, so no console windows appear.
 
 ## Which run a line is about
 
@@ -103,7 +103,7 @@ What the diagram leaves out:
 
 ## The order of a run
 
-A run goes preflight, PR, review, validate. Preflight checks these in order, and the first step that refuses ends
+A run goes preflight, PR, review, validate. Before the PR it checks these in order, and the first that refuses ends
 the run:
 
 1. the configuration, the engines and change.md
@@ -117,9 +117,11 @@ the run:
 9. secrets in the diff
 10. the project's `format` and `lint` lines
 11. on the first pass of a branch, the baseline
+12. on a later run: the mode of the tests, a new commit since the last review when a fix is due, the fix cycles
 
 Nothing is fetched, pushed or sent to GitHub before step 4. `revali preflight` and `run --dry-run` leave out the
-sandbox and the baseline, and print the `lint` line without running it.
+sandbox and the baseline, and print the `lint` line without running it. `revali preflight` also leaves out step 12;
+`run --dry-run` does not.
 
 ### When git tracks the state directory
 
@@ -171,6 +173,6 @@ A working tree runs one pipeline at a time: `run` takes `.revali/tree.lock` next
   tree whatever branch is checked out.
 - Two worktrees of one repository (`git worktree add`) have separate state directories and locks
   ([docs/workflow/worktrees.md](worktrees.md)).
-- While it works, a run checks before spawning the reviewer, before committing its tests, before every push and
+- A run checks before spawning the reviewer, before committing its tests, before every push and
   before validation that the checked-out branch and HEAD are still its own. When another session moved them it
   stops with exit 1 (stage `error`) and commits and pushes nothing from that point.

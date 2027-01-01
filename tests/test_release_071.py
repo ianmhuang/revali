@@ -152,7 +152,7 @@ class AuditLows(unittest.TestCase):
         self.assertIn(
             "`<branch>` is the run's branch with `/` written as `__` and any other character "
             "outside `[A-Za-z0-9._-]` as `_`",
-            flat("docs", "sandbox.md"),
+            flat("docs", "sandbox", "wsl.md"),
         )
 
     def test_releasing_refusal_names_five_paths(self):

@@ -57,7 +57,7 @@ class TheDocsDescribeTheRule(unittest.TestCase):
         self.assertIn("baseline", paragraph)
 
     def test_sandbox_md_describes_it(self):
-        text = read("docs", "sandbox.md")
+        text = read("docs", "sandbox", "session.md")
         self.assertIn("reuse_baseline", text)  # AC-6
         self.assertIn("test_dir", text)
         self.assertRegex(text, r"leaves `test` out|skip(s|ped)? `test`|`test` (is )?not (re)?run")

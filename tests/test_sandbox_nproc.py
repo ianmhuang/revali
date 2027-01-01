@@ -449,7 +449,7 @@ class Docs(unittest.TestCase):
             return fh.read()
 
     def test_sandbox_md(self):
-        text = " ".join(self.read("docs", "sandbox.md").split())
+        text = " ".join(self.read("docs", "sandbox", "session.md").split())
         self.assertIn("`max_procs`", text)
         self.assertIn("4096", text)
         self.assertIn("other sandboxes", text)

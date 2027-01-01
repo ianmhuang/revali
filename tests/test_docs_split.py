@@ -177,6 +177,7 @@ class DocsHoldTheSections(unittest.TestCase):
     def test_sandbox(self):
         text = read("docs", "sandbox.md")
         self.assertTrue(text.startswith("# Sandbox\n"))
+        text += read("docs", "sandbox", "wsl.md") + read("docs", "sandbox", "ssh.md")
         for phrase in (
             '`[validate.linux] runner = "wsl"`',
             '`runner = "ssh"`',

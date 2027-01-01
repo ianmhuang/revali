@@ -114,7 +114,7 @@ class Sandbox(unittest.TestCase):
     """AC-6"""
 
     def setUp(self):
-        self.text = flat("docs", "sandbox.md")
+        self.text = " ".join(flat("docs", "sandbox", p) for p in ("wsl.md", "ssh.md"))
 
     def test_wsl_writes_the_logs_in_place(self):
         self.assertNotIn("copies the logs back", self.text)
