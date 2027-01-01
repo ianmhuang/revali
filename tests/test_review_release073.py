@@ -57,7 +57,7 @@ PINS = ("tests/test_docs_split.py", "tests/test_review_docssplit.py")
 CORRECTED = (
     ("README.md",),
     ("docs", "workflow.md"),
-    ("docs", "sandbox.md"),
+    ("docs", "sandbox", "ssh.md"),
     ("docs", "configuration", "validation.md"),
     ("templates", "change.md"),
     ("skill", "SKILL.md"),

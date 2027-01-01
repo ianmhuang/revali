@@ -285,7 +285,10 @@ class AuditLow(Needles):
                 "A step that times out under the local runner leaves none of its output in the log",
                 "The wsl runner's clone is the exception",
             ),
-            flat("docs", "sandbox.md"),
+            " ".join(
+                [flat("docs", "sandbox.md")]
+                + [flat("docs", "sandbox", page) for page in ("session.md", "wsl.md")]
+            ),
         )
 
     def test_configuration(self):

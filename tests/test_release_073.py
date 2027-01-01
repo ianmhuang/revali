@@ -164,7 +164,7 @@ class AuditLows(unittest.TestCase):
         self.assertIn("$change_md", raw("prompts", "review.md"))
 
     def test_only_the_run_probes_the_runner(self):
-        sandbox = flat("docs", "sandbox.md")
+        sandbox = flat("docs", "sandbox", "ssh.md")
         self.assertIn("The preflight of `revali run` probes the host", sandbox)
         configuration = flat("docs", "configuration", "validation.md")
         self.assertIn(

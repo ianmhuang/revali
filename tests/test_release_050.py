@@ -174,7 +174,7 @@ class OtherDocuments(unittest.TestCase):
         )
 
     def test_sandbox_wsl_hint(self):
-        text = flat("docs", "sandbox.md")
+        text = flat("docs", "sandbox", "wsl.md")
         self.assertIn(
             'the message adds "the WSL service did not answer; `wsl --shutdown` restarts '
             "WSL, which stops every running distro, then run revali again\" (other projects' "

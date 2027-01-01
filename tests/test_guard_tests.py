@@ -189,7 +189,8 @@ class Documented(unittest.TestCase):  # AC-6
         ):
             self.assertIn(needle, conf)
         self.assertIn(
-            "guard_tests`, are added to validation's `{files}`", flat("docs", "sandbox.md")
+            "guard_tests`, are added to validation's `{files}`",
+            flat("docs", "sandbox", "session.md"),
         )
 
 

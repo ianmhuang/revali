@@ -415,10 +415,10 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_sandbox_md(self):
-        text = self.read("sandbox.md")
+        text = self.read("sandbox/ssh.md")
         self.assertIn("<label>-<id>", text)
         self.assertIn("delete them once the script has ended", text)
-        self.assertIn("first non-empty line", text)
+        self.assertIn("first non-empty line", self.read("sandbox/session.md"))
 
     def test_files_md(self):
         self.assertIn("<label>-<id>", self.read("files.md"))

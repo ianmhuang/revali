@@ -1,6 +1,7 @@
-"""The configuration, side effects and workflow pages in parts. docs/configuration/keys.md has
-every key of defaults.toml with its default (AC-3), the sections that moved are still found at
-their old addresses (AC-4), and a directory under docs/ is listed on the page of its name (AC-5)."""
+"""The configuration, side effects, workflow and sandbox pages in parts.
+docs/configuration/keys.md has every key of defaults.toml with its default (AC-3), the sections
+that moved are still found at their old addresses (AC-4), and a directory under docs/ is listed
+on the page of its name (AC-5)."""
 
 import glob
 import os
@@ -76,6 +77,18 @@ WORKFLOW = (
     "Project setup",
 )
 WORKFLOW_MOVED = ("Workflow", "Several agents on one repository", "Running")
+SANDBOX_MOVED = (
+    "The wsl runner",
+    "Which tests run",
+    "The rerun on the base",
+    "Times, and what the distro needs",
+    "When WSL does not answer",
+    "A session that ends early",
+    "Limits on processes and file size",
+    "The ssh runner",
+    "Cleaning up",
+)
+SANDBOX = SANDBOX_MOVED + ("The three runners", "The local runner", "Verification record")
 
 
 def defaults():
@@ -173,6 +186,7 @@ class Places(unittest.TestCase):
             ("configuration", OLD_SECTIONS, MOVED),
             ("side-effects", SIDE_EFFECTS, SIDE_EFFECTS),
             ("workflow", WORKFLOW, WORKFLOW_MOVED),
+            ("sandbox", SANDBOX, SANDBOX_MOVED),
         ):
             text = read("docs/%s.md" % name)
             titles = [t for _, level, t in headings(text) if level == 2]

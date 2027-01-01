@@ -467,7 +467,7 @@ class ReadmeTests(unittest.TestCase):
     """AC-7"""
 
     def test_readme_shows_the_layout(self):
-        with open(os.path.join(ROOT, "docs", "sandbox.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "sandbox", "wsl.md"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertIn("<repo>/<branch>/<label>", text)
         self.assertNotIn("sandbox/<repo>/<label>", text)

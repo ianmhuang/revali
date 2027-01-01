@@ -463,7 +463,7 @@ class PipelineKeyBaseRerun(BaseRerunCase):
 
 class Docs(unittest.TestCase):
     def test_sandbox_md(self):  # AC-8
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "sandbox.md")
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "sandbox", "wsl.md")
         with open(path, encoding="utf-8") as fh:
             text = re.sub(r"\s+", " ", fh.read())
         self.assertIn("<repo>/<branch>-<key>/<label>", text)

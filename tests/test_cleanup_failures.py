@@ -587,7 +587,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_sandbox_md(self):
-        text = self.read("sandbox.md")
+        text = self.read("sandbox/session.md")
         self.assertIn("A cleanup that fails is logged", text)
         self.assertIn("never changes the session's result", text)
 

@@ -269,7 +269,7 @@ class Docs(unittest.TestCase):
         self.assertIn("wsl-retries.log", self.read(os.path.join("docs", "files.md")))
 
     def test_sandbox_md_says_where_retries_show(self):
-        text = " ".join(self.read(os.path.join("docs", "sandbox.md")).split())
+        text = " ".join(self.read(os.path.join("docs", "sandbox", "wsl.md")).split())
         para = text.split("Every `wsl.exe` call the runner makes", 1)[1].split("A wsl or ssh", 1)[0]
         for word in ("run.log", "`revali wait`", "wsl-retries.log"):
             self.assertIn(word, para)

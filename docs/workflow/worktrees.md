@@ -15,7 +15,7 @@ One working tree has one checked-out branch, so give every agent session its own
 |---|---|
 | state and locks | each has its own `.revali/`, so runs in different worktrees are independent |
 | sandbox clones, on the WSL distro | `<repo>/<branch>-<key>/<label>` |
-| sandbox clones, on the ssh host | `<repo>/<branch>-<key>/<label>-<id>`, a new `<id>` for each session ([docs/sandbox.md](../sandbox.md)) |
+| sandbox clones, on the ssh host | `<repo>/<branch>-<key>/<label>-<id>`, a new `<id>` for each session ([docs/sandbox/ssh.md](../sandbox/ssh.md#its-directories-on-the-host)) |
 
 `<key>` comes from the checkout's path and the exact branch name (earlier revali versions used
 `<repo>/<branch>/<label>`). So validations of different branches, and of different repositories whose

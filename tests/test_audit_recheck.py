@@ -257,7 +257,7 @@ class TomlTemplate(unittest.TestCase):
         )
 
     def test_files_in_the_smoke_run(self):
-        for rel in (("templates", "revali.toml"), ("docs", "sandbox.md")):
+        for rel in (("templates", "revali.toml"), ("docs", "sandbox", "session.md")):
             with self.subTest(path="/".join(rel)):
                 text = flat(*rel).replace("# ", "")
                 self.assertIn("the reviewer's files under", text)

@@ -173,7 +173,7 @@ class ConfigAndDocs(unittest.TestCase):
         self.assertIn("introduced_by", text[idx : idx + 800])
 
     def test_sandbox_and_files_pages(self):
-        sandbox = repo_file("docs", "sandbox.md")
+        sandbox = repo_file("docs", "sandbox", "session.md")
         self.assertIn("base-r", sandbox)
         self.assertIn("introduced_by", sandbox)
         self.assertIn("rerun_on_base", sandbox)

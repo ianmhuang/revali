@@ -3,7 +3,7 @@
 How revali runs the tests: on which platforms, when it runs the existing suite, what it does after a
 failure, and the lint and format lines. Each key with its default is in
 [docs/configuration/keys.md](keys.md#validate), what happens inside the sandbox in
-[docs/sandbox.md](../sandbox.md).
+[docs/sandbox/session.md](../sandbox/session.md).
 
 ## Several platforms in one run
 
@@ -92,7 +92,7 @@ reviewer test file that breaks a guard then fails validation in the round that a
 `[validate] rerun_on_base` (default true) makes a validation that fails in the reviewer's tests
 (`new_test`) run the same test files once more on the base tip, so the diagnosis session can tell
 whether the branch introduced the failure or inherited it (`introduced_by` in its answer); see
-[docs/sandbox.md](../sandbox.md). False skips that rerun.
+[docs/sandbox/session.md](../sandbox/session.md#the-rerun-on-the-base). False skips that rerun.
 
 ### `issue_on`
 
@@ -131,8 +131,9 @@ keyword
 
 ## Limits and retries in the sandbox
 
-These are keys of `[validate.platform]` or of one platform's table; more in
-[docs/sandbox.md](../sandbox.md).
+These are keys of `[validate.platform]` or of one platform's table. More on the limit is in
+[docs/sandbox/session.md](../sandbox/session.md#limits-on-processes-and-file-size), on the retries in
+[docs/sandbox/wsl.md](../sandbox/wsl.md#when-wsl-does-not-answer).
 
 | Runner | Keys | What they do |
 |---|---|---|

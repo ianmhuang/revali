@@ -146,6 +146,7 @@ class DocsHoldTheFormerSections(unittest.TestCase):
     def test_sandbox_doc(self):
         text = read("docs", "sandbox.md")
         self.assertTrue(text.startswith("# Sandbox\n"), text[:40])
+        text += read("docs", "sandbox", "wsl.md") + read("docs", "sandbox", "ssh.md")
         for phrase in (
             '`[validate.linux] runner = "wsl"`',
             '`runner = "ssh"`',
@@ -241,7 +242,7 @@ class MovedTextIsVerbatim(unittest.TestCase):
             "`REVALI_HOME` environment variable.",
         ),
         (
-            "sandbox.md",
+            "sandbox/ssh.md",
             "Every call runs with `BatchMode=yes`: nothing prompts, so key-based login "
             "must already work and the host key must be known (run `ssh <host>` once by hand).",
         ),

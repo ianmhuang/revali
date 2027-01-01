@@ -290,7 +290,7 @@ class ConfigAndDocsDescribeIt(unittest.TestCase):
         self.assertIn("{files}", lines[0])  # AC-7
 
     def test_docs_describe_the_placeholder_and_the_timing_fields(self):
-        sandbox = self.read("docs", "sandbox.md")
+        sandbox = self.read("docs", "sandbox", "session.md")
         self.assertIn("{files}", sandbox)  # AC-7
         self.assertIn("new_test", sandbox)
         self.assertIn("skipped", sandbox)  # the no-file case
