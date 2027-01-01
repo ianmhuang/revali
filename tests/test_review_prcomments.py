@@ -117,9 +117,11 @@ class OfAReview(CommentCase):
     def test_an_ac_without_a_test_or_a_reason_is_visible(self):  # AC-4
         data = approve_response()
         data["tests"][0]["covers"] = ["AC-1"]
-        entry = claude_entry(data)
-        # sent back once for the gap, and the same answer again
-        seen, folded = self.split(self.comments(entry, entry, wanted=EXIT_ACTION)[0])
+        # sent back once for the gap; the second answer lists the AC, with a blank reason
+        blank = dict(data, not_testable=[{"ac": "AC-2", "reason": " "}])
+        entries = (claude_entry(data), claude_entry(blank))
+        sent = self.comments(*entries, wanted=EXIT_ACTION, visibility="PUBLIC")
+        seen, folded = self.split(sent[0])
         self.assertIn("AC-2", seen)
         self.assertNotIn("AC-2", folded)
         self.assertIn("AC-1", folded)
