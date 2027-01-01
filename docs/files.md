@@ -12,8 +12,9 @@
 | the review of a PR already merged | `~/.revali/archive/<owner>__<repo>/<pr>-<branch>/` |
 | rounds, cost and pass rate over time | `revali stats`, which reads `~/.revali/history.jsonl` |
 
-The first five are in `.revali/<branch>/` of the project, where `feature/x` becomes `feature__x`.
-revali writes them; `change.md` and `response-<n>.md` are the author's.
+The first five are in `.revali/<branch>/` of the project, where `feature/x`
+becomes `feature__x`. revali writes them; `change.md` and `response-<n>.md`
+are the author's.
 
 ## On this page
 

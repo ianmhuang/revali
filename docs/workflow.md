@@ -2,16 +2,19 @@
 
 ## In short
 
-1. You and the author session agree on the acceptance criteria, in `change.md`.
+1. You and the author session agree on the acceptance criteria, in
+   `change.md`.
 2. The author writes the code and its tests, and commits.
-3. You ask for the review. revali pushes, opens a draft PR and starts a Reviewer in a session of
-   its own, which judges the change and writes acceptance tests.
+3. You ask for the review. revali pushes, opens a draft PR and starts a
+   Reviewer in a session of its own, which judges the change and writes
+   acceptance tests.
 4. revali runs the existing suite and the new tests in a sandbox.
-5. Something to fix: the author fixes it and runs again, at most two fix cycles, then you decide.
+5. Something to fix: the author fixes it and runs again, at most two fix
+   cycles, then you decide.
 6. READY TO MERGE: you run `revali merge`.
 
-New here? Start with [installing revali](#installing-revali), then set up
-[a project](#project-setup).
+New here? Start with [installing revali](#installing-revali), then set up [a
+project](#project-setup).
 
 ## On this page
 

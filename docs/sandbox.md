@@ -8,10 +8,12 @@
 | another machine reached by ssh | `runner = "ssh"` | another machine |
 | Linux or macOS without one, or a first look | `runner = "local"` | none: the tests run on your machine |
 
-- The sandbox gets a fresh copy of the branch every time and is deleted afterwards.
-- It runs `setup`, `build`, the existing suite and the Reviewer's tests, each with a time limit.
-- When the Reviewer's tests fail, they run once more on the base, to tell whether the branch broke
-  them.
+- The sandbox gets a fresh copy of the branch every time and is deleted
+  afterwards.
+- It runs `setup`, `build`, the existing suite and the Reviewer's tests,
+  each with a time limit.
+- When the Reviewer's tests fail, they run once more on the base, to tell
+  whether the branch broke them.
 - A session cut off half-way is an error, never a pass.
 
 ## On this page
