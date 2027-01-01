@@ -28,7 +28,9 @@ OUTCOMES = {
     "failed": ("FAILURE", "fail", "failure", 3),
     "cancelled": ("CANCELLED", "cancel", "cancelled", 2),
     "running": ("IN_PROGRESS", "pending", None, 1),
+    "queued": ("QUEUED", "pending", None, 0),
 }
+UNFINISHED = ("running", "queued")
 
 
 class Clock:
@@ -54,6 +56,8 @@ class GitHub:
         self.tries = {(run, name): 0 for run, jobs in runs.items() for name in jobs}
         self.slow = {}  # job name -> the seconds it runs before its outcome shows
         self.broken = {}  # "jobs", "runs" or "rerun" -> gh's error
+        self.unlisted = 0  # how many answers of `pr checks` leave out a job started again
+        self.no_steps = False  # a job's answer does not say which steps it ran
         self.reruns = []  # (argv after gh, seconds since the start)
 
     def outcome(self, run, name, tries):
@@ -67,8 +71,12 @@ class GitHub:
 
     def checks(self):
         found = []
+        hide = self.unlisted > 0 and any(self.tries.values())
+        self.unlisted -= hide
         for run in self.runs:
             for pos, (name, outcome) in enumerate(self.current(run).items()):
+                if hide and self.tries[run, name]:
+                    continue
                 state, bucket = OUTCOMES[outcome][:2]
                 number = run * 10000 + pos * 100 + self.tries[run, name] + 1
                 link = "https://github.com/me/sample/actions/runs/%d/job/%d" % (run, number)
@@ -82,15 +90,16 @@ class GitHub:
         created, ended = attempt_times(tries)
         return {
             "id": number,
-            "status": "in_progress" if outcome == "running" else "completed",
+            "status": "in_progress" if outcome in UNFINISHED else "completed",
             "conclusion": conclusion,
             "created_at": created,
-            "completed_at": None if outcome == "running" else ended,
-            "steps": [{"number": n + 1} for n in range(steps)],
+            "completed_at": None if outcome in UNFINISHED else ended,
+            "steps": None if self.no_steps else [{"number": n + 1} for n in range(steps)],
         }
 
     def run(self, number):
-        status = "in_progress" if "running" in self.current(number).values() else "completed"
+        unfinished = any(outcome in UNFINISHED for outcome in self.current(number).values())
+        status = "in_progress" if unfinished else "completed"
         return {"id": number, "status": status, "run_attempt": self.attempt[number]}
 
     def rerun(self, number):
@@ -116,7 +125,7 @@ class GitHub:
         if kind in self.broken:
             return 1, "", self.broken[kind]
         data = self.job(number) if kind == "jobs" else self.run(number)
-        if kind == "jobs" and "--jq" in argv:
+        if kind == "jobs" and "--jq" in argv and data["steps"] is not None:
             data["steps"] = len(data["steps"])  # the filter asks for their number
         return 0, json.dumps(data), ""
 
@@ -147,12 +156,19 @@ class WaitCase(unittest.TestCase):
         self.logs = os.path.join(tmp.name, "logs")
         os.makedirs(self.logs)
 
-    def wait(self, runs, required=(), slow=None, broken=None):
+    def wait(self, runs, required=(), slow=None, broken=None, unlisted=0, no_steps=False):
         """The Stop that ended the wait, or None when the merge may go on."""
-        self.clock, self.log = Clock(), Log()
+        self.clock = Clock()
         self.github = GitHub(self.clock, runs)
         self.github.slow = slow or {}
         self.github.broken = broken or {}
+        self.github.unlisted = unlisted
+        self.github.no_steps = no_steps
+        return self.wait_once_more(required)
+
+    def wait_once_more(self, required=()):
+        """A merge, on GitHub as the one before left it."""
+        self.log = Log()
         env = {"REVALI_GH_CMD": "gh", "REVALI_POLL_SECONDS": "20"}
         with (
             mock.patch.dict(os.environ, env),
@@ -271,6 +287,61 @@ class TimeLimit(WaitCase):
                 self.assert_stopped(stop, EXIT_ERROR)
                 self.assertIn("linux", str(stop))
 
+    def test_started_again_and_still_queued(self):
+        jobs = {"linux": ["pass"], "mac": ["no machine", "queued"]}
+        stop = self.wait({1: jobs}, required=["linux"])
+        self.assertIsNone(stop, str(stop))
+        self.assertRegex(self.said(), r"not verified.*\bmac\b")
+        self.assert_stopped(self.wait({1: jobs}), EXIT_ERROR)
+
+    def test_the_count_goes_on_in_a_second_merge(self):
+        self.assert_stopped(self.wait({1: {"linux": ["pass"], "mac": ["no machine"]}}), EXIT_ERROR)
+        first = len(self.github.reruns)
+        stop = self.wait_once_more()
+        self.assert_stopped(stop, EXIT_ERROR)
+        self.assertGreater(len(self.github.reruns), first)
+        self.assert_counted(str(stop))
+
+
+class SameName(WaitCase):
+    """AC-6 is about the check without a machine, not about another one of its name."""
+
+    def test_the_other_one_holds_the_merge(self):
+        for outcome in ("running", "queued"):
+            with self.subTest(outcome=outcome):
+                runs = {1: {"linux": ["pass"], "mac": ["no machine"]}, 2: {"mac": [outcome]}}
+                stop = self.wait(runs, required=["linux"])
+                self.assert_stopped(stop, EXIT_ERROR)
+                self.assertIn("mac", str(stop))
+                self.assertNotIn("2", [argv[2] for argv, _ in self.github.reruns])
+
+    def test_the_other_one_passed(self):
+        runs = {1: {"linux": ["pass"], "mac": ["no machine"]}, 2: {"mac": ["pass"]}}
+        self.assertIsNone(self.wait(runs, required=["linux"]))
+        self.assertRegex(self.said(), r"not verified.*\bmac\b")
+        # named, both must have passed
+        self.assert_stopped(self.wait(runs, required=["linux", "mac"]), EXIT_ERROR)
+
+
+class NotListed(WaitCase):
+    """AC-2, AC-4: gh leaves the job out for a while after it was started again."""
+
+    def test_its_result_is_waited_for(self):
+        for jobs in (
+            {"linux": ["pass"], "mac": ["no machine", "failed"]},
+            {"mac": ["no machine", "failed"]},  # then gh lists no check at all
+        ):
+            with self.subTest(jobs=list(jobs)):
+                stop = self.wait({1: jobs}, unlisted=3)
+                self.assert_stopped(stop, EXIT_ACTION)
+                self.assertIn("mac", str(stop))
+
+    def test_up_to_the_time_limit(self):
+        jobs = {"linux": ["pass"], "mac": ["no machine", "pass"]}
+        stop = self.wait({1: jobs}, unlisted=10**6)
+        self.assert_stopped(stop, EXIT_ERROR)
+        self.assertIn("mac", str(stop))
+
 
 class CannotTell(WaitCase):
     """AC-8"""
@@ -287,6 +358,13 @@ class CannotTell(WaitCase):
                     self.assertIn("mac", str(stop))
                     self.assertLess(self.clock.passed(), 120)  # at once, as a failure is
                     self.assertIn(error, self.said() + str(stop))
+
+    def test_an_answer_that_does_not_say_which_steps_ran(self):
+        stop = self.wait({1: self.JOBS}, no_steps=True)
+        self.assert_stopped(stop, EXIT_ACTION)
+        self.assertIn("mac", str(stop))
+        self.assertEqual(self.github.reruns, [])
+        self.assertIn("steps", self.said() + str(stop))
 
 
 class Record(WaitCase):
@@ -312,6 +390,13 @@ class Record(WaitCase):
                 self.assertIn("mac", rows[0])
         # the third attempt got a machine
         self.assertEqual([text for text in lines if attempt_times(3)[0] in text], [])
+
+    def test_one_line_when_a_second_merge_meets_the_same_job(self):
+        jobs = {"linux": ["pass"], "mac": ["no machine", "pass"]}
+        self.assert_stopped(self.wait({1: jobs}, broken={"rerun": "HTTP 502"}), EXIT_ACTION)
+        self.github.broken = {}
+        self.assertIsNone(self.wait_once_more())
+        self.assertEqual(len([text for text in self.lines() if attempt_times(1)[0] in text]), 1)
 
     def test_nothing_without_such_a_job(self):
         self.assert_stopped(self.wait({1: {"win": ["failed"]}}), EXIT_ACTION)
