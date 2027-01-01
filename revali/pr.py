@@ -4,7 +4,7 @@ import os
 import re
 import time
 import urllib.parse
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from revali import EXIT_ERROR, changedoc, gitops
 from revali.config import release_label, release_problem
@@ -299,39 +299,57 @@ FIRST_SECTIONS = ("impact_on_users", "what", "why", "related")
 # the record of the checks: collapsed too, unless it says that something was not checked
 CHECKS = "how_it_was_checked"
 UNVERIFIED = re.compile(r"\bunverified\b", re.I)
-FOLD_NAMES = "Goal, acceptance criteria, scope, and the record of checks and review rounds"
-FOLD_START = "<details>\n<summary><b>%s</b></summary>\n\n" % FOLD_NAMES
-FOLD_END = "</details>"
+BLOCK_START = "<details>\n<summary><b>%s</b></summary>\n\n"
+BLOCK_END = "\n</details>\n"
+# the titles of the collapsed blocks in their order, as patterns: tools/backfill_archive.py
+# finds the blocks by them
+BLOCK_TITLES = (
+    r"Goal and scope",
+    r"Acceptance criteria \(\d+\)",
+    r"How it was checked",
+    r"(?:Review rounds \(\d+\), and the header of change\.md|Header of change\.md)",
+)
 
 
-def lay_out(text: str, status: str, result: str = "") -> str:
-    """The PR body for change.md `text` (without its Request) and the `status` table: the line
-    `result`, what a user notices first, the rest in one collapsed block. A section's text is
-    not changed. With nothing to show first but the result, nothing is collapsed."""
-    parts = {}
-    shown = FIRST_SECTIONS
-    if UNVERIFIED.search(changedoc.parse(text).section(CHECKS)):
-        shown += (CHECKS,)
+def lay_out(text: str, status: str, result: str = "", rounds: int = 0) -> str:
+    """The PR body for change.md `text` (without its Request) and the `status` table of its
+    `rounds`: the line `result`, what a user notices first, the rest in one collapsed block per
+    topic. A section's text is not changed. With nothing to show first but the result, nothing
+    is collapsed."""
+    doc = changedoc.parse(text)
+    shown = FIRST_SECTIONS + ((CHECKS,) if UNVERIFIED.search(doc.section(CHECKS)) else ())
     head = result + "\n\n" if result else ""
-    rest = []
-    into = rest
+    # the text per place: a section that has one of its own, "header" for what stands before
+    # the first section, "goal" for every other section
+    parts: Dict[str, str] = {}
+    place = "header"
     for line in text.splitlines(keepends=True):
         key = changedoc.section_key(line)
         if key:
-            into = parts.setdefault(key, []) if key in shown else rest
-        into.append(line)
-    # a section with nothing under its heading
-    first = [
-        "".join(parts[k])
-        for k in shown
-        if k in parts and any(ln.strip() and changedoc.section_key(ln) != k for ln in parts[k])
-    ]
+            place = key if key in (*shown, "acceptance", CHECKS) else "goal"
+        parts[place] = parts.get(place, "") + line
+    eol = "\r\n" if "\r\n" in text else "\n"
+    # nothing but headings says nothing
+    filled = {
+        place: part.strip() + eol
+        for place, part in parts.items()
+        if any(ln.strip() and not changedoc.section_key(ln) for ln in part.splitlines())
+    }
+    first = [filled[k] + eol for k in shown if k in filled]
     if not first:
         return head + text.strip() + "\n" + ("\n" + status + "\n" if status else "")
-    eol = "\r\n" if "\r\n" in text else "\n"
-    folded = "".join(rest).strip() + eol + ("\n" + status if status else "")
-    top = "".join(part.strip() + eol + eol for part in first)
-    return head + top + FOLD_START + folded + "\n" + FOLD_END + "\n"
+    last = "Review rounds (%d), and the header of change.md" % rounds
+    blocks = (
+        ("Goal and scope", filled.get("goal", "")),
+        ("Acceptance criteria (%d)" % len(doc.acs), filled.get("acceptance", "")),
+        ("How it was checked", "" if CHECKS in shown else filled.get(CHECKS, "")),
+        (
+            last if status else "Header of change.md",
+            filled.get("header", "") + ("\n" + status if status else ""),
+        ),
+    )
+    folded = [BLOCK_START % title + held + BLOCK_END for title, held in blocks if held]
+    return head + "".join(first) + "\n".join(folded)
 
 
 def pr_body(ctx: Context, state: Optional[State]) -> str:
@@ -360,7 +378,8 @@ def pr_body(ctx: Context, state: Optional[State]) -> str:
         rows.append("stage: `%s`" % state.stage)
         status = "\n".join(rows) + "\n"
         result = result_line(ctx.doc, state)
-    return lay_out(strip_request(ctx.doc.raw), status, result)
+    rounds = len(state.rounds) if state else 0
+    return lay_out(strip_request(ctx.doc.raw), status, result, rounds)
 
 
 def _gh_problem(ctx: Context, args: List[str], log: Optional[RunLog]) -> str:

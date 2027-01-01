@@ -7,7 +7,7 @@ import sys
 import unittest
 
 from revali import EXIT_OK, changedoc
-from revali.pr import FOLD_END, FOLD_START, lay_out, strip_request
+from revali.pr import BLOCK_END, BLOCK_START, lay_out, strip_request
 from tests.helpers import ROOT, RepoCase, claude_entry, run_cli
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -20,6 +20,7 @@ WHAT = "## What\nw one\n\n- w two\n\n"
 WHY = "## Why\ny\n\n"
 IMPACT = "## Impact on users\nCalls to mul work.\n\n"
 STATUS = "## revali status\n\n| round |\n|---|\n| 1 |\n"
+FIRST_BLOCK = BLOCK_START % "Goal and scope"
 
 
 class LayOut(unittest.TestCase):
@@ -31,15 +32,14 @@ class LayOut(unittest.TestCase):
             FRONT + GOAL + ACS + IMPACT + WHAT + WHY,
         ):
             body = lay_out(text, STATUS)
-            self.assertTrue(body.startswith(IMPACT + WHAT + WHY + FOLD_START), body)
-            self.assertIn(FRONT + GOAL + ACS.rstrip() + "\n\n" + STATUS, body)
-            self.assertTrue(body.endswith(FOLD_END + "\n"), body)
+            self.assertTrue(body.startswith(IMPACT + WHAT + WHY + FIRST_BLOCK + GOAL), body)
+            self.assertTrue(body.endswith(FRONT + STATUS + BLOCK_END), body)
             for once in (IMPACT, WHAT, WHY, GOAL, ACS.rstrip(), STATUS):
                 self.assertEqual(body.count(once.rstrip()), 1, once)
 
     def test_a_missing_or_empty_section_is_not_shown_at_the_top(self):
         body = lay_out(FRONT + GOAL + WHAT + "## Why\n\n## Impact on users\n\n", "")
-        self.assertTrue(body.startswith(WHAT + FOLD_START), body)
+        self.assertTrue(body.startswith(WHAT + FIRST_BLOCK), body)
 
     def test_none_of_the_three_leaves_the_body_as_it_was(self):
         self.assertEqual(lay_out(FRONT + GOAL + ACS, ""), FRONT + GOAL + ACS.rstrip() + "\n")
@@ -50,7 +50,7 @@ class LayOut(unittest.TestCase):
 
     def test_a_blank_line_follows_the_summary_line(self):
         # GitHub renders Markdown inside <details> only after a blank line
-        self.assertTrue(FOLD_START.endswith("</summary>\n\n"))
+        self.assertTrue(BLOCK_START.endswith("</summary>\n\n"))
 
     def test_heading_spellings_and_crlf(self):
         text = (FRONT + GOAL + "##  what \nw\n\n## WHY\ny\n").replace("\n", "\r\n")
@@ -79,11 +79,11 @@ class OnThePr(RepoCase):
         for head, body in zip(heads, sent, strict=True):
             self.assertTrue(body.startswith(head + IMPACT + "## What\nAdded `mul(a, b)`"), body)
             self.assertNotIn("## Request", body)
-            self.assertLess(body.index("## Why"), body.index(FOLD_START))
-            self.assertLess(body.index(FOLD_START), body.index("## Goal"))
+            self.assertLess(body.index("## Why"), body.index(FIRST_BLOCK))
+            self.assertLess(body.index(FIRST_BLOCK), body.index("## Goal"))
         last = self.bodies("edit")[-1]
         self.assertLess(last.index("## Goal"), last.index("## revali status"))
-        self.assertLess(last.index("stage: `"), last.index(FOLD_END))
+        self.assertLess(last.index("stage: `"), last.rindex(BLOCK_END))
 
 
 class ImpactSection(RepoCase):

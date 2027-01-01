@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from revali import EXIT_ACTION, EXIT_ERROR, EXIT_HUMAN, EXIT_OK, changedoc, gitops, review
-from revali.pr import FOLD_END, FOLD_START, lay_out, pr_body
+from revali.pr import BLOCK_END, BLOCK_START, lay_out, pr_body
 from revali.prtext import restated, result_line
 from revali.state import State
 from tests.helpers import RepoCase, approve_response, claude_entry, git, run_cli
@@ -24,6 +24,7 @@ HOW_OPEN = "## How it was checked\nRan `make check`.\nThe ssh host is Unverified
 STATUS = "## revali status\n\n| round |\n|---|\n| 1 |\n"
 PASSED = {"result": "PASS", "round": 1}
 FAILED = {"result": "FAIL", "round": 1}
+FIRST_BLOCK = BLOCK_START % "Goal and scope"
 
 
 def a_round(number=1, *severities, verdict="APPROVE"):
@@ -94,26 +95,19 @@ class Layout(unittest.TestCase):
             FRONT + RELATED + WHY + GOAL + WHAT + HOW + IMPACT,
         ):
             body = lay_out(text, STATUS, "**R**")
-            top, inside = body.split(FOLD_START)
+            top, inside = body.split(FIRST_BLOCK)
             self.assertEqual(top, "**R**\n\n" + IMPACT + WHAT + WHY + RELATED)
             for folded in (FRONT, GOAL, HOW, STATUS):
                 self.assertIn(folded.strip(), inside)
-            self.assertTrue(body.endswith(FOLD_END + "\n"))
+            self.assertTrue(body.endswith(BLOCK_END))
 
     def test_a_check_that_was_not_done_is_never_folded(self):
         body = lay_out(FRONT + GOAL + HOW_OPEN + WHAT + WHY, STATUS)
-        self.assertTrue(body.startswith(WHAT + WHY + HOW_OPEN + FOLD_START), body)
+        self.assertTrue(body.startswith(WHAT + WHY + HOW_OPEN + FIRST_BLOCK), body)
         self.assertEqual(body.count("## How it was checked"), 1)
         # part of another word does not count
         other = HOW.replace("12 passed", "no unverifiedness")
-        self.assertIn(other.strip(), lay_out(FRONT + other + WHAT, "").split(FOLD_START)[1])
-
-    def test_the_summary_line_is_bold_and_names_the_contents(self):
-        line = FOLD_START.split("\n")[1]
-        self.assertRegex(line, r"^<summary><b>.+</b></summary>$")
-        for named in ("goal", "acceptance criteria", "scope", "checks", "review"):
-            self.assertIn(named, line.lower())
-        self.assertTrue(FOLD_START.endswith("</summary>\n\n"))
+        self.assertIn(other.strip(), lay_out(FRONT + other + WHAT, "").split("<details>")[1])
 
     def test_nothing_to_show_first_folds_nothing(self):
         body = lay_out(FRONT + GOAL, STATUS, "**R**")

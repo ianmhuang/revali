@@ -77,6 +77,8 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      this AC; Phase 2 says how to record it. When tests in the repository can
      show the changed behaviour in full, write nothing about this, not even
      "not applicable".
+   - One AC holds one behaviour that can be checked; a second one gets an AC of its
+     own.
    - `Out of scope`, `Dependencies`.
    Leave `What` and `Why` for phase 2.
 3. Show the acceptance criteria to the user and wait. When you are writing
@@ -118,7 +120,7 @@ Fill in the sections of `change.md` that people read on the PR:
   `- #207: fixes the low finding of its round 2` (or `owner/repo#207`). They go into the
   merge commit.
 - `How it was checked`: what you compared, which tests changed and why, which commands ran
-  with what result. The PR shows it collapsed.
+  with what result. The PR shows it in a collapsed block.
 
 What is unverified and what users have to do is never only in `How it was checked`: it goes
 into `What` or `Impact on users` too.

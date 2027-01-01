@@ -3,7 +3,7 @@ what users notice, change.md may say it in a section of its own, and the backfil
 the new body.
 
 AC-7 the PR body: Impact on users, What and Why first, in that order and in full; the rest of
-     change.md (no Request) and the status table inside one collapsed block; a missing or
+     change.md (no Request) and the status table inside collapsed blocks; a missing or
      empty section is not shown at the top; with none of the three the body is what it was
 AC-8 `## Impact on users` is in the template, and preflight says the same with it as without
 AC-9 tools/backfill_archive.py rebuilds change.md from a body in the old and in the new form
@@ -40,6 +40,9 @@ OTHER_ORDER = FRONT + REQUEST + WHY + GOAL + WHAT + ACS + SCOPE + DEPS + IMPACT
 ROUNDS = [{"round": 1, "verdict": "APPROVE", "model": "m", "cost_usd": 0.5}]
 RESULT = "**Ready to merge. 1 review round; not validated; last round: no findings**"
 TABLE_ROW = "| 1 | APPROVE | m | $0.50 |"
+# a collapsed block: its title, and what it holds. GitHub renders Markdown in it only after a
+# blank line
+BLOCK = re.compile(r"<details>\n<summary><b>([^<\n]+)</b></summary>\n\n(.*?)\n</details>\n", re.S)
 
 
 def body_of(text, rounds=()):
@@ -50,7 +53,7 @@ def body_of(text, rounds=()):
 
 
 def top_of(body):
-    """What stands above the collapsed block."""
+    """What stands above the collapsed blocks."""
     return body.split("<details", 1)[0]
 
 
@@ -61,24 +64,22 @@ class Layout(unittest.TestCase):
         for name, text in (("template order", TEMPLATE_ORDER), ("scattered", OTHER_ORDER)):
             with self.subTest(name):
                 body = body_of(text, ROUNDS)
-                self.assertEqual(body.count("<details"), 1, body)
-                self.assertEqual(body.count("</details>"), 1, body)
-                top, block = body.split("<details", 1)
+                self.assertEqual(body.count("<details"), 3, body)
+                self.assertEqual(body.count("</details>"), 3, body)
+                top = top_of(body)
                 # nothing but the result and the three, whole, one blank line apart
                 self.assertEqual(
                     top.strip(), "\n\n".join(s.strip() for s in (RESULT, IMPACT, WHAT, WHY)), body
                 )
                 self.assertTrue(body.startswith(RESULT + "\n\n## Impact on users\n"), body)
-                inside, after = block.split("</details>", 1)
-                self.assertEqual(after.strip(), "", body)
-                self.assertIn("<summary>", inside)
-                # GitHub renders Markdown in the block only after a blank line
-                self.assertRegex(inside, r"</summary>\n\n")
-                for held in (FRONT, GOAL, ACS, SCOPE, DEPS):
-                    self.assertIn(held.strip(), inside)
-                for row in ("## revali status", TABLE_ROW, "stage: `ready_to_merge`"):
-                    self.assertIn(row, inside)
-                self.assertLess(inside.index("## Dependencies"), inside.index("## revali status"))
+                self.assertEqual(BLOCK.sub("", body[len(top) :]).strip(), "", body)
+                goal, acs, last = BLOCK.findall(body)
+                self.assertEqual(goal, ("Goal and scope", (GOAL + SCOPE + DEPS).strip() + "\n"))
+                self.assertEqual(acs, ("Acceptance criteria (2)", ACS.strip() + "\n"))
+                self.assertEqual(last[0], "Review rounds (1), and the header of change.md")
+                self.assertTrue(last[1].startswith(FRONT + "## revali status\n"), body)
+                for row in (TABLE_ROW, "stage: `ready_to_merge`"):
+                    self.assertIn(row, last[1])
                 for gone in ("## Request", "please add mul, quietly"):
                     self.assertNotIn(gone, body)
                 for once in ("## Impact on users", "## What", "## Why", "## Goal", TABLE_ROW):
@@ -89,9 +90,14 @@ class Layout(unittest.TestCase):
         self.assertEqual(
             top_of(body).strip(), "\n\n".join(s.strip() for s in (IMPACT, WHAT, WHY)), body
         )
-        inside = body.split("<details", 1)[1].split("</details>", 1)[0]
-        for held in (FRONT, GOAL, ACS, SCOPE, DEPS):
-            self.assertIn(held.strip(), inside)
+        self.assertEqual(
+            BLOCK.findall(body),
+            [
+                ("Goal and scope", (GOAL + SCOPE + DEPS).strip() + "\n"),
+                ("Acceptance criteria (2)", ACS.strip() + "\n"),
+                ("Header of change.md", FRONT.strip() + "\n"),
+            ],
+        )
         self.assertNotIn("revali status", body)
         self.assertNotIn("## Request", body)
 

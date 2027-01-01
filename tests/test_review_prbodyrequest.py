@@ -3,7 +3,7 @@
 The body revali hands to `gh pr create` and to every `gh pr edit` after a round is
 change.md without its `## Request` section, on a private repository as on a public one;
 the other sections and the status table are unchanged. Since feature/merge-commit-text What
-and Why come first and the rest is in a collapsed block (`laid_out`). The Request goes
+and Why come first and the rest is in collapsed blocks (`laid_out`). The Request goes
 wherever it sits in change.md, and only a heading line counts. The local change.md is not
 touched and is still validated (an empty Request stops the run before the push), and the
 PR comment rules (summaries on a non-private repository, full text on a private one) stay
@@ -22,10 +22,7 @@ REQUEST_BLOCK = "## Request\n" + REQUEST_LINE + "\n\n"
 # the fixture change.md with its Request section (heading, text, blank line) removed
 WITHOUT_REQUEST = CHANGE_MD.replace(REQUEST_BLOCK, "", 1)
 STATUS_HEADING = "\n## revali status\n"
-FOLD_START = (
-    "<details>\n<summary><b>Goal, acceptance criteria, scope, and the record of checks and review "
-    "rounds</b></summary>\n\n"
-)
+FOLD_START = "<details>\n<summary><b>%s</b></summary>\n\n"
 FOLD_END = "\n</details>\n"
 # the line a body opens with after the one APPROVE round, without findings or a question
 VALIDATING = "**Validation running. 1 review round; not validated; last round: no findings**\n\n"
@@ -36,14 +33,23 @@ FINDING_TEXT = "mul returns a float when both operands are large ints"
 
 def laid_out(text, end=FOLD_END):
     """The PR body for change.md `text` (without its Request): What and Why first, everything
-    else in the collapsed block, each section as it was written. `end` "" leaves the block
-    open, for a body whose status table follows."""
-    top = ""
-    for name in ("What", "Why"):
+    else in the collapsed blocks, each section as it was written. `end` "" leaves the last block
+    open, for a body whose status table of one round follows."""
+    taken = {}
+    for name in ("What", "Why", "Acceptance criteria"):
         section = re.search(r"^## %s\n.*?(?=^## |\Z)" % name, text, re.M | re.S).group(0)
         text = text.replace(section, "", 1)
-        top += section.rstrip("\n") + "\n\n"
-    return top + FOLD_START + text.rstrip("\n") + "\n" + end
+        taken[name] = section.rstrip("\n") + "\n"
+    front, goal = text.split("## Goal\n")
+    last = "Header of change.md" if end else "Review rounds (1), and the header of change.md"
+    return "".join(
+        [
+            taken["What"] + "\n" + taken["Why"] + "\n",
+            FOLD_START % "Goal and scope" + "## Goal\n" + goal.rstrip("\n") + "\n" + FOLD_END,
+            "\n" + FOLD_START % "Acceptance criteria (2)" + taken["Acceptance criteria"] + FOLD_END,
+            "\n" + FOLD_START % last + front.rstrip("\n") + "\n" + end,
+        ]
+    )
 
 
 def review_with_a_low_finding():
@@ -252,9 +258,10 @@ class HeadingRule(BodyCase):
         self.assert_no_request(on_disk)
         self.assertIn("## Goal\r\n`mul` multiplies two integers.\r\n", on_disk)
         self.assertNotIn("\n## Request", on_disk)
-        # revali's own lines, the result and the block's first two, end in LF
+        # revali's own lines, the result and those around each block's text, end in LF
         expected_head = laid_out(WITHOUT_REQUEST, "").replace("\n", "\r\n")
-        expected_head = expected_head.replace(FOLD_START.replace("\n", "\r\n"), FOLD_START)
+        own = r"<details>\r\n<summary>.*</summary>\r\n\r\n|\r\n</details>\r\n\r\n"
+        expected_head = re.sub(own, lambda m: m.group(0).replace("\r\n", "\n"), expected_head)
         self.assertTrue(on_disk.startswith(READY + expected_head + STATUS_HEADING), on_disk)
         # the local change.md is still the CRLF file the author wrote (AC-3)
         self.assertEqual(self.read(".revali/feature__mul/change.md"), crlf)

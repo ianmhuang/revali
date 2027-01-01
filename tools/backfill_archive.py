@@ -5,7 +5,7 @@ history file:
 
 - the PR body: change.md without its Request section (revali keeps the request local) plus
   the status table revali appends; since the PR body opens with what users notice, the rest
-  of change.md and the table are in a collapsed block below it;
+  of change.md and the table are collapsed below it, in one block or in one per topic;
 - the PR comments revali posted: one per review round, one per validation;
 - the history file (`~/.revali/history.jsonl` unless the user file moves it): one row
   per run.
@@ -44,7 +44,7 @@ from revali.config import (  # noqa: E402
     load_defaults,
     load_user_config,
 )
-from revali.pr import FOLD_END, FOLD_START  # noqa: E402
+from revali.pr import BLOCK_START, BLOCK_TITLES  # noqa: E402
 from revali.procs import ExeNotFound, resolve  # noqa: E402
 from revali.prtext import RESULT_LINE  # noqa: E402
 from revali.state import read_history, safe_branch  # noqa: E402
@@ -53,11 +53,20 @@ PR_FIELDS = "number,title,headRefName,baseRefName,mergedAt,mergeCommit,url,body,
 # gh lists newest first and stops at --limit; a listing that reaches it may have dropped the
 # oldest PRs, the ones a backfill is for, so the tool refuses rather than guesses.
 LIST_LIMIT = 500
-# the start of the collapsed block: today's, and that of the PRs from #188 on
+# the start of each of today's blocks, in their order, with what follows it: the front matter in
+# the last one, a heading in the others. A section that quotes a start has no heading after it,
+# because a heading line begins a section of its own.
+BLOCKS = [
+    re.compile(re.escape(BLOCK_START).replace("%s", title) + after)
+    for title, after in zip(BLOCK_TITLES, [r"(?=##\s)"] * 3 + [r"(?=---\ntitle:)"], strict=True)
+]
+# the start of the one block the PRs had before: from #210 on, and from #188 on
 FOLD_STARTS = (
-    FOLD_START,
+    "<details>\n<summary><b>Goal, acceptance criteria, scope, and the record of checks and review"
+    " rounds</b></summary>\n\n",
     "<details>\n<summary>The rest of change.md, and the review rounds</summary>\n\n",
 )
+FOLD_END = "</details>"
 STATUS_MARKER = "\n## revali status\n"
 ROUND_LINE = re.compile(r"^round: (\d+)$", re.M)
 ROUND_HEAD = re.compile(r"^# Review round (\d+)\b", re.M)
@@ -129,27 +138,43 @@ def classify(comment):
     return None, "other"
 
 
+def unfolded(block):
+    """What a collapsed block holds, given the text from there to the next block or the end."""
+    block = block.rstrip()
+    return (block[: -len(FOLD_END)] if block.endswith(FOLD_END) else block).rstrip() + "\n"
+
+
 def halves(body):
-    """(what stands above the collapsed block, the block and what follows), without the result
-    line; ("", body) for a body that has no block."""
+    """(the other sections, the front matter and what stands with it), without the result line
+    and the collapsed blocks; ("", body) for a body that has no block."""
     body = RESULT_LINE.sub("", lf(body))
+    found = list(BLOCKS[-1].finditer(body))
+    if found:
+        top, rest = body[: found[-1].start()], unfolded(body[found[-1].end() :])
+        # from the last block up, so that a section above them may quote the start of one
+        held, before = [], len(BLOCKS) - 1
+        while True:
+            starts = [
+                (m.start(), m.end(), i) for i in range(before) for m in BLOCKS[i].finditer(top)
+            ]
+            if not starts:
+                return "\n".join([*reversed(held), top]), rest
+            start, end, before = max(starts)
+            held.append(unfolded(top[end:]))
+            top = top[:start]
     for start in FOLD_STARTS:
         if start in body:
-            return body.split(start, 1)
+            top, rest = body.split(start, 1)
+            return top, unfolded(rest)
     return "", body
 
 
 def split_body(body):
-    """(change.md, status table) from a PR body. In the collapsed form the sections above the
-    block go back below the rest, where change.md's template has them."""
+    """(change.md, status table) from a PR body. In a collapsed form the front matter comes
+    first again, and the sections that stood above the blocks last."""
     first, rest = halves(body)
-    if first:
-        rest = rest.rstrip()
-        if rest.endswith(FOLD_END):
-            rest = rest[: -len(FOLD_END)].rstrip() + "\n"
-        change, status = split_status(rest)
-        return change + "\n" + first.rstrip() + "\n", status
-    return split_status(rest)
+    change, status = split_status(rest)
+    return (change + "\n" + first.rstrip() + "\n" if first else change), status
 
 
 def split_status(body):
