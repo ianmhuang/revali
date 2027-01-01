@@ -115,7 +115,7 @@ East Asian wide character counts as two).
   one URL, and text not wrapped at 100 columns or less.
 
 Preflight also names text the change makes too long to read
-([configuration.md](configuration.md#document-length)) and, with `[badges] check = true`, the
+([docs/configuration/pull-requests.md](configuration/pull-requests.md#document-length)) and, with `[badges] check = true`, the
 README badges that do not match the project, each once; changing the README is up to you.
 
 All three are reminders: they never stop preflight or change the exit code. `revali run`

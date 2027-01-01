@@ -12,7 +12,7 @@ from tests.helpers import ROOT
 
 PAGES = ["README.md", "CONVENTIONS.md", "AGENTS.md", "CLAUDE.md"] + sorted(
     os.path.relpath(p, ROOT).replace(os.sep, "/")
-    for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))
+    for p in glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True)
 )
 # names that mean the reader's own per-project file, never revali's copy
 PER_PROJECT = {"revali.toml", "AGENTS.md", "CLAUDE.md", "CONVENTIONS.md"}
@@ -95,8 +95,11 @@ class ReadmeSections(unittest.TestCase):
         self.assertIn("[skill/SKILL.md](skill/SKILL.md)", index)  # AC-4
         self.assertIn("`/revali`", index)
         self.assertIn("[templates/CLAUDE-snippet.md](templates/CLAUDE-snippet.md)", index)  # AC-4
+        # docs/configuration-keys AC-5: a directory's pages are listed on the page of its name
+        # (tests/test_configuration_pages.py)
         for name in sorted(os.listdir(os.path.join(ROOT, "docs"))):
-            self.assertIn("[docs/%s](docs/%s)" % (name, name), index, name)
+            if name.endswith(".md"):
+                self.assertIn("[docs/%s](docs/%s)" % (name, name), index, name)
 
     def test_readme_is_still_a_front_page(self):
         # docs/readme-refresh AC-8: 170 became 200

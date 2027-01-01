@@ -377,7 +377,10 @@ class Rules(unittest.TestCase):
         self.assertGreaterEqual(int(PROMPT_VERSION), 32)
 
     def test_the_key_is_documented(self):  # AC-7
-        self.assertRegex(read("docs", "configuration.md"), r"`\[docs\] check` \(default `true`\)")
+        self.assertRegex(
+            read("docs", "configuration", "pull-requests.md"),
+            r"`\[docs\] check` \(default `true`\)",
+        )
         self.assertRegex(read("templates", "revali.toml"), r"(?m)^\[docs\]\ncheck = true")
 
 

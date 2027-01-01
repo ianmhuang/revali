@@ -285,7 +285,7 @@ class Documents(unittest.TestCase):
     """AC-8"""
 
     def test_configuration(self):
-        text = flat("docs", "configuration.md")
+        text = flat("docs", "configuration", "pull-requests.md")
         self.assertIn("`[merge] required_checks`", text)
         self.assertIn("as `gh pr checks <n> --json name` prints them", text)
         self.assertIn("also skips on a ready PR", text)

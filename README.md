@@ -138,7 +138,7 @@ must act, `3` a human must decide, `4` (`wait` only) still running.
 - [docs/author-tools.md](docs/author-tools.md): agy and Codex as the author
 - [docs/workflow.md](docs/workflow.md): acceptance criteria, the stages of a run, several agents
 - [docs/commands.md](docs/commands.md): every command and option
-- [docs/configuration.md](docs/configuration.md): models, platforms, release labels, API key
+- [docs/configuration.md](docs/configuration.md): every key, models, platforms, release labels
 - [docs/model-comparison.md](docs/model-comparison.md): which model suits which role, measured in
   [docs/model-measurements.md](docs/model-measurements.md) and
   [docs/model-measurements-more.md](docs/model-measurements-more.md)

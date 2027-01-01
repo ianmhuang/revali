@@ -19,6 +19,10 @@ Three files hold the settings; the most specific one wins:
 | merge only after a certain CI check | `[merge] required_checks` |
 | change the release labels of a PR | `[pr] release_labels`, `kind_labels` |
 
+[docs/configuration/keys.md](configuration/keys.md) has every key with its default, and
+[docs/configuration/pull-requests.md](configuration/pull-requests.md) CI checks, labels, badges and
+document length.
+
 ## On this page
 
 - [The three files](#the-three-files)
@@ -42,24 +46,39 @@ Three files hold the settings; the most specific one wins:
 
 ## The three files
 
-Three layers, the most specific wins. A key may appear in any of them,
-except the user-level ones: `checklist` and `history_path` at the top level
-and `[paths] history_file` belong in `~/.revali/config.toml`, and revali.toml
-setting one of them is a configuration error; and `api_key_env`, which neither of the two
-files may hold under any `[engines.<name>]`: `[engines.claude] api_key_env` goes in a file of
-its own, `.git/revali.toml` ("The API key switch" below).
+Where revali takes the value of a key from:
 
-1. `defaults.toml` in the revali checkout: every key with its default,
-   except `[project] config_version`, which must match this revali's config
-   version (1). Edit
-   it only when a new model generation arrives (the model ladders live
-   here, under `[engines.<name>]`).
-2. `~/.revali/config.toml`: your machine, every project. `checklist`,
-   `history_path`, and any `[section]` from the project file (a WSL distro
-   name, a budget, a pinned model). `REVALI_HOME` moves the directory.
-3. `revali.toml` in the project root: the commands to build and test, the
-   platforms, anything project-specific. [templates/revali.toml](../templates/revali.toml) is a
-   starting point; a key left out inherits from the layers above.
+```mermaid
+flowchart TB
+    K["a key revali needs"] --> P{"Is it in the project's revali.toml?"}
+    P -->|yes| PV["that value"]
+    P -->|no| U{"Is it in ~/.revali/config.toml?"}
+    U -->|yes| UV["that value"]
+    U -->|no| D["the default in revali's defaults.toml"]
+```
+
+Three layers, the most specific wins:
+
+1. `defaults.toml` in the revali checkout: every key with its default, except `[project]
+   config_version`, which must match this revali's config version (1). Edit it only when a new model
+   generation arrives (the model ladders live here, under `[engines.<name>]`).
+2. `~/.revali/config.toml`: your machine, every project. `checklist`, `history_path`, and any
+   `[section]` from the project file (a WSL distro name, a budget, a pinned model). `REVALI_HOME`
+   moves the directory.
+3. `revali.toml` in the project root: the commands to build and test, the platforms, anything
+   project-specific. [templates/revali.toml](../templates/revali.toml) is a starting point; a key left
+   out inherits from the layers above.
+
+A key may appear in any of them, except:
+
+- `checklist` and `history_path` at the top level and `[paths] history_file` belong in
+  `~/.revali/config.toml`; revali.toml setting one of them is a configuration error.
+- `api_key_env` may be in neither of the two under any `[engines.<name>]`: `[engines.claude]
+  api_key_env` goes in a file of its own, `.git/revali.toml` ([The API key
+  switch](#the-api-key-switch)).
+
+A platform's own table, `[validate.linux]` say, wins over `[validate.platform]`, whichever
+of the files the two are in.
 
 ### A file that cannot be read
 
@@ -846,136 +865,23 @@ user's environment, decides.
 
 ## Required CI checks
 
-`revali merge` waits until no check of the PR is pending, and a skipped
-check does not hold it. That is too early in a project whose CI skips its tests on a draft PR:
-just after the PR is marked ready, the checks of the draft's run are still the newest ones, and
-its tests are skipped. `[merge] required_checks`, a list that is empty by default, names the
-checks that must have passed, as `gh pr checks <n> --json name` prints them: the whole name, case
-included, without the `<workflow>/` and the `(<event>)` that `gh pr checks` adds around it in a
-terminal.
-
-```toml
-[merge]
-required_checks = ["ci-ok"]
-```
-
-A named check that is pending, skipped or not reported is waited for, up to
-`checks_timeout_min`; then the merge stops with exit 1 and lists each one with its state. When
-two checks have the same name, both must have passed. An entry that is not a non-empty string or
-has a space at either end, or a name together with `wait_for_checks = false`, is a configuration
-error. The workflow must run again when the PR is marked ready (`ready_for_review` in the `types`
-of its `pull_request` trigger, which are `opened`, `synchronize` and `reopened` by default), or
-the check stays skipped until the timeout.
-
-### A job that stands for the others
-
-Do not name a job the workflow also skips on a ready PR (tests that do not run for a change of
-documents only, say): the merge would wait for it until the timeout. Add a last job that depends
-on the others and name that one. It has to run when a job it needs was skipped (`always()`),
-to fail when one failed, and to be skipped itself on a draft, or it would pass there:
-
-```yaml
-  ci-ok:
-    needs: [changes, test]
-    if: ${{ always() && !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    steps:
-      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        run: exit 1
-```
-
-[Back to top](#configuration)
+Which CI checks have to pass before `revali merge`, and what it does about skipped ones:
+[Required CI checks](configuration/pull-requests.md#required-ci-checks).
 
 ## Release labels
 
-`[pr] release_labels`, by default
-`["major", "minor", "patch", "docs", "internal", "skip-changelog"]`, are the PR labels
-revali keeps in step, and `[pr] kind_labels`, by default
-`{ feature = "minor", fix = "patch", docs = "docs" }`, maps a change.md
-kind (`feature`, `fix`, `docs`) to one of them. A PR carries the label
-change.md's optional `release:` field names, else the one its kind maps to,
-else none of them; each run that opens or reuses the PR and `revali merge`
-add that label (creating it first when the repository lacks it) and remove the
-list's others ([docs/side-effects.md](side-effects.md)). A
-layer that sets `kind_labels` replaces the whole table, and a layer whose
-`release_labels` drops a label the table maps to (by default `minor`,
-`patch`, `docs`) sets `kind_labels` too; adding a label needs no more.
-Label names compare in any case, as GitHub's do, the PR gets the list's
-spelling, and a name listed twice is an error. A `kind_labels` key
-outside `feature`, `fix`, `docs`, `refactor`, `hotfix` and `small` or a value
-outside `release_labels`, or a label with a comma or surrounding spaces, is a
-configuration error; `refactor`, `hotfix` and `small` are kinds this version
-refuses in change.md, so those keys are accepted and never apply. A
-`release:` value outside the list stops preflight; preflight's `ok:` line
-names the label inside its parentheses, `ok: <title> (<kind>, <n> AC: <ids>;
-label <name>)`. If change.md is edited after the run to such a
-value, `revali merge` warns and leaves the PR's labels as they are.
-`release_labels = []` turns it off: no label is
-added or removed, and `kind_labels` is not checked.
-
-### Sections of the release notes
-
-[templates/release.yml](../templates/release.yml) groups the release
-notes GitHub generates by these labels ([docs/releasing.md](releasing.md)), and `[pr]
-collapse_headings`, by default `["Internal Changes"]`, names the sections of those notes
-that `revali release` publishes folded into a `<details>` block, closed until a reader
-opens it (`[]` folds none). A heading is the exact title of a release.yml category,
-case included, written without its `###` and without surrounding spaces; anything else is
-a configuration error, and a title that is not in the notes folds nothing. With the
-defaults:
-
-| change.md says | The PR's label | Its heading in the release notes |
-|---|---|---|
-| `kind: feature` | `minor` | Minor Changes |
-| `kind: fix` | `patch` | Patch Changes |
-| `kind: docs` | `docs` | Docs |
-| `release: major` (any kind) | `major` | Major Changes |
-| `release: internal` | `internal` | Internal Changes, after Other Changes; collapsed by `revali release` |
-| `release: skip-changelog` | `skip-changelog` | left out of the notes |
-| (a PR revali did not open) | none of these | Other Changes |
-
-[Back to top](#configuration)
+The label a PR gets, labels of your own, and the sections of the release notes:
+[Release labels](configuration/pull-requests.md#release-labels).
 
 ## README badges
 
-`revali badges` compares the project with its README and prints what to add
-and what to correct, each with the reason and a line of Markdown to paste. It changes no
-file. What it suggests:
-
-| Badge | Suggested when | Called wrong when |
-|---|---|---|
-| `test` | a workflow under `.github/workflows/` runs on a push to the default branch | the badge's workflow file does not exist |
-| `release` | the public repository has a published Release; shields.io cannot read those of a private or internal one, and the output says so | never |
-| `license` | GitHub recognises the license file | a badge with fixed words names another license |
-| `python` | `requires-python` is set in the pyproject.toml at the root | a badge with fixed words starts at another version |
-| a tool | `[badges] tools` names it | never |
-
-A badge the README already has counts by what it shows, whatever its service or style; an
-image in a code block or a comment does not count. The README is the one GitHub shows, in
-`.github/`, the root or `docs/`; one that is not Markdown is not checked. What cannot be read
-or asked is left out with a note, and so is a license file that differs from the one on
-the default branch. It also works without a `revali.toml`.
-
-- `[badges] check` (default `false`): with `true`, every preflight that passes its checks
-  names the differences it has not named before, and the first `revali release` of a project
-  the release badge. Preflight names one again when the branch changes the README or a
-  Markdown page the README links to. What could not be checked
-  goes to the log only.
-- `[badges] skip` (default `[]`): badges no command names, neither to add nor to correct:
-  `license`, `test`, `release`, `python`, or a name from `tools`. Any other name skips
-  nothing, and a note says so.
-- `[badges] tools` (default `[]`): the AI tools a project wants a badge for, named as the badge
-  shows them, such as `["Claude Code", "Codex", "Antigravity"]`. The look of these
-  three is in [templates/badges.toml](../templates/badges.toml); any other name gets a plain
-  grey badge without a link.
-
-[Back to top](#configuration)
+What `revali badges` suggests and the keys under `[badges]`:
+[README badges](configuration/pull-requests.md#readme-badges).
 
 ## Document length
 
-`[docs] check` (default `true`): preflight names the text a change puts over the lengths in
-[skill/writing-documents.md](../skill/writing-documents.md), with the form to use in its
-place. Old text that did not grow is left alone. `false` switches it off.
+`[docs] check` and the reminder about long text:
+[Document length](configuration/pull-requests.md#document-length).
 
 ## Reserved keys
 

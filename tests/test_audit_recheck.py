@@ -118,12 +118,13 @@ class Configuration(unittest.TestCase):
 
     def test_labels_revali_creates_and_does_not(self):
         text = flat("docs", "configuration.md")
+        text += flat("docs", "configuration", "pull-requests.md")
         self.assertIn("(revali does not create `bug`)", text)
         self.assertNotIn("revali creates no label", text)
         self.assertIn("(creating it first when the repository lacks it)", text)
 
     def test_kind_label_keys(self):
-        text = flat("docs", "configuration.md")
+        text = flat("docs", "configuration", "pull-requests.md")
         self.assertIn("outside `feature`, `fix`, `docs`, `refactor`, `hotfix` and `small`", text)
         self.assertIn("so those keys are accepted and never apply", text)
 
