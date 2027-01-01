@@ -45,15 +45,30 @@ more after a short pause when it fails. The commands of both are in
 
 ### When git fails after the merge
 
-The PR is merged, so the exit code stays 0, and the output says what was left undone. In worktree mode that is a
-`note:` line or part of the `worktree:` line. Outside it:
+The PR is merged, so the exit code stays 0, and the output says what was left undone.
+
+Outside worktree mode:
 
 | Line | When |
 |---|---|
-| `note:` with git's error and what to run | a checkout or pull still fails; it has both errors when the two attempts differ, since a first attempt that stopped in a conflict makes the second fail for that reason |
+| `note:` with git's error and what to run | the checkout of the base fails, or the pull fails the second time too |
 | `note:` saying updating the tree stopped | any other git failure while updating the tree |
-| `local:` saying it could not tell whether the branch was removed | git cannot be run while deleting the local branch |
 | `local:` saying the branch was kept, with git's error | `git branch -D` runs and fails |
+| `local:` saying the branch was kept, without an error | the tree is not on the base, since its checkout failed or updating the tree stopped before it (the `note:` line says why), so the deletion is not tried |
+| `local:` saying it could not tell whether the branch was removed | git cannot be run while deleting the local branch, or cannot say which branch is checked out |
+
+A pull that fails twice has both errors when the two attempts differ, since a first attempt that stopped in a
+conflict makes the second fail for that reason.
+
+In worktree mode:
+
+| Line | When |
+|---|---|
+| `note: could not delete origin/<branch>`, with git's error | the push that deletes the remote branch fails |
+| `note: git fetch failed`, with git's error | the base cannot be fetched, so the worktree is not detached |
+| `note: git checkout --detach failed`, with git's error | the worktree cannot be detached at the merged base |
+| `worktree:` saying the local branch was kept | with git's error when `git branch -D` fails; without one when the worktree is still on the branch, as after a failed fetch or `git checkout --detach` |
+| `worktree:` saying it could not tell | git cannot be run, or cannot say where the worktree is or whether the branch was removed |
 
 ## A PR merged or closed elsewhere
 

@@ -77,13 +77,14 @@ placeholders for them ([docs/configuration/review.md](../configuration/review.md
 
 ## Preflight's reminders
 
-Three things preflight names and never stops for, nor do they change the exit code. `revali run` prints them too,
+Four things preflight names and never stops for, nor do they change the exit code. `revali run` prints them too,
 but goes on to the review, so run `revali preflight` before a later round as well.
 
 | Reminder | What it names |
 |---|---|
 | long lines | lines of prose the change added or edited that run more than 8 columns past the text around them, the usual trace of a sentence spliced into a wrapped paragraph |
 | long text | text the change makes too long to read ([docs/configuration/pull-requests.md](../configuration/pull-requests.md#document-length)) |
+| related documents | the documents related to the change that it leaves as they are, at most 10, so that you update any it has made stale ([docs/configuration/review.md](../configuration/review.md#doc_roots)) |
 | badges, with `[badges] check = true` | the README badges that do not match the project, each once; changing the README is up to you |
 
 ### How long lines are found

@@ -67,6 +67,7 @@ SIDE_EFFECTS = (
     "Cleaning up after an unfinished review",
 )
 WORKFLOW = (
+    "What this page covers",
     "Why separate sessions",
     "Workflow",
     "Several agents on one repository",
