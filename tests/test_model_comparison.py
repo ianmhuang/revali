@@ -1,4 +1,5 @@
-"""docs/model-comparison: the page that says which model suits which role. Its tables are
+"""docs/model-comparison: the pages that say which model suits which role. The first is short
+(docs/model-comparison-pages AC-1), the other two hold the measurements. Their tables are
 complete and add up (AC-1), every role has its three answers (AC-2), the limits and the way it
 was measured are there (AC-3, AC-4), and the settings it gives are ones revali accepts."""
 
@@ -8,14 +9,16 @@ import unittest
 
 from revali.config import load_defaults, parse_project_config
 from tests.helpers import ROOT
+from tests.test_doc_style import RECORD, blocks, page_words
 
 ROLES = ("Reviewer", "Diagnosis", "Writing the tests", "Developer", "The whole pipeline")
+PAGES = ("model-comparison.md", "model-measurements.md", "model-measurements-more.md")
 MODEL = re.compile(r"`((?:claude|gemini|gpt)-[a-z0-9.-]+)`")
 PROJECT = '[project]\nconfig_version = 1\n[validate.linux]\nnew_test = "pytest tests"\n'
 
 
 def section(text, title):
-    return text.split("\n## %s\n" % title, 1)[1].split("\n## ", 1)[0]
+    return text.split("\n## %s\n" % title, 1)[1].split("\n## ", 1)[0].split("\n# ", 1)[0]
 
 
 def table(text):
@@ -36,11 +39,60 @@ def total(cell):
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = os.path.join(ROOT, "docs", "model-comparison.md")
-        with open(path, encoding="utf-8", newline="") as fh:
-            cls.text = fh.read()
+        cls.pages = {}
+        for page in PAGES:
+            with open(os.path.join(ROOT, "docs", page), encoding="utf-8", newline="") as fh:
+                cls.pages[page] = fh.read()
+        cls.text = "\n".join(cls.pages.values())
         cls.flat = " ".join(cls.text.split())
         cls.tables = {role: table(section(cls.text, role)) for role in ROLES}
+
+    def test_the_first_page_is_short(self):  # docs/model-comparison-pages AC-1, AC-3
+        first = self.pages[PAGES[0]]
+        self.assertLessEqual(page_words(blocks(first)), 320)
+        at = [
+            first.find(part)
+            for part in (
+                "| Your situation | Reviewer |",
+                '```toml\n[review]\nmodel = "claude-sonnet-5-6"',
+                '```toml\n[review]\nengine = "agy"',
+                "> [!NOTE]\n> From 2.2.0 on",
+                "- **To develop**",
+                "- **Limits:**",
+                "](model-measurements.md):",
+                "](model-measurements-more.md):",
+            )
+        ]
+        self.assertNotIn(-1, at)
+        self.assertEqual(at, sorted(at))
+        self.assertEqual([p for p in PAGES if "docs/" + p in RECORD], [])
+
+    def test_the_first_page_has_the_numbers_of_the_measurements(self):
+        measured = {
+            (r["Model"].split(" ")[0], r["Effort"]): (
+                r["Caught, of 54"],
+                r["USD"],
+                r["Median time"],
+            )
+            for r in self.tables["Reviewer"]
+        }
+        rows = table(self.pages[PAGES[0]])
+        self.assertEqual(len(rows), 4)
+        for row, key in zip(
+            rows,
+            (
+                ("`claude-opus-5-6`", "high"),
+                ("`claude-sonnet-5-6`", "high"),
+                ("`claude-fable-5-2`", "high"),
+                ("`gemini-4-neon`", "xhigh"),
+            ),
+            strict=True,
+        ):
+            caught, price, time = measured[key]
+            with self.subTest(model=key):
+                self.assertEqual(row["Known bugs caught, of 54"].split(",")[0], caught)
+                self.assertEqual(row["Price of a review"].removesuffix(" more"), "$" + price)
+                self.assertEqual(row["Time"].removesuffix(" more"), time)
 
     def test_every_role_has_a_table_with_price_time_and_runs(self):
         for role, rows in self.tables.items():
@@ -139,7 +191,7 @@ class Page(unittest.TestCase):
             self.assertIn(family, tiers, name)
 
     def test_the_settings_are_accepted(self):
-        blocks = re.findall(r"```toml\n(.*?)```", self.text, re.S)
+        blocks = re.findall(r"```toml\n(.*?)```", self.pages[PAGES[0]], re.S)
         self.assertEqual(len(blocks), 2)
         claude, agy = (parse_project_config(PROJECT + b, defaults=load_defaults()) for b in blocks)
         self.assertEqual(

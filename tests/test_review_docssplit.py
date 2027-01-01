@@ -19,6 +19,8 @@ DOCS = (
     "side-effects.md",
     "releasing.md",
     "model-comparison.md",
+    "model-measurements.md",
+    "model-measurements-more.md",
     "overview.md",
     "commands.md",
     "development.md",
