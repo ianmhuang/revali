@@ -9,7 +9,7 @@ only `python3`, type `python3` for `python`.
 python <revali dir>/revali.py init [--author <tool>]   # once per project: write the missing revali.toml, CONVENTIONS.md, .github/release.yml, add the AGENTS.md block and each author tool's entry block (--author agy: GEMINI.md; codex needs none; the CLAUDE.md block for claude, which is the default when not run in a terminal; without --author init asks in a terminal), ignore the state directory in .gitignore
 python <revali dir>/revali.py preflight [--base <b>]   # checks only (no lint, no sandbox probe, no baseline); fetches the base, commits and pushes nothing
 python <revali dir>/revali.py run [--base <b>] [--reviewer-model <m>]   # detached (<m>: this run's reviewer); then:
-python <revali dir>/revali.py wait --timeout 9m        # repeat until it returns other than 4; --branch <b> for another branch's run
+python <revali dir>/revali.py wait --timeout 9m        # repeat until it returns other than 4; --timeout takes 30s, 9m, 1h or a number of seconds; --branch <b> for another branch's run
 python <revali dir>/revali.py merge                    # after READY TO MERGE (docs/files.md, stages); waits for CI
 python <revali dir>/revali.py run --dry-run | --foreground   # what a run would do, sending nothing | run in this process
 python <revali dir>/revali.py status [--branch <b>]    # stage, last message, rounds, fix cycles, cost (per round, on the API key), PR

@@ -15,7 +15,7 @@ status` prints the part you usually need. Who reads and writes it is in
 | Field | What it holds |
 |---|---|
 | `version` | the layout of the file; every save writes the current one, whatever version the file was read as |
-| `revali_version`, `prompt_version` | the revali and its Reviewer prompt when the file was first written |
+| `revali_version`, `prompt_version` | the revali that last wrote the file, and the version of its Reviewer prompt; the one a round ran with is in its `review-<n>.md` |
 | `repo`, `branch`, `base` | `owner/name`, the branch, the branch it merges into |
 | `stage`, `message`, `last_exit` | the [stage](#stages), its message, the exit code; `-1` while a run has no result |
 | `started_at`, `updated_at` | the first save and the last one |

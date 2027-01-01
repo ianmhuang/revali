@@ -187,8 +187,10 @@ class State:
         return st
 
     def save(self, rdir: str) -> None:
-        # what is written is the current layout, whatever version the file was read as
+        # what is written is the current layout, and this revali's, whatever the file was read as
         self.version = STATE_VERSION
+        self.revali_version = VERSION
+        self.prompt_version = PROMPT_VERSION
         os.makedirs(rdir, exist_ok=True)
         if not self.started_at:
             self.started_at = now_iso()
