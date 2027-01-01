@@ -114,7 +114,7 @@ class AuditLows(unittest.TestCase):
         )
 
     def test_releasing_notes_may_be_left_out(self):
-        text = flat("docs", "releasing.md")
+        text = flat("docs", "releasing", "release.md")
         self.assertIn(
             "`--notes` may be left out: the tag message is then `<repository name> <version>` "
             "and the Release carries the generated notes alone.",
@@ -122,7 +122,7 @@ class AuditLows(unittest.TestCase):
         )
 
     def test_releasing_gh_line_carries_the_tag(self):
-        text = flat("docs", "releasing.md")
+        text = flat("docs", "releasing", "release.md")
         self.assertIn(
             "`gh release create v<version> --verify-tag --title <title> --notes-file <file>`",
             text,
@@ -139,8 +139,8 @@ class SingleBranchNote(unittest.TestCase):
     """AC-6, the documentation half"""
 
     def test_releasing_from_another_branch_names_set_branches(self):
-        text = raw("docs", "releasing.md")
-        body = text.split("\n## Releasing from another branch\n", 1)[1].split("\n## ", 1)[0]
+        text = raw("docs", "releasing", "branches.md")
+        body = text.split("\n## A checkout of one branch\n", 1)[1].split("\n## ", 1)[0]
         body = " ".join(body.split())
         self.assertIn("cloned with a single branch", body)
         self.assertIn("`git remote set-branches --add origin develop` once", body)

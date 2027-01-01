@@ -225,8 +225,8 @@ class Releasing(unittest.TestCase):
     """AC-4"""
 
     def test_step_5_moves_the_checkout_last(self):
-        text = raw("docs", "releasing.md")
-        steps = re.split(r"^\d+\. ", h2(text, "Making a release"), flags=re.M)
+        text = raw("docs", "releasing", "release.md")
+        steps = re.split(r"^\d+\. ", h2(text, "The steps"), flags=re.M)
         step5 = flat(steps[5])
         self.assertIn(
             # PR round 1 F4: the noun before "that checkout", not "it" before its noun
@@ -235,7 +235,7 @@ class Releasing(unittest.TestCase):
             step5,
         )
         self.assertGreater(step5.index("Last, once"), step5.index("gh release create"))
-        self.assertIn("[getting-started.md](getting-started.md#updating)", step5)
+        self.assertIn("[docs/getting-started.md](../getting-started.md#updating)", step5)
 
 
 class Readme(unittest.TestCase):

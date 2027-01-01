@@ -507,7 +507,7 @@ class Files(unittest.TestCase):
     def test_releasing_page(self):  # AC-8
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
             self.assertIn("(docs/releasing.md)", fh.read())
-        with open(os.path.join(ROOT, "docs", "releasing.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "releasing", "audit.md"), encoding="utf-8") as fh:
             page = fh.read()
         for name in (
             "tools/doc_audit.py",

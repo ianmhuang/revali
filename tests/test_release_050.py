@@ -108,7 +108,7 @@ class ChangelogTestsLookHeadingsUp(unittest.TestCase):
             "A test that checks a changelog section looks its heading up instead of taking it "
             "by position, so the next release's section does not break it; the pin detector "
             "does not see a heading.",
-            flat("docs", "releasing.md"),
+            flat("docs", "releasing", "release.md"),
         )
 
     def test_no_changelog_test_slices_the_first_headings(self):

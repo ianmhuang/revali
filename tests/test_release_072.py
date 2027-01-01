@@ -222,7 +222,7 @@ class ReleaseLabel(unittest.TestCase):
         self.assertIn(
             "carries `release: skip-changelog` in its change.md, also when it fixes the "
             "audit's findings in the documents",
-            flat("docs", "releasing.md"),
+            flat("docs", "releasing", "release.md"),
         )
 
 

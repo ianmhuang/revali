@@ -122,7 +122,7 @@ any layer sets the defaults for every `[validate.<name>]` table.
 the base branch. A project that reviews on one branch and releases from another through a
 merge-commit release pull request sets it, and `revali release` then checks that the tagged
 merge commit merged a side already on `origin/<base>` and has that side's tree
-([releasing.md](releasing.md#releasing-from-another-branch)). Nothing but `revali release`
+([docs/releasing/branches.md](releasing/branches.md)). Nothing but `revali release`
 reads it.
 
 ### `platforms` and `test_dir`

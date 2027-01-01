@@ -359,9 +359,9 @@ class ReleaseSteps(unittest.TestCase):
     """AC-4"""
 
     def setUp(self):
-        text = read("docs/releasing.md")
-        m = re.search(r"^## Making a release$(.*?)(?=^## |\Z)", text, re.M | re.S)
-        self.assertIsNotNone(m, "no '## Making a release' section")
+        text = read("docs/releasing/release.md")
+        m = re.search(r"^## The steps$(.*?)(?=^## |\Z)", text, re.M | re.S)
+        self.assertIsNotNone(m, "no '## The steps' section")
         self.body = m.group(1)
         self.steps = [unwrap(s) for s in re.split(r"^\d+\. ", self.body, flags=re.M)[1:]]
 
@@ -422,9 +422,9 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn("a verdict is not an interface", version[minor:patch])
         self.assertIn("fixes only", version[patch:])
         self.assertIn("`1.0.9` is followed by `1.0.10`", version)
-        self.assertIn("[CONVENTIONS.md](../CONVENTIONS.md)", version)
+        self.assertIn("[CONVENTIONS.md](../../CONVENTIONS.md)", version)
         interfaces = read("CONVENTIONS.md").split("## Interfaces")[1].split("\n## ")[0]
-        self.assertIn("(docs/releasing.md#making-a-release), step 3", interfaces)
+        self.assertIn("(docs/releasing/release.md#the-steps), step 3", interfaces)
 
     def test_audit_every_third_release(self):
         # docs__audit-every-third AC-1 to AC-3
@@ -436,7 +436,7 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn('"The <version> audit found nothing."', audit)
         self.assertIn("A release that was not audited uses neither", audit)
         self.assertIn("tests/test_changelog.py", audit)
-        page = unwrap(read("docs/releasing.md"))
+        page = unwrap(read("docs/releasing/audit.md"))
         self.assertIn(
             "## When the documents are checked At every third release, every document", page
         )
@@ -484,7 +484,7 @@ class BumpPlaces(unittest.TestCase):
             self.assertIn(known, found)
 
     def test_releasing_names_every_place(self):
-        text = read("docs/releasing.md")
+        text = read("docs/releasing/release.md")
         for place in ["revali/__init__.py", "CHANGELOG.md", "Status"] + version_pins(VERSION):
             with self.subTest(place=place):
                 self.assertIn(place, text)

@@ -43,7 +43,7 @@ Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either
 | Other engines: the Reviewer and the diagnosis can run on agy (Gemini models) or Codex (GPT models) instead of Claude, with a token budget and counted in tokens | [docs/configuration/agy.md](configuration/agy.md), [docs/configuration/codex.md](configuration/codex.md) |
 | An API key fallback, claude engine only and off by default, switched on per project in its `.git/revali.toml` (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration/api-key.md](configuration/api-key.md#the-api-key-switch) |
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](../bench/README.md) |
-| An audit of every document against the code every third release | [docs/releasing.md](releasing.md#the-documentation-audit) |
+| An audit of every document against the code every third release | [docs/releasing/audit.md](releasing/audit.md) |
 
 ## A run
 

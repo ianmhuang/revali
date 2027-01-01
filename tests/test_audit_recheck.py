@@ -155,7 +155,9 @@ class Releasing(unittest.TestCase):
     """AC-6"""
 
     def test_dry_run_exit(self):
-        self.assertIn("or a `--dry-run` that wrote its prompts", flat("docs", "releasing.md"))
+        self.assertIn(
+            "or a `--dry-run` that wrote its prompts", flat("docs", "releasing", "audit.md")
+        )
 
     def test_the_default_labels(self):
         # M3.38 added `internal` to the default list

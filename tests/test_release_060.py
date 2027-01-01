@@ -189,14 +189,14 @@ class OtherDocuments(unittest.TestCase):
         )
 
     def test_releasing_only_order(self):
-        text = flat("docs", "releasing.md")
+        text = flat("docs", "releasing", "audit.md")
         self.assertIn(
             "audited once each in the order `--dry-run` lists them, not the order given", text
         )
         self.assertNotIn("in the list's order", text)
 
     def test_releasing_fallback(self):
-        text = flat("docs", "releasing.md")
+        text = flat("docs", "releasing", "audit.md")
         self.assertIn("a fallback model named there is used as written", text)
         self.assertNotIn("The auditor runs on its model only", text)
 

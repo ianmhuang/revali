@@ -6,7 +6,8 @@ repository the command runs in, plus the `.toml` files under `templates/` among 
 session reads the repository through revali's engine for the review role with no edits and
 no shell, and answers in tools/doc_audit.schema.json: findings with a severity (high,
 medium, low), the line, the statement, what the code does instead and the evidence.
-docs/releasing.md describes the audit and where it sits in a release. Before anything is
+docs/releasing/audit.md describes the audit and docs/releasing/release.md where it sits in a
+release. Before anything is
 written it runs the settings check of `revali run` (docs/configuration/models.md): user Claude Code
 settings a session would lose stop it with exit 1.
 

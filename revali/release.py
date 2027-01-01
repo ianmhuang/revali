@@ -1,7 +1,7 @@
 """`revali release <version>`: tag the pushed tip of the base branch, or of `[project]
 release_branch` when it names another branch (a merge of a base commit with that commit's
 tree, checked by `check_release_merge`), push the tag and publish the GitHub Release
-(docs/releasing.md, step 5 and "Releasing from another branch").
+(docs/releasing/release.md and docs/releasing/branches.md).
 
 Every check runs before anything is created; a failed check exits 2 and changes nothing. A
 release that stopped half-way (the tag made or pushed, the Release not created) finishes on a

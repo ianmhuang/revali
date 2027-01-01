@@ -138,7 +138,7 @@ class Releasing(unittest.TestCase):
     """AC-7"""
 
     def setUp(self):
-        self.text = flat("docs", "releasing.md")
+        self.text = flat("docs", "releasing", "audit.md")
 
     def test_which_documents_review_covers(self):
         self.assertNotIn("the documents a change touches, links to or names", self.text)
@@ -152,7 +152,7 @@ class Releasing(unittest.TestCase):
         self.assertIn("cannot be combined with `--dry-run`, `--out` or `--only`", self.text)
 
     def test_a_dry_run_writes_no_summary(self):
-        self.assertIn("and, except after a `--dry-run`, `summary.md`:", self.text)
+        self.assertIn("| `summary.md`, except after a `--dry-run` |", self.text)
 
 
 class Bench(unittest.TestCase):
@@ -297,7 +297,8 @@ class DiagnosisPrompt(ArchiveCase):
     def test_releasing_names_the_released_list(self):
         # PR #100 follow-up: the release updates test_changelog's RELEASED too
         self.assertIn(
-            "adds the new version and its date to `RELEASED` in", flat("docs", "releasing.md")
+            "adds the new version and its date to `RELEASED` in",
+            flat("docs", "releasing", "release.md"),
         )
 
     def test_commit_mode_lists_the_paths_as_before(self):
