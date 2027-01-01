@@ -20,6 +20,7 @@ from revali import (
     linewidth,
     models,
     selfcheck,
+    testedits,
 )
 from revali.build import build
 from revali.config import (
@@ -819,6 +820,23 @@ def check_lint(ctx: Context) -> None:
         )
 
 
+def remind_test_edits(ctx: Context) -> None:
+    """Which edits to an earlier Reviewer's test files the author may make alone. Only says
+    it: the exit code stays."""
+    from revali.review import TRAILER
+
+    head = "edits to an earlier Reviewer's test files:"
+    try:
+        found = testedits.edited(ctx.base_ref, test_pattern_glob(ctx), TRAILER, ctx.repo_root)
+    except gitops.GitError as exc:
+        ctx.say("%s not checked this time: %s" % (head, gitops.first_line(str(exc))))
+        return
+    if found:
+        ctx.say(head)
+    for path, why in found:
+        ctx.say("  %s: %s" % (path, "ask the user: " + why if why else "no approval needed"))
+
+
 def remind_badges(ctx: Context) -> None:
     """Once every check has passed, with `[badges] check`: the README badges that do not match
     the project (revali/badges.py). A reminder only: nothing here stops preflight."""
@@ -893,6 +911,7 @@ def preflight(
         baseline(ctx)
     for note in ctx.notes:
         ctx.say("note: " + note)
+    remind_test_edits(ctx)
     remind_pr_text(ctx)
     remind_doc_length(ctx)
     remind_long_lines(ctx)

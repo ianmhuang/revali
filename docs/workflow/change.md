@@ -99,11 +99,12 @@ placeholders for them ([docs/configuration/review.md](../configuration/review.md
 
 ## Preflight's reminders
 
-Six things preflight names and never stops for, nor do they change the exit code. `revali run` prints them too,
+Seven things preflight names and never stops for, nor do they change the exit code. `revali run` prints them too,
 but goes on to the review, so run `revali preflight` before a later round as well.
 
 | Reminder | What it names |
 |---|---|
+| edits to a Reviewer's tests | each test file of an earlier Reviewer that the branch changes or deletes, with `no approval needed` or `ask the user` and the reason ([docs/workflow/test-edits.md](test-edits.md)) |
 | long lines | lines of prose the change added or edited that run more than 8 columns past the text around them, the usual trace of a sentence spliced into a wrapped paragraph |
 | the PR's text | a title over 72 characters; a `What` with more than 5 top-level items, or that names an AC id not marked `(real)`; `[docs] check = false` turns it off |
 | `Related` | an item in another form, which the merge commit leaves out |

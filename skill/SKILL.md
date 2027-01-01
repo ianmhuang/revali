@@ -249,8 +249,13 @@ Acting on the result:
   `git pull` in the tree the merge output's `worktree:` line names. When no
   other tree has the base, the worktree ends on the updated base branch.
 
-Do not edit files under `test_dir` that the reviewer wrote unless a finding
-asks for it, and say so in `response-<n>.md`.
+Do not edit files under `test_dir` that the reviewer wrote unless a finding or
+the change itself asks for it, and say so in `response-<n>.md`. Commit the edit and run
+`revali preflight`, which names each such file:
+
+- `no approval needed`: the edit leaves what the test checks alone. Go on without asking.
+- `ask the user`: get the user's approval before the next review, and give them the reason
+  preflight printed.
 
 ### Convention findings that stay
 
@@ -304,10 +309,10 @@ line. At the one about the last fix, stop (5). At the one about conventions, ans
 the findings as "Convention findings that stay" says and merge without asking, when the
 conditions above hold.
 
-When a finding leads to a test file that the reviewer wrote and the user has
-not approved for editing, you may change comments without asking, and name that
-in the report after the merge. A change to what the test checks (an assertion,
-its data, a skip) needs the user's approval first.
+When the work leads to a test file that the reviewer wrote and the user has not
+approved for editing, `revali preflight` decides: make an edit it marks `no approval
+needed` without asking, and name it in the report after the merge. One it marks `ask
+the user` needs the user's approval first.
 
 Stop and ask the user when:
 

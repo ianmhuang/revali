@@ -867,7 +867,7 @@ def _validate_and_finish(
 ) -> int:
     """After an APPROVE (this run's, or one a previous run recorded and never validated)."""
     from revali import pr as prstage
-    from revali import review, stophint, validate
+    from revali import readynotes, review, stophint, validate
 
     counts = review.counts_label(data, review_path)
     others = review.non_blocking_note(data, round_no, review_path, rdir)
@@ -926,6 +926,8 @@ def _validate_and_finish(
         tail += "\n  " + stophint.hint_line(lows, round_no, rdir, ready=True)
     if conventions:
         tail += "\n  " + stophint.convention_hint(conventions, rdir)
+    for line in readynotes.lines(data, ctx.doc.ac_ids, ctx.base_ref, ctx.repo_root):
+        tail += "\n  " + line
     print(
         "READY TO MERGE: %s (PR %s)\n  review rounds: %d, fix cycles: %d, validation: %s%s\n"
         "  %s: %s\n  cost: $%.2f, models: %s\n  %s%s\n  merge with: revali merge; "
