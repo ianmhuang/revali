@@ -108,7 +108,7 @@ the run:
 
 1. the configuration, the engines and change.md
 2. the working tree is clean
-3. it stops while git tracks any file under the state directory
+3. git tracks no file under the state directory
 4. GitHub: gh is logged in, and the repository is your own
 5. the branch has everything of `origin/<base>`
 6. the sandbox of every listed platform can be reached
@@ -123,9 +123,10 @@ sandbox and the baseline, and print the `lint` line without running it.
 
 ### When git tracks the state directory
 
-The state directory is `.revali/`, or `[paths] state_dir`. Preflight looks at the index and at HEAD, so it does
-not matter whether the branch committed the file, the base already had it, or it is only staged. It lists the
-files (twenty, then a count) and says to run `git rm -r --cached .revali` and commit.
+Preflight stops with exit 2 while git tracks any file under the state directory (`.revali/`, or `[paths]
+state_dir`). It looks at the index and at HEAD, so it does not matter whether the branch committed the file, the
+base already had it, or it is only staged. It lists the files (twenty, then a count) and says to run `git rm -r
+--cached .revali` and commit.
 
 - A removal staged but not committed is refused too, since the push would still carry the files.
 - When the files came from the base, that commit removes them from the base at merge, and the next `git pull` in
