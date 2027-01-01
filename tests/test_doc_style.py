@@ -10,13 +10,15 @@ import re
 import unittest
 
 from revali import doclength
-from revali.doclength import blocks, page_words
+from revali.doclength import blocks, grown, page_words
 from tests.helpers import ROOT
 
 LIMITS = dict(doclength.LIMITS, section=300, diagram=25)
 LONG_PAGE = 1500  # words from which a page needs a summary and a list of its sections
 SUMMARY, CONTENTS = "In short", "On this page"
 SUMMARY_MAX, SECTION_MAX = 150, 1000
+TOP, TOP_FROM = "Back to top", 200  # the link, and the words from which a section ends with it
+README_TOP = ("Getting started", "Commands", "License")  # long by code and tables, not by words
 ADVICE = dict(
     doclength.ADVICE,
     section="turn prose into a table or a list, or split the section with a heading",
@@ -30,10 +32,10 @@ RECORD = {
     "docs/configuration.md": {"paragraph": 3181, "item": 747, "page": 7675, "section": 609},
     "docs/files.md": {"paragraph": 190, "cell": 735, "page": 1120},
     "docs/overview.md": {"item": 8, "cell": 46, "diagram": 21},
-    "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1322, "section": 390},
+    "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1321, "section": 389},
     "docs/sandbox.md": {"paragraph": 1317, "page": 1138, "section": 20},
     "docs/side-effects.md": {"paragraph": 36, "item": 3021, "page": 3309, "section": 1630},
-    "docs/workflow.md": {"paragraph": 3060, "item": 7, "page": 5331, "section": 369},
+    "docs/workflow.md": {"paragraph": 2853, "page": 3755, "section": 369},
 }
 
 
@@ -141,6 +143,39 @@ def shape_problems(page, text):
     return said
 
 
+def top_problems(page, text, named=None):
+    """The links back to the top: on a page with a list of its sections one at its end and one after
+    every section over TOP_FROM words, on another page none. `named`: the sections of a page whose
+    places are named instead of measured (README.md)."""
+    heads = headings(text)
+    found, lines = blocks(text), text.splitlines()
+    sections = [(n, no, title) for n, (no, level, title) in enumerate(heads, 1) if level == 2]
+    link = "[%s](#%s)" % (TOP, anchors(heads)[0])
+    wanted = set()
+    if named is not None:
+        wanted = set(named)
+    elif CONTENTS in [title for _, _, title in sections]:
+        wanted = {sections[-1][2]}
+        for (n, _, title), after in zip(sections, sections[1:] + [(len(heads) + 1,)], strict=True):
+            inside = [b for b in found if n <= b.section < after[0] and b.kind != "diagram"]
+            if sum(b.size for b in inside) > TOP_FROM:
+                wanted.add(title)
+    said = []
+    starts = [(1, "(before the first section)")] + [(no, title) for _, no, title in sections]
+    for (no, title), after in zip(starts, starts[1:] + [(len(lines) + 1,)], strict=True):
+        part = [x.strip() for x in lines[no - 1 : after[0] - 1] if x.strip()]
+        at = [i for i, x in enumerate(part) if re.match(r"\[%s\]\(" % TOP, x, re.I)]
+        where = '%s:%d: "%s"' % (page, no, title)
+        if title not in wanted:
+            if at:
+                said.append("%s needs no %s link" % (where, TOP))
+        elif at != [len(part) - 1]:
+            said.append("%s has to end with one line %s" % (where, link))
+        elif part[-1] != link:
+            said.append("%s: %s leads to the wrong place: %s" % (where, part[-1], link))
+    return said
+
+
 def read(page):
     with open(os.path.join(ROOT, page), encoding="utf-8", newline="") as fh:
         return fh.read()
@@ -163,6 +198,20 @@ class Pages(unittest.TestCase):
     def test_a_long_page_opens_with_what_matters(self):  # AC-1, AC-2
         said = [s for page in pages()[2:] for s in shape_problems(page, read(page))]
         self.assertEqual(said, [], "\n".join(said))
+
+    def test_a_long_section_leads_back_to_the_top(self):  # docs/getting-started AC-8, AC-9
+        said = top_problems("README.md", read("README.md"), README_TOP)
+        said += [s for page in pages()[1:] for s in top_problems(page, read(page))]
+        self.assertEqual(said, [], "\n".join(said))
+        self.assertTrue(read("README.md").endswith("\n[Back to top](#revali)\n"))
+
+    def test_the_rule_for_the_link_is_written_down(self):  # docs/getting-started AC-12
+        for page in ("CONVENTIONS.md", "skill/writing-documents.md"):
+            flat = " ".join(read(page).split())
+            self.assertRegex(
+                flat, r"list of links to its own sections.*Back to top.* at its end and"
+            )
+            self.assertIn("after every section over %d words" % TOP_FROM, flat)
 
     def test_the_record_names_pages_that_exist(self):  # AC-6
         self.assertEqual(sorted(set(RECORD) - set(pages())), [])
@@ -276,6 +325,42 @@ class TheMeasure(unittest.TestCase):
         ):
             with self.subTest(said=said):
                 self.assertIn(said, " ".join(shape_problems("docs/x.md", text)))
+
+    def test_a_link_to_the_top_counts_nothing(self):  # docs/getting-started AC-11
+        text = "# t\n\n%s\n" % words(1500)
+        for line in (
+            "[Back to top](#t)",
+            "**[\u2191 Back to top](#t)**",
+            "[\u56de\u5230\u9802\u7aef](#t)",
+        ):
+            self.assertEqual(page_words(blocks(text + "\n%s\n" % line)), 1500, line)
+            self.assertEqual(grown(text + "\n%s\n" % line, text), [], line)
+        for line in ("See [b](#t)", "[a](#t) and [b](#t)", "- [a](#t)", "[a](x.md)"):
+            self.assertGreater(page_words(blocks(text + "\n%s\n" % line)), 1500, line)
+
+    def test_where_a_link_to_the_top_belongs(self):  # docs/getting-started AC-8, AC-10
+        top, long, short = "[Back to top](#t)\n", words(201) + "\n", words(200) + "\n"
+        start = "# t\n\n## On this page\n\n- [A](#a)\n\n"
+        good = start + "## A\n\n%s\n### B\n\nx\n\n%s\n## C\n\n%s\n## D\n\nx\n\n%s" % (
+            (words(200) + "\n", top, short, top)
+        )
+        self.assertEqual(top_problems("docs/x.md", good), [])
+        self.assertEqual(top_problems("docs/x.md", "# t\n\n## A\n\n" + long), [])
+        for text, said in (
+            (good.replace(top, "", 1), 'docs/x.md:7: "A" has to end with one line'),
+            (good[: -len(top)], '"D" has to end with one line'),
+            (good.replace("## D", top + "\n## D"), '"C" needs no Back to top link'),
+            (good.replace("(#t)", "(#a)", 1), '"A": [Back to top](#a) leads to the wrong place'),
+            (good.replace("### B", top + "\n### B"), '"A" has to end with one line'),
+            (good.replace("## On", top + "\n## On", 1), "needs no Back to top link"),
+            ("# t\n\n## A\n\n%s\n%s" % (long, top), '"A" needs no Back to top link'),
+        ):
+            with self.subTest(said=said):
+                found = top_problems("docs/x.md", text)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(said, found[0])
+        self.assertEqual(top_problems("README.md", "# t\n\n## A\n\nx\n\n" + top, ("A",)), [])
+        self.assertEqual(len(top_problems("README.md", "# t\n\n## A\n\nx\n", ("A",))), 1)
 
 
 if __name__ == "__main__":

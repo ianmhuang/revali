@@ -27,6 +27,9 @@ sentence and gives what they cannot: a reason, an exception. What matters comes 
 - Where Mermaid is not shown, a table or a numbered list takes the diagram's place.
 - A new feature gets a row, an item or a section of its own, not one more sentence in an existing
   paragraph.
+- A page with a list of links to its own sections, such as a README, has the line
+  `[Back to top](#<title>)` at its end and after every section over 200 words or longer than a
+  screen. A page without such a list has none: it is short enough to scroll.
 
 ## How long
 
@@ -37,7 +40,7 @@ sentence and gives what they cannot: a reason, an exception. What matters comes 
 | table cell | 40 |
 | page | 1,500; split it by topic, and leave the old page as the index |
 
-- Code, diagrams and the addresses of links are not counted.
+- Code, diagrams, the addresses of links and a `Back to top` line are not counted.
 - A Chinese, Japanese or Korean character counts as 0.6 of a word, so a paragraph has room for about
   130 of them.
 - The limit for a page does not hold for a README or for files agents read, such as `AGENTS.md`.

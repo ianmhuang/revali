@@ -418,7 +418,7 @@ class Docs(unittest.TestCase):
         self.assertIn("revali.py init", self.read("README.md"))
 
     def test_workflow_project_setup_starts_with_init(self):
-        text = self.read("docs", "workflow.md")
+        text = self.read("docs", "getting-started.md")
         section = text[text.index("## Project setup") :]
         first = section.split("\n\n")[1]
         self.assertIn("revali init", first.replace("revali.py init", "revali init"))

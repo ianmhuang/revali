@@ -13,8 +13,7 @@
    cycles, then you decide.
 6. READY TO MERGE: you run `revali merge`.
 
-New here? Start with [installing revali](#installing-revali), then set up [a
-project](#project-setup).
+New here? Start with [docs/getting-started.md](getting-started.md).
 
 ## On this page
 
@@ -74,6 +73,8 @@ row is on or after that date and `--repo <owner/name>` keeps one repository; wit
 date or version is in the group `(unknown)`, printed last; `--since` leaves one without a
 readable date out and says how many there were. Compare one repository with itself when
 the mix of projects has changed.
+
+[Back to top](#workflow)
 
 ## Workflow
 
@@ -186,6 +187,8 @@ then goes on to the merge by itself and stops to ask in the cases that
 itself does not check it, and `revali merge` runs whenever it is called. Without such words the
 user asks for the review and decides on the merge.
 
+[Back to top](#workflow)
+
 ## Several agents on one repository
 
 One working tree has one checked-out branch, so give every agent session
@@ -228,6 +231,8 @@ local branch, the `local:` line says it could not tell whether the branch
 was removed; a `git branch -D` that runs and fails leaves the branch, and
 the line says it was kept, with git's error. The PR is merged, so the
 exit code stays 0.
+
+[Back to top](#workflow)
 
 ## Running
 
@@ -534,231 +539,19 @@ history row says so and the review files move to the archive as at
 merge. `revali clean <branch>` deletes the review files instead
 ([docs/side-effects.md](side-effects.md)).
 
+[Back to top](#workflow)
+
 ## Installing revali
 
-Clone the repository and check out the newest release tag (the repository's GitHub
-Releases page lists them, or `git tag --sort=-v:refname` after the clone), not main:
-main changes with every merged PR, and `PROMPT_VERSION` with some of them, so a
-checkout that follows it changes the review of every project that runs from it. The
-checkout is then a detached HEAD at the tag, which is expected.
-
-```
-git clone https://github.com/ianmhuang/revali <revali dir>
-git -C <revali dir> checkout v<version>
-```
-
-Most commands in these pages start with `python`. On a system where Python 3 is only
-`python3`, type `python3` instead.
-
-Link its `skill/` directory as `~/.claude/skills/revali`, so Claude Code finds the
-`/revali` skill: a junction on Windows, a symbolic link elsewhere. The first line of
-each pair below creates `~/.claude/skills` if it is not there yet; `~/.claude/skills/revali`
-itself must not exist yet (`ln -s` would put the link inside an existing directory).
-Write `<revali dir>` as an absolute path here: `ln -s` keeps a relative target as
-written and resolves it from the link's own directory, so `revali/skill` would point
-nowhere.
-
-In PowerShell:
-
-```
-New-Item -ItemType Directory -Force "$HOME\.claude\skills"
-New-Item -ItemType Junction -Path "$HOME\.claude\skills\revali" -Target "<revali dir>\skill"
-```
-
-In cmd:
-
-```
-if not exist "%USERPROFILE%\.claude\skills" mkdir "%USERPROFILE%\.claude\skills"
-mklink /J "%USERPROFILE%\.claude\skills\revali" "<revali dir>\skill"
-```
-
-On Linux or macOS:
-
-```
-mkdir -p ~/.claude/skills
-ln -s "<revali dir>/skill" ~/.claude/skills/revali
-```
-
-### agy as the author
-
-For agy as the author, agy needs the same directory: on Linux linked as
-`~/.gemini/config/skills/revali`, on Windows named in a file (below).
-
-For agy, on Linux (macOS the same way, not yet tried on a Mac):
-
-```
-mkdir -p ~/.gemini/config/skills
-ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali
-```
-
-On Windows agy's skill scan does not follow a junction, so a link made the way above is
-not found there. Name the checkout in `~/.gemini/config/skills.json` instead: agy looks for
-skills in the directories under each entry's `path`.
-
-For agy on Windows, a `~/.gemini/config/skills.json` that does not exist yet:
-
-```
-{"entries": [{"path": "<revali dir>"}]}
-```
-
-A `skills.json` that exists already may name other skills: add `{"path": "<revali dir>"}`
-as one more item of its `entries` list and leave the rest of the file as it is; do not
-replace the file. JSON writes each backslash in `<revali dir>` twice (`\` becomes `\\`).
-
-agy expands `/revali` without reading the file, but the skill sends it to files in
-`<revali dir>` ([templates/change.md](../templates/change.md)), outside the project: agy
-asks before reading them, and a headless agy session refuses unless its settings allow
-`read_file(<revali dir>)`.
-
-### agy on Windows
-
-On Windows agy ends every process a command started once the command returns, so the
-detached run of a plain `revali run` ends at once (see Running); with agy as the author
-there, run `revali run --foreground` as a background command, as the skill says. This was
-seen on Windows only: in the one run made on Linux (a headless agy session, 2026-12-15) the
-detached run outlived its command, and `wait` followed it to the end.
-
-In an interactive agy session on Windows (2026-12-09), agy ran each command in its own
-sandbox first. A command that needed a path outside the workspace (revali's own checkout)
-or the network failed there, and agy ran it again outside the sandbox, so a first attempt
-that ends in `Permission denied` or `Could not resolve host` is not revali's error.
-Allowing the commands that start with `... revali.py run` did not cover
-`... revali.py run --foreground`: expect agy to ask once for each form of a command.
-
-### Codex as the author
-
-Codex as the author works without a link: the project's `AGENTS.md` sends it to
-`<revali dir>/skill/SKILL.md`. The link adds the skill to Codex's own list, so that
-`$revali` starts it, as a request in words does. Codex looks in `.agents/skills`, in your
-home directory for every project or in a repository for that one.
-
-For Codex, in PowerShell (not yet tried in the home directory; Codex did find the skill
-through such a junction in a repository's `.agents/skills`):
-
-```
-New-Item -ItemType Directory -Force "$HOME\.agents\skills"
-New-Item -ItemType Junction -Path "$HOME\.agents\skills\revali" -Target "<revali dir>\skill"
-```
-
-For Codex, on Linux or macOS (not yet tried on either):
-
-```
-mkdir -p ~/.agents/skills
-ln -s "<revali dir>/skill" ~/.agents/skills/revali
-```
-
-Codex runs commands in a sandbox that, with `sandbox_mode = "workspace-write"`, writes only
-to the project's files, not to its `.git` directory, and has no network. The skill's `git`
-commands that write (a new branch, a commit) need the first, and `revali preflight`, `run`
-and `merge` need both, beside revali's own user directory (`~/.revali`). They fail there, so
-Codex has to run them outside the sandbox, for which it asks you; a headless `codex exec`
-cannot ask and refuses them. With `sandbox_mode = "danger-full-access"` every command of the
-session can do what your own account can: keep it for a repository and a machine where that
-is acceptable.
-
-On Windows a detached test process that a command started inside the sandbox ended with that
-command, while one started outside outlived the whole session, and one headless session
-outside took `run` and `wait` to the end (2026-12-28 and 29). Where Codex does end the
-detached run (`wait` says it "ended before it recorded anything"), use
-`revali run --foreground`.
-
-### What was tried with Codex
-
-What was tried, all on Windows with Codex 0.179.0 and `gpt-6.3-astra` (2026-12-29):
-
-- Five new headless sessions at effort `medium`, inside the sandbox and without personal
-  instructions: each read the whole checklist and the whole skill before writing change.md
-  and stopped there for approval.
-- Two headless sessions at `medium`, outside the sandbox: each took a change from the
-  request to READY TO MERGE with a Claude Reviewer, without a person editing a file. One
-  review found nothing. After the other the session reported the branch ready with two low
-  findings open; told to go on, it fixed both and passed a second round.
-- One interactive session at `low`, with the user's own instructions, `workspace-write` and
-  approvals on request: a small fix went from the request through review round 1,
-  which found nothing. Codex asked for approval five times, for four things: the new branch,
-  a test run in WSL, the tests with the commit and preflight (twice, since a restart of
-  Codex's server interrupted the first), and `revali run --foreground`.
-
-The sessions wrote `gpt-6` as their `author_model`, not the full name, which `auto` treats
-alike. Not tried: Linux and macOS, other models, and the link in the home directory.
-
-### Updating
-
-The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
-below): write the path in, or name it once in your own global instructions.
-
-To update, fetch the tags and check out the newer one in the same checkout; the link
-and every project follow it:
-
-```
-git -C <revali dir> fetch --tags
-git -C <revali dir> checkout v<newer version>
-```
-
-A checkout used to develop revali is not the one other projects run from: give
-development its own clone or worktree. A run in progress still reads files from its
-checkout after it starts (prompts, schemas, templates), so move a checkout only while
-no run from it is in progress.
+The steps are in [docs/getting-started.md](getting-started.md), the details under
+[Installing revali](getting-started.md#installing-revali) there. What agy and Codex need is in
+[docs/author-tools.md](author-tools.md).
 
 ## Project setup
 
-Run `python <revali dir>/revali.py init` once in the project's repository. It writes each
-of the files below that the project does not have yet, never overwrites one, commits
-nothing, and lists what it wrote and kept; then edit the commands in `revali.toml` and
-commit. `--author <tool>` names an author tool to set the project up for: `claude`
-(the default; its entry file is `CLAUDE.md`), `agy` (`GEMINI.md`) or `codex` (none, since
-`AGENTS.md`, which init writes for every tool, is the file it reads); give it once per tool.
-An unknown name stops init with exit 1 before anything is written. The `next:` text init
-prints names the author tools it set up; to add one later, run init again with its
-`--author`, which writes only what is missing.
-
-### Choosing the author tools
-
-Without `--author`, init run in a terminal asks which author tools the project uses
-before it writes anything: type one or more names separated by spaces or commas, or press
-Enter for `claude`. An unknown name asks again; end of input or Ctrl-C stops init with
-exit 1 and nothing written. When standard input is not a terminal (an AI agent, a script
-or CI runs init), it does not ask and sets up `claude`. So an AI agent that sets a project
-up for someone must first ask the user which author tools they use, and pass each with
-`--author`; init does not detect the tools.
-
-### The same by hand
-
-What init does, which is also how to do it by hand:
-copy [templates/revali.toml](../templates/revali.toml) to the repo root and edit the commands; copy
-[templates/CONVENTIONS.md](../templates/CONVENTIONS.md) if the project has none; copy
-[templates/release.yml](../templates/release.yml) to `.github/release.yml`; add `.revali/` to
-`.gitignore`, or to `.git/info/exclude` if the line must stay out of the
-tracked `.gitignore` (see [docs/side-effects.md](side-effects.md)); paste
-[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`
-and each author tool's entry block into its file
-([templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md) into `CLAUDE.md`,
-[templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md) into `GEMINI.md`; Codex has
-none). init appends a block unless the file already has its `## Changes go through revali`
-heading, and leaves `<revali dir>` in `AGENTS.md` for you to replace or to name in your global
-instructions.
-Before each run the author writes
-`.revali/<branch>/change.md` from [templates/change.md](../templates/change.md) (branch `feature/x`
-maps to directory `feature__x`); see Workflow above.
-
-### A project set up by an earlier init
-
-A project set up by an earlier init has the whole workflow in `CLAUDE.md` under that
-heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as `kept
-CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place: until
-you do, Claude Code goes on reading the old block, and the new `AGENTS.md` (which other
-tools read) repeats its main rules. The same holds for a `CLAUDE.md` with that heading
-in your own wording. A `CLAUDE.md` that has an `@AGENTS.md` line, with or without the
-heading, is kept as it is too, since another block would import `AGENTS.md` twice; when
-it lacks `@CONVENTIONS.md`, the `next:` text names that line for you to add, without
-which Claude Code reads the checklist only because `AGENTS.md` tells it to.
-
-An `AGENTS.md` whose block still spells out the whole flow is kept as well, and init reports
-it as a plain `kept AGENTS.md`. Replace that block by hand with the one in
-[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md): the long one does not know
-the authorization up to the merge, and falls behind when the skill changes.
-
-### Options for your machine
-
+`revali init` writes the files a project needs: see
+[Project setup](getting-started.md#project-setup) in docs/getting-started.md.
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.
+
+[Back to top](#workflow)

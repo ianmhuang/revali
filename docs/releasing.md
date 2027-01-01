@@ -113,6 +113,8 @@ the Reviewer ([docs/configuration.md](configuration.md)): with the default `[rev
 fallback_model = "auto"` it runs on its model only; a fallback model named there is used as
 written.
 
+[Back to top](#releasing)
+
 ## Making a release
 
 1. When: the maintainer decides; there is no fixed schedule. A release is made when a
@@ -231,7 +233,9 @@ written.
    Last, once the release is published, move the checkout other projects run from to the
    new tag while no run from that checkout is in progress
    (`git -C <revali dir> fetch --tags`, then `git -C <revali dir> checkout v<version>`;
-   see Installing revali in [workflow.md](workflow.md)).
+   see Updating in [getting-started.md](getting-started.md#updating)).
+
+[Back to top](#releasing)
 
 ## Releasing from another branch
 
@@ -277,6 +281,8 @@ merge are the project's, and no branch is created or deleted. With `release_bran
 (the default), or naming the base branch, `revali release` tags the base branch and checks no
 merge commit.
 
+[Back to top](#releasing)
+
 ## Release notes for a project that uses revali
 
 Every PR revali opens carries one release label (`major`, `minor`, `patch`, `docs`,
@@ -305,3 +311,5 @@ listed, and is not collapsed.
 GitHub reads `.github/release.yml` from the tagged commit, so commit the file before the
 tag: a release whose tag predates the file lists its PRs ungrouped under "What's Changed",
 and `--generate-notes` cannot be pointed at a newer copy.
+
+[Back to top](#releasing)

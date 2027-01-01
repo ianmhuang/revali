@@ -42,6 +42,8 @@ that moves it.
 | `diagnose-n.json` (`diagnose-n-<platform>.json` for each failing platform when more than one is listed; its `meta` gains `tokens` when the engine reported tokens without a price) | revali, from the diagnosis session | you | same | same |
 | `state.json` (stage, rounds, validations with their base rerun result and `platforms`, one entry per listed platform with its own name, result, failed step, cause, `introduced_by` (branch, base or unknown, from the diagnosis; empty without one), base rerun, issue, diagnoser model, fallback and cost, the validation's own fields being the first failing platform's, its cost the sum and its fallback true when any platform's was; the commit the baseline passed on (`baseline_sha`) and the platforms it covered (`baseline_platforms`); the HEAD the validation that made the branch ready passed on (`validated_sha`, which `merge` reads); the sessions that ran on the API key `[engines.claude] api_key_env` names and their cost (`api_key_sessions`, `api_key_cost_usd`); the tokens an engine reported without a price (`tokens`, for the branch and in each round and validation record, 0 for a priced session); issues opened for pre-existing bugs, or reused (`found`) when an open issue already had the title, exit) | revali | `wait`, `status`, `preflight`, `stop`, `reset`, the next `run`, `merge`, `archive` | same | same; `[paths] write_retry_s` is how long a write waits for a reader, and a read (`wait`, `status` and every other command under Read by) waits for a writer, to release the file (Windows) |
 
+[Back to top](#files)
+
 ## Issues, the archive and locks
 
 | Document | Written by | Read by | Default location | Config key |
@@ -52,6 +54,8 @@ that moves it.
 | `tree.lock` (pid, branch, since of the run, `merge` or `archive` holding the working tree) | revali | `run`, `stop`, `merge`, `archive`, `wait` (removes it when stale, after a run that ended before it recorded anything) | `.revali/` | `[paths] state_dir` |
 | `lock` (pid, since of the run, `merge` or `archive` holding the branch's state; `cmd: run` when a run took it, which `wait` and `status` need to tell a run that ended before it recorded anything) | revali | `run`, `wait`, `status`, `stop`, `reset`, `clean`, `merge`, `archive` | `.revali/<branch>/` | `[paths] state_dir` |
 
+[Back to top](#files)
+
 ## Setup files
 
 | Document | Written by | Read by | Default location | Config key |
@@ -60,6 +64,8 @@ that moves it.
 | setup files: `revali.toml`, `CONVENTIONS.md`, `.github/release.yml`, `AGENTS.md` (the block of [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md)) and the entry file of each author tool chosen with `init --author` or, in a terminal without it, at init's question (`CLAUDE.md`, the block of [templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md), by default; `GEMINI.md`, the block of [templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md), for agy; none for codex); a block is appended whole, heading included, to an existing file that does not have the block's heading, in that file's line ending (a `CLAUDE.md` that already has an `@AGENTS.md` line is kept as it is) | `revali init`, each only when missing, from [templates/revali.toml](../templates/revali.toml), [templates/CONVENTIONS.md](../templates/CONVENTIONS.md), [templates/release.yml](../templates/release.yml); then you, who edit and commit them | revali (`revali.toml`, `CONVENTIONS.md` as the checklist), GitHub releases (`release.yml`), the authoring session (`AGENTS.md`, through its tool's entry file where it has one) | the repository root | none |
 | `revali.toml` in the git directory (the API key switch of this repository, [docs/configuration.md](configuration.md)) | you | `preflight`, `run`, `reset`, `merge`, `release`; the documentation audit and, in the revali checkout, the benchmark | `.git/revali.toml` of the main working tree, shared by its worktrees | none |
 
+[Back to top](#files)
+
 ## Logs and tests
 
 | Document | Written by | Read by | Default location | Config key |
@@ -67,6 +73,8 @@ that moves it.
 | logs, prompts, raw answers (an agy session's `<name>.raw.json` is agy's stream-json, one event per line, with a resumed turn after a `--- resumed turn ---` line, and its `prompt-*.md` is the prompt revali rendered, without the tool policy the agy engine puts above it (described under the agy engine in [configuration.md](configuration.md)); a codex session's is what `codex exec --json` printed, one event per line; a session that ran again on the API key keeps its login attempt as `<name>-subscription.raw.json` beside `<name>.raw.json`; `<label>-<step>.log` per sandbox step, `<label>-script.log` for the wsl or ssh sandbox script's own errors, `<label>.results` (the step results the wsl or ssh sandbox script writes and revali reads back), `<label>-clone.log` (the script's clone and checkout), `<label>.sh` (the wsl or ssh sandbox script) and `<label>-<step>.cmd` (the command line of each step it runs); `pr-body.md` (the PR body as last sent), `merge-body.md` (the merge commit's text, written by `revali merge`) and `comment-review-<round>.md`, `comment-validate-<validation>.md` (each PR comment as sent); `base-r<round>-*` is the rerun on the base tip; with more than one platform listed every label but the smoke run's ends in the platform: `baseline-<platform>`, `validate-r<round>-<platform>`, `base-r<round>-<platform>`, and so do `prompt-diagnose-<validation>-<platform>.md` and `diagnose-<validation>-<platform>.raw.json`) | revali | you | `.revali/<branch>/logs/` | `[paths] logs_dir` |
 | `wsl-retries.log` (one line per retry of a wsl call, which may be retried up to `wsl_retries` times, the same `wsl:` stage line run.log and `revali.log` get; emptied when a `run` starts) | revali, wsl runner only | `wait` (count and latest line while the run goes on, count and path once it ended) | `.revali/<branch>/logs/` | `[paths] logs_dir` |
 | acceptance tests | Reviewer | Validator; merged into `main` with `[review] tests = "commit"` (the default); with `tests = "archive"` never committed: kept under `.revali/<branch>/tests/<repository path>`, copied into `test_dir` for each round, sent into the sandbox as extra files, named to the diagnosis session by that path, and moved to `archive_dir` with the branch directory at merge | `tests/test_review_<topic>.py` | `[project] test_dir`, `test_file_pattern`; `[review] tests` |
+
+[Back to top](#files)
 
 ## Checklists, prompts and documents
 
@@ -89,6 +97,8 @@ that moves it.
 | run history lock (empty; an OS lock on it keeps the `run`, `merge`, `archive` and `stop` of different projects and worktrees from writing their history rows at the same moment, which lost rows on Windows; the OS drops the lock with the process, so a leftover file is not a held lock; a writer waits up to `[paths] write_retry_s` as set in `~/.revali/config.toml` (a project's `revali.toml` does not apply to this per-user file) for it, then appends without it; a `run` says so in the branch's `logs/revali.log`, a `merge`, `archive` or `stop` leaves no note) | revali | revali, while appending a row | `history.jsonl.lock` next to the history file | follows the history file |
 | README badge differences already named (`shown`: one line per difference) | preflight, with `[badges] check = true` | preflight, so each is named once | `~/.revali/badges/<owner>__<repo>.json` | none |
 | the look of the tool badges | revali | `revali badges`, preflight | [templates/badges.toml](../templates/badges.toml) in revali | none |
+
+[Back to top](#files)
 
 ## Stages
 
@@ -115,6 +125,8 @@ history row, is one of:
 The first four are a run in progress, the other seven a result.
 [docs/workflow.md](workflow.md) draws how a run moves between them.
 
+[Back to top](#files)
+
 ## Editing `state.json` by hand
 
 `state.json` is revali's own file, but a hand edit is read as follows. A
@@ -139,3 +151,5 @@ reviewer's uncommitted test files are not cleaned up. A file saved with a
 UTF-8 byte order mark (some Windows editors add one) reads like one without;
 the next save writes it without. Every save writes the current state layout version in
 `version`, whatever version the file was read as.
+
+[Back to top](#files)

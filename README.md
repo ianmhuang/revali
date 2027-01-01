@@ -58,13 +58,11 @@ sequenceDiagram
 ```
 
 You make three decisions: approve the acceptance criteria, ask for the review (`/revali`), and
-merge. Everything between them is automatic. [docs/overview.md](docs/overview.md) has the
-detailed diagram, the full list of what revali does, and what each role reads and writes.
+merge. The rest is automatic; [docs/overview.md](docs/overview.md) has it in detail, role by role.
 
-Status: package version 2.1.0; [CHANGELOG.md](CHANGELOG.md) lists what each release contains.
-Verified end to end on a private GitHub repository with real Reviewer sessions and real WSL and
-ssh sandboxes ([docs/sandbox.md](docs/sandbox.md) has the record); revali reviews its own changes
-on this public one.
+Status: package version 2.1.0 ([CHANGELOG.md](CHANGELOG.md)). Verified end to end on a private
+GitHub repository with real Reviewer sessions and real WSL and ssh sandboxes (the record is in
+[docs/sandbox.md](docs/sandbox.md)); revali reviews its own changes on this public one.
 
 ## Requirements
 
@@ -79,10 +77,9 @@ on this public one.
   | Antigravity CLI (`agy`, Gemini models) | yes | yes, as the fallback when Claude is not available |
   | Codex CLI (`codex`, GPT models) | tried on Windows only | yes; it grades more findings too high than Claude does |
 
-  Reviewing or diagnosing with agy or Codex also needs `budget_tokens`
-  ([docs/configuration.md](docs/configuration.md)). The Reviewer is Opus by default, since it
-  caught as many known bugs as Fable at a third of the price; which model suits which role is in
-  [docs/model-comparison.md](docs/model-comparison.md).
+  There agy and Codex also need `budget_tokens` ([docs/configuration.md](docs/configuration.md)).
+  The Reviewer is Opus by default: it caught as many known bugs as Fable at a third of the price
+  ([docs/model-comparison.md](docs/model-comparison.md)).
 
 - A place to run the tests: WSL on a Windows host (`runner = "wsl"`, the default), another
   machine over ssh (`runner = "ssh"`), or a local git worktree (`runner = "local"`), which gives
@@ -94,8 +91,8 @@ on this public one.
 Read [what revali does to your repository](docs/side-effects.md) before the first run: it
 pushes your branch, opens a PR and comments on it.
 
-1. Install revali once, at the newest release tag, and link its skill
-   ([the commands for each system and tool](docs/workflow.md#installing-revali)):
+1. Install revali once, at the newest release tag, and link its skill ([every step, for each
+   system](docs/getting-started.md); [agy and Codex](docs/author-tools.md)):
 
    ```
    git clone https://github.com/ianmhuang/revali <revali dir>
@@ -103,22 +100,21 @@ pushes your branch, opens a PR and comments on it.
    ```
 
 2. Set up each project once, in its repository. Then edit the test commands in `revali.toml`
-   and commit ([project setup](docs/workflow.md#project-setup)):
+   and commit ([project setup](docs/getting-started.md#project-setup)):
 
    ```
    python <revali dir>/revali.py init
    ```
 
-3. Ask your agent for a change. It writes the acceptance criteria first; approve them, and it
-   implements and commits.
-4. Type `/revali`. The agent starts the run, waits for it, and fixes or answers what the review
-   finds.
+3. Ask your agent for a change. Approve the acceptance criteria it writes; then it implements.
+4. Type `/revali`. The agent runs the review, and fixes or answers what it finds.
 5. At READY TO MERGE, tell the agent to merge.
+
+[Back to top](#revali)
 
 ## Commands
 
-The agent runs these for you; they work by hand as well. Each starts with
-`python <revali dir>/revali.py`.
+The agent runs these for you. By hand, each starts with `python <revali dir>/revali.py`.
 
 | Command | What it does |
 |---|---|
@@ -131,14 +127,16 @@ The agent runs these for you; they work by hand as well. Each starts with
 
 Exit codes: `0` done / ready to merge, `1` pipeline error (not a verdict), `2` the Developer
 must act, `3` a human must decide, `4` (`wait` only) still running.
-[docs/commands.md](docs/commands.md) has every command and option, and what a run does step by
-step.
+[docs/commands.md](docs/commands.md) has every option, and what a run does step by step.
+
+[Back to top](#revali)
 
 ## Documentation
 
 - [docs/overview.md](docs/overview.md): what revali does, the roles, the detailed diagram
-- [docs/workflow.md](docs/workflow.md): installing revali at a release tag, project setup, the
-  acceptance criteria, the stages of a run and its results, several agents at once
+- [docs/getting-started.md](docs/getting-started.md): installing revali at a release tag, setup
+- [docs/author-tools.md](docs/author-tools.md): agy and Codex as the author
+- [docs/workflow.md](docs/workflow.md): acceptance criteria, the stages of a run, several agents
 - [docs/commands.md](docs/commands.md): every command and option
 - [docs/configuration.md](docs/configuration.md): models, platforms, release labels, API key
 - [docs/model-comparison.md](docs/model-comparison.md): which model suits which role, measured in
@@ -157,3 +155,5 @@ step.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+[Back to top](#revali)

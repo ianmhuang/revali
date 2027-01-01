@@ -27,6 +27,8 @@ DOCS = (
     "model-comparison.md",
     "model-measurements.md",
     "model-measurements-more.md",
+    "getting-started.md",
+    "author-tools.md",
 )
 
 
@@ -153,7 +155,8 @@ class DocsHoldTheSections(unittest.TestCase):
         # the full paragraph; its last sentence names the engines since feature/agy-ladder-docs
         self.assertIn("the engine seam lets the Reviewer and the diagnosis run on", why)
         self.assertIn("status: draft", h2_section(text, "Workflow"))
-        self.assertIn("templates/CLAUDE-snippet.md", h2_section(text, "Project setup"))
+        setup = h2_section(read("docs", "getting-started.md"), "Project setup")
+        self.assertIn("templates/CLAUDE-snippet.md", setup)
         running = h2_section(text, "Running")
         for phrase in (
             "`repo: <working tree root>  branch: <branch>`",

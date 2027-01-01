@@ -25,7 +25,7 @@ tools they use (`revali.py init --help` lists the known ones), then run
 `python <revali dir>/revali.py init` with one `--author <tool>` for each. init asks for
 them only in a terminal, so a run of yours without `--author` sets up the default tool
 alone, whatever the user uses.
-Show the user the `next:` text it prints. docs/workflow.md, Project setup, has the rest.
+Show the user the `next:` text it prints. docs/getting-started.md, Project setup, has the rest.
 
 ## Phase 1: acceptance criteria, before any code
 

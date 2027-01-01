@@ -1,4 +1,5 @@
-"""docs/install-release (M3.24): docs/workflow.md says how to install revali at a release tag
+"""docs/install-release (M3.24): docs/getting-started.md (docs/workflow.md before the page was
+split) says how to install revali at a release tag
 and move it (AC-1, AC-2), what the build looks like at a tag (AC-3); docs/releasing.md
 step 5 moves the checkout other projects run from (AC-4); README points at it (AC-5).
 Documents are read with their whitespace folded, so a rewrap does not matter but dropping
@@ -29,17 +30,20 @@ class Installing(unittest.TestCase):
     """AC-1, AC-2"""
 
     def setUp(self):
-        self.text = raw("docs", "workflow.md")
+        self.text = raw("docs", "getting-started.md")
         section = h2(self.text, "Installing revali")
         self.assertIsNotNone(section, "no '## Installing revali' section")
         self.section = flat(section)
+        self.raw_agy = h2(raw("docs", "author-tools.md"), "agy as the author")
+        self.agy = flat(self.raw_agy)
 
     def test_it_comes_before_project_setup(self):
         self.assertLess(
             self.text.index("\n## Installing revali\n"), self.text.index("\n## Project setup\n")
         )
-        # follow-up of round 1: the page's introduction points at it
-        intro = flat(self.text[: self.text.index("\n## Why separate sessions\n")])
+        # follow-up of round 1: the introduction of the workflow page points at it
+        workflow = raw("docs", "workflow.md")
+        intro = flat(workflow[: workflow.index("\n## Why separate sessions\n")])
         self.assertIn("To install revali first, see Installing revali below.", intro)
 
     def test_a_release_tag_not_main_and_why(self):
@@ -54,9 +58,9 @@ class Installing(unittest.TestCase):
         self.assertIn("a detached HEAD at the tag", self.section)
 
     def blocks(self):
-        """The fenced blocks of the section, each with the sentence before it."""
-        raw_section = h2(self.text, "Installing revali")
-        return re.findall(r"([^\n]*)\n\n```\n(.*?)```", raw_section, re.S)
+        """The fenced blocks of the sections, each with the sentence before it."""
+        raw_sections = h2(self.text, "Installing revali") + self.raw_agy
+        return re.findall(r"([^\n]*)\n\n```\n(.*?)```", raw_sections, re.S)
 
     def test_the_skill_link_on_each_platform(self):
         self.assertIn("as `~/.claude/skills/revali`", self.section)
@@ -88,7 +92,8 @@ class Installing(unittest.TestCase):
         self.assertIn("Write `<revali dir>` as an absolute path here", self.section)
 
     def test_prose_is_wrapped(self):  # round 2 follow-up
-        prose = re.sub(r"```\n.*?```", "", h2(self.text, "Installing revali"), flags=re.S)
+        sections = h2(self.text, "Installing revali") + self.raw_agy
+        prose = re.sub(r"```\n.*?```", "", sections, flags=re.S)
         long_lines = [line for line in prose.splitlines() if len(line) > 92]
         self.assertEqual(long_lines, [])
 
@@ -120,8 +125,8 @@ class Installing(unittest.TestCase):
                 'ln -s "<revali dir>/skill" ~/.gemini/config/skills/revali',
             ],
         )
-        self.assertIn("macOS the same way, not yet tried on a Mac", self.section)
-        self.assertIn("read_file(<revali dir>)", self.section)
+        self.assertIn("macOS the same way, not yet tried on a Mac", self.agy)
+        self.assertIn("read_file(<revali dir>)", self.agy)
 
     def test_agy_on_windows_is_an_entry_in_skills_json(self):
         # feature/agy-ladder-docs AC-4: agy's skill scan does not follow a junction on Windows
@@ -139,40 +144,40 @@ class Installing(unittest.TestCase):
             ],
             ['{"entries": [{"path": "<revali dir>"}]}'],
         )
-        self.assertIn("On Windows agy's skill scan does not follow a junction", self.section)
+        self.assertIn("On Windows agy's skill scan does not follow a junction", self.agy)
         # an existing file is added to, never replaced
         self.assertIn(
             'add `{"path": "<revali dir>"}` as one more item of its `entries` list and leave '
             "the rest of the file as it is; do not replace the file",
-            self.section,
+            self.agy,
         )
-        self.assertIn("JSON writes each backslash in `<revali dir>` twice", self.section)
+        self.assertIn("JSON writes each backslash in `<revali dir>` twice", self.agy)
 
     def test_agy_on_windows_runs_in_the_foreground(self):
         # fix/detached-run-killed AC-5 (moved here in round 1, F4): agy on Windows ends the
         # detached run when the command returns, so the section says to use --foreground
-        self.assertIn("On Windows agy ends every process a command started", self.section)
-        self.assertIn("run `revali run --foreground` as a background command", self.section)
+        self.assertIn("On Windows agy ends every process a command started", self.agy)
+        self.assertIn("run `revali run --foreground` as a background command", self.agy)
         # docs/release-rules-agy-notes AC-4: tried since, once, and the run survived there
-        self.assertNotIn("Not yet tried on Linux", self.section)
+        self.assertNotIn("Not yet tried on Linux", self.agy)
         self.assertIn(
             "This was seen on Windows only: in the one run made on Linux (a headless agy "
             "session, 2026-12-15) the detached run outlived its command",
-            self.section,
+            self.agy,
         )
 
     def test_agy_sandbox_and_grants(self):
         # docs/release-rules-agy-notes AC-5
-        self.assertIn("agy ran each command in its own sandbox first", self.section)
+        self.assertIn("agy ran each command in its own sandbox first", self.agy)
         self.assertIn(
             "A command that needed a path outside the workspace (revali's own checkout) or the "
             "network failed there, and agy ran it again outside the sandbox",
-            self.section,
+            self.agy,
         )
         self.assertIn(
             "Allowing the commands that start with `... revali.py run` did not cover "
             "`... revali.py run --foreground`: expect agy to ask once for each form of a command",
-            self.section,
+            self.agy,
         )
 
     def test_python3(self):
@@ -230,7 +235,7 @@ class Releasing(unittest.TestCase):
             step5,
         )
         self.assertGreater(step5.index("Last, once"), step5.index("gh release create"))
-        self.assertIn("[workflow.md](workflow.md)", step5)
+        self.assertIn("[getting-started.md](getting-started.md#updating)", step5)
 
 
 class Readme(unittest.TestCase):
@@ -238,7 +243,9 @@ class Readme(unittest.TestCase):
 
     def test_documentation_entry_and_length(self):
         text = raw("README.md")
-        entry = [line for line in text.split("\n") if line.startswith("- [docs/workflow.md]")]
+        entry = [
+            line for line in text.split("\n") if line.startswith("- [docs/getting-started.md]")
+        ]
         self.assertEqual(len(entry), 1)
         self.assertIn("installing revali at a release tag", entry[0])
         self.assertLessEqual(len(text.rstrip("\n").split("\n")), 200)

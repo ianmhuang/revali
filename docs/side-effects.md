@@ -61,6 +61,8 @@ stated.
   run in that checkout at the same moment can fail with `index.lock: File
   exists` and works when repeated
 
+[Back to top](#what-revali-does-to-your-repository)
+
 ## Pushing and the draft PR
 
 - `git push -u origin <branch>` and `gh pr create --draft`. With `[validate]
@@ -102,6 +104,8 @@ stated.
   prune` when the session ends; a failed cleanup is logged and never stops
   the run
 
+[Back to top](#what-revali-does-to-your-repository)
+
 ## Title, labels and format
 
 - when a run reuses an open PR whose title differs from change.md's `title`,
@@ -140,6 +144,8 @@ stated.
   the files `git ls-files` lists sees them too; `git reset -q -- <files>`
   unmarks them afterwards, whatever lint returned.
   An empty `lint` line skips this and preflight prints a note saying so
+
+[Back to top](#what-revali-does-to-your-repository)
 
 ## The Reviewer's test files
 
@@ -204,6 +210,8 @@ stated.
   is fixed once a branch has review rounds: a run with the other value
   stops with exit 2 before it pushes anything
 
+[Back to top](#what-revali-does-to-your-repository)
+
 ## Comments on the PR
 
 - posts review and validation results as PR comments; on a repository that
@@ -230,6 +238,8 @@ stated.
   of change.md and the status table are in one collapsed block below them.
   A comment that cannot be posted, a `gh` that times out or
   cannot be started included, is a warning in the log and the run goes on
+
+[Back to top](#what-revali-does-to-your-repository)
 
 ## Issues for bugs the base already had
 
@@ -269,6 +279,8 @@ stated.
   A comment that fails, times out or cannot be started is a warning, and the
   rest of the merge goes on. Closing the issue is left
   to GitHub's handling of those keywords
+
+[Back to top](#what-revali-does-to-your-repository)
 
 ## Merging
 
@@ -340,6 +352,8 @@ stated.
   reports the PR as MERGED, the merge counts as done and the local
   follow-up still runs
 
+[Back to top](#what-revali-does-to-your-repository)
+
 ## Archiving
 
 - on `revali archive [--branch <branch>]` (human-started, for a PR merged or
@@ -361,6 +375,8 @@ stated.
   `merged_outside`), the same move of the state directory, and the local
   branch is left alone. The remote branch, the base branch and the issues a commit fixes
   are not touched
+
+[Back to top](#what-revali-does-to-your-repository)
 
 ## Badges, setup and releases
 
@@ -399,6 +415,8 @@ stated.
   already on origin on HEAD is neither made nor pushed, and an existing
   Release is left alone. A failed check, or `--dry-run`, creates and pushes nothing; no
   branch, commit or file is touched ([releasing.md](releasing.md))
+
+[Back to top](#what-revali-does-to-your-repository)
 
 ## Cleaning up after an unfinished review
 
@@ -453,6 +471,8 @@ stated.
   This is the only deletion inside `test_dir` revali performs, so keep
   your own files off `test_file_pattern`
 
+[Back to top](#what-revali-does-to-your-repository)
+
 ## What it never does
 
 Outside `test_dir` and the state directory it changes only what this page
@@ -465,3 +485,5 @@ never merges on its own, and never runs on a repo you do not own.
 The owner check is preflight's, so it is `run` and `preflight` that refuse such a
 repo; `init`, `archive` and `release` do not check the owner, and `merge` acts
 only on a branch a run has recorded.
+
+[Back to top](#what-revali-does-to-your-repository)

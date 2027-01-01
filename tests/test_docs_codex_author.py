@@ -7,10 +7,10 @@ from tests.test_install_docs import flat, h2, raw
 
 
 class Workflow(unittest.TestCase):
-    """AC-3"""
+    """AC-3; the text moved to docs/author-tools.md with docs/getting-started"""
 
     def setUp(self):
-        self.raw = h2(raw("docs", "workflow.md"), "Installing revali")
+        self.raw = h2(raw("docs", "author-tools.md"), "Codex as the author")
         self.section = flat(self.raw)
 
     def test_the_skill_link(self):
@@ -55,7 +55,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("it does not load the checklist by itself", workflow)
 
     def test_setup_names_the_tool(self):
-        setup = flat(h2(raw("docs", "workflow.md"), "Project setup"))
+        setup = flat(h2(raw("docs", "getting-started.md"), "Project setup"))
         self.assertIn("or `codex` (none, since `AGENTS.md`", setup)
         effects = flat(raw("docs", "side-effects.md"))
         self.assertIn("none with `--author codex`", effects)
