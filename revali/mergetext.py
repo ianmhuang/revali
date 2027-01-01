@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
 
-from revali.changedoc import related_items
+from revali.changedoc import COMMENT_RE, related_items
 from revali.config import Config, release_label
 from revali.state import State
 
@@ -21,7 +21,6 @@ NOT_STATED = "not stated"
 UNKNOWN = "unknown"
 SEVERITIES = ("high", "medium", "low")
 
-_COMMENT = re.compile(r"<!--.*?-->", re.S)
 _ITEM = re.compile(r"^([ \t]*)(?:[-*+]|\d+[.)])\s+(.*)$")
 # The items that end a paragraph without a blank line between, as in Markdown: a wrapped line
 # may well start with another number.
@@ -54,7 +53,7 @@ def first_block(section: str) -> str:
     """What a change.md section says first, as one line: its first paragraph, or, when it
     starts with a list, that list's first item and how many more there are; "" for an empty
     section. The whole list would be long: most What sections are one, 2 KB in the median."""
-    lines = _COMMENT.sub("", section).strip().splitlines()
+    lines = COMMENT_RE.sub("", section).strip().splitlines()
     first = _ITEM.match(lines[0]) if lines else None
     block = [first.group(2)] if first else lines[:1]
     for line in lines[1:]:

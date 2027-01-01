@@ -150,16 +150,20 @@ class OnThePr(RepoCase):
         self.assertEqual(got, code, out)
         return out
 
-    def asked(self):
-        return claude_entry(approve_response(verdict="CHANGES_REQUESTED", findings=[finding()]))
+    def first_round(self, *later):
+        """Changes requested in round 1, and gh lists the PR it opened from then on."""
+        asks = approve_response(verdict="CHANGES_REQUESTED", findings=[finding()])
+        self.claude(claude_entry(asks))
+        self.go(EXIT_ACTION)
+        self.scenario({"prs_open": [{"number": 7, "url": "https://github.example/pull/7"}]})
+        self.claude(*later)
 
     def fix(self):
         self.write("src/calc.py", self.read("src/calc.py") + "\n# fixed\n")
         self.commit_all("fix")
 
     def test_a_fix_cycle(self):
-        self.claude(self.asked(), claude_entry(write_tests=False))
-        self.go(EXIT_ACTION)
+        self.first_round(claude_entry(write_tests=False))
         self.assertEqual(self.results(), ["Changes requested"])
         self.assertIn("1 high finding", self.sent()[-1].split("\n")[0])
         self.fix()
@@ -177,16 +181,14 @@ class OnThePr(RepoCase):
         config = self.read("revali.toml").replace("max_fixes = 2", "max_fixes = 0")
         self.write("revali.toml", config)
         self.commit_all("no fix cycles")
-        self.claude(self.asked())
-        self.go(EXIT_ACTION)
+        self.first_round()
         self.fix()
         self.go(EXIT_HUMAN)
         self.assertEqual(self.results()[-1], "A human must decide")
         self.assertIn("stage: `needs_human`", self.sent()[-1])
 
     def test_an_error_in_a_later_round(self):
-        self.claude(self.asked(), claude_entry(is_error=True, exit=1))
-        self.go(EXIT_ACTION)
+        self.first_round(claude_entry(is_error=True, exit=1))
         self.fix()
         self.go(EXIT_ERROR)
         self.assertEqual(self.results()[-2:], ["Review running", "Ended by an error"])
@@ -214,9 +216,19 @@ class OnThePr(RepoCase):
         self.assertIn("the working tree moved under the run", out)
         self.assertEqual(self.sent(), [])
 
+    def test_a_pr_that_is_no_longer_open_keeps_its_text(self):
+        self.first_round()
+        before = self.sent()
+        self.scenario({"prs_open": [], "prs_all": [{"number": 7, "state": "MERGED"}]})
+        self.go(EXIT_ACTION)  # nothing changed since the review: stops before it asks for the PR
+        state = State.load(self.rdir())
+        state.stage, state.last_exit = "review", -1
+        state.save(self.rdir())
+        self.assertEqual(run_cli(["stop"])[0], EXIT_OK)
+        self.assertEqual(self.sent(), before)
+
     def test_revali_stop(self):
-        self.claude(self.asked())
-        self.go(EXIT_ACTION)
+        self.first_round()
         path = self.rdir()
         state = State.load(path)
         for stage, renewed in (("review", True), ("ready_to_merge", False)):

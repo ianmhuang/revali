@@ -1512,7 +1512,7 @@ def _coverage(
     for t in data.get("tests", []):
         for ac in t.get("covers", []):
             covered.setdefault(ac, []).append("`%s`" % t.get("path"))
-    nt = {n.get("ac"): n.get("reason") for n in data.get("not_testable", []) if isinstance(n, dict)}
+    nt = {n["ac"]: n["reason"] for n in data.get("not_testable", []) if n["reason"].strip()}
     missing, lines = [], []
     for ac in ac_ids:
         if ac in covered:

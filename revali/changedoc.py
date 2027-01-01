@@ -162,7 +162,8 @@ def parse(text: str) -> ChangeDoc:
         buf[current].append(line)
         if current == "acceptance":
             acceptance.append((number, line))
-    doc.sections = {k: "\n".join(v).strip() for k, v in buf.items()}
+    # a list keeps the indent of its first item; section() gives the text without it
+    doc.sections = {k: "\n".join(v).strip("\n").rstrip() for k, v in buf.items()}
     _parse_acs(doc, acceptance)
     return doc
 

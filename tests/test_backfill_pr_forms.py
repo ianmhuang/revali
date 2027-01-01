@@ -1,10 +1,10 @@
-"""tools/backfill_archive.py reads the three forms a PR text has had: change.md as it is, with a
-collapsed block, and with the result line on top of that."""
+"""tools/backfill_archive.py reads a PR text with the result line, with a collapsed block under it
+and without one. The older forms are in test_review_prresult.py."""
 
 import unittest
 
 from revali import changedoc
-from revali.pr import FOLD_START, lay_out
+from revali.pr import lay_out
 from tools import backfill_archive
 
 FRONT = "---\ntitle: Add mul\nkind: feature\n---\n\n"
@@ -36,16 +36,6 @@ class Forms(unittest.TestCase):
     def test_the_result_line_without_a_block(self):
         source = FRONT + GOAL + ACS
         self.check(source, lay_out(source, STATUS, RESULT))
-
-    def test_the_first_form_of_the_block(self):
-        source = FRONT + GOAL + ACS + WHAT + WHY
-        body = lay_out(source, STATUS).replace(FOLD_START, FIRST_FOLD)
-        self.assertIn(FIRST_FOLD, body)
-        self.check(source, body)
-
-    def test_change_md_as_it_was(self):
-        source = FRONT + GOAL + ACS + WHAT + WHY
-        self.check(source, source + STATUS)
 
     def test_another_pr_is_still_not_one(self):
         for body in ("", "**Ready. x**\n\nhello", "<details>\n<summary>x</summary>\n\nhi"):

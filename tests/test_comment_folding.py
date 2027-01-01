@@ -145,6 +145,11 @@ class ReviewComment(unittest.TestCase):
             for i in IDS:
                 self.assertIn("- %s: no new test (docs change)\n" % i, folded)
 
+    def test_a_blank_reason_is_none(self):
+        data = answer(not_testable=[{"ac": "AC-1", "reason": " "}])
+        for kind in ("docs", "feature"):
+            self.assertIn("- AC-1: **uncovered**", parts(comment(data, True, kind))[0])
+
     def test_no_block_when_it_would_be_empty(self):
         for full in (True, False):
             text = comment(answer(), full, gaps=IDS)

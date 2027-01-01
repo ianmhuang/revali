@@ -81,9 +81,10 @@ With none of the sections of 2 and 3 filled in, nothing is collapsed.
 | Stopped before a result | `revali stop` |
 | Ready to merge | a validation has passed |
 
-A run that ends in preflight, or because the working tree moved under it, leaves the text as it is. `revali stop`
-sends the text again with only the result and the stage changed (`gh pr edit`), and prints a warning when that
-fails.
+A run that ends in preflight, or because the working tree moved under it, leaves the text as it is, and so does
+one whose PR is merged or closed. `revali stop` sends the text again with only the result and the stage changed
+(`gh pr edit`), and prints a warning when that fails. A run that was killed or interrupted in another way shows
+`Review running` or `Validation running` until `revali stop` or the next run.
 
 ## Issues for bugs the base already had
 

@@ -658,15 +658,16 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
 
 def _show_stop(ctx, state: State, rdir: str, log: RunLog, stage: str) -> None:
     """Give the PR text the result of a run that ends at `stage`, which the state gets only
-    after this; not once the working tree has moved, when a run touches nothing more. Nothing
-    that fails here may replace the reason the run ended for."""
+    after this; not once the working tree has moved, when a run touches nothing more, and not
+    on a PR that is no longer open. Nothing that fails here may replace the reason the run
+    ended for."""
     from revali import pr as prstage
     from revali.preflight import tree_moved
 
     if not state.rounds:
         return
     try:
-        if not tree_moved(ctx):
+        if not tree_moved(ctx) and prstage.still_open(ctx.repo_root, ctx.branch, state.pr_number):
             prstage.update_body(ctx, dataclasses.replace(state, stage=stage), rdir, log)
     except Exception as exc:
         log.detail("the PR text could not be updated: %s: %s" % (type(exc).__name__, exc))
@@ -714,8 +715,7 @@ def _review_and_validate(args, ctx, state: State, rdir: str, log: RunLog, baseli
         return EXIT_OK
 
     _stage(state, rdir, log, "pr", "pushing and opening the PR")
-    had_text = bool(state.pr_number)  # an earlier run's, with that run's result
-    prstage.ensure_pr(ctx, state, rdir, log)
+    reused = prstage.ensure_pr(ctx, state, rdir, log)
     state.head_sha = ctx.head_sha
 
     if resume_round:
@@ -743,7 +743,7 @@ def _review_and_validate(args, ctx, state: State, rdir: str, log: RunLog, baseli
 
     _move_selfcheck_out(rdir, ctx.repo_root, len(state.rounds) + 1, log)
     _stage(state, rdir, log, "review", "reviewer round %d" % (len(state.rounds) + 1))
-    if had_text or state.rounds:
+    if reused or state.rounds:  # its text still gives an earlier run's result
         prstage.update_body(ctx, state, rdir, log)
     outcome = review.run_round(ctx, state, rdir, log, baseline=baseline)
     if outcome.commit_sha:
@@ -1341,6 +1341,8 @@ def _show_stopped(state: State, root: str, rdir: str, was: str) -> None:
     from revali import pr as prstage
 
     if was not in ("pr", "review", "validate") or not state.pr_number or not state.rounds:
+        return
+    if not prstage.still_open(root, state.branch, state.pr_number):
         return
     logs = os.path.join(rdir, paths_for(root).logs_dir)
     problem = prstage.restate_body(root, logs, state.pr_number, "stopped")

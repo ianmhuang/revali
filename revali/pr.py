@@ -21,7 +21,8 @@ def _log(log: Optional[RunLog]):
     return log.detail if log else None
 
 
-def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> None:
+def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> bool:
+    """Push, and open the draft PR or find the open one; True for one that was there already."""
     root = ctx.repo_root
     entry = ctx.cfg.paths.state_dir + "/"
     check_tree_unmoved(ctx)
@@ -41,7 +42,7 @@ def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> N
     if ctx.dry_run:
         if log:
             log.stage("pr", "dry run: would push %s and open a draft PR" % ctx.branch)
-        return
+        return False
 
     check_tree_unmoved(ctx)
     state.pending_effect = "push"
@@ -89,6 +90,7 @@ def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> N
     state.save(rdir)
     if number:
         sync_labels(root, number, current, ctx.cfg, ctx.doc, log, "pr")
+    return pr is not None
 
 
 def label_names(pr: dict) -> Optional[List[str]]:
@@ -380,6 +382,16 @@ def update_body(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) ->
     problem = _gh_problem(ctx, ["pr", "edit", str(state.pr_number), "--body-file", path], log)
     if problem and log:
         log.stage("pr", "warning: could not update the PR body: %s" % problem)
+
+
+def still_open(root: str, branch: str, number: int) -> bool:
+    """Whether PR `number` is the branch's open one; False when gh does not say so. A run that
+    ends asks before it touches the text: a merged or closed PR keeps its own."""
+    try:
+        found = gitops.gh_pr_open(branch, root)
+    except (gitops.GhError, ProcError):
+        return False
+    return bool(found) and found.get("number") == number
 
 
 def restate_body(root: str, logs_dir: str, number: int, stage: str) -> str:

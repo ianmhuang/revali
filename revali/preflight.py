@@ -648,7 +648,7 @@ def remind_pr_text(ctx: Context) -> None:
             "PR text: the title has %d characters, over the limit of %d; name one main thing"
             % (len(doc.title), TITLE_MAX)
         )
-    what = _FENCED.sub("", changedoc.COMMENT_RE.sub("", doc.section("what")))
+    what = _FENCED.sub("", changedoc.COMMENT_RE.sub("", doc.sections.get("what", "")))
     indents = [
         len(line) - len(line.lstrip())
         for line in what.expandtabs(4).splitlines()
