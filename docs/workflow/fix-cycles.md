@@ -43,7 +43,7 @@ nor repeats a fix cycle:
 
 ## Low findings in the last fix
 
-A `hint:` line says that all the findings of a round sit in the last fix, so that answering them costs less than
+This `hint:` line says that all the findings of a round sit in the last fix, so that answering them costs less than
 changing those lines again. It appears from round 2 on, when all of this holds:
 
 - every finding of the round is `low`
@@ -72,3 +72,16 @@ There is no hint after:
   archive mode or after a round that committed no tests (in commit mode a rebase that drops the reviewer's test
   commit starts the review over at round 1)
 - a git call that fails, so that revali cannot tell what the fix changed
+
+## Low findings about conventions
+
+Another `hint:` line says that the branch can be merged as it is once each finding is answered in
+`response-1.md` (`wontfix` or a follow-up). It appears under READY TO MERGE when all of this holds:
+
+- the round is the first one
+- it has findings, and every one is `low` and of kind `convention`
+- the validation passed
+
+The stage message carries a short form of this one too, and like the other it changes nothing else. What becomes
+of a finding that is not fixed is in [skill/SKILL.md](../../skill/SKILL.md), "Convention findings that stay". With a
+low finding of another kind there is no hint: fix it and run again, or leave it to the user.

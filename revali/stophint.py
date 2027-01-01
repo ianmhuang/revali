@@ -1,6 +1,7 @@
-"""The stop hint: a round whose findings are all low and all sit in the lines the author's
-fix of the previous round changed. The run suggests answering them instead of paying for
-another round. It never changes an outcome."""
+"""The stop hints, for a round whose findings are all low: they all sit in the lines the
+author's fix of the previous round changed (`derived_lows`), or the round is the first one and
+they are all about conventions (`convention_lows`). The run suggests answering them instead of
+paying for another round. A hint never changes an outcome."""
 
 import os
 from typing import Callable, Dict, List, Optional, Tuple
@@ -51,6 +52,29 @@ def derived_lows(state: State, repo_root: str, note: Note = None) -> List[dict]:
             note("no stop hint: %s" % str(exc).strip().splitlines()[0])
         return []
     return list(findings) if all(_in_fix(f, ranges) for f in findings) else []
+
+
+def convention_lows(state: State) -> List[dict]:
+    """The findings of round 1 when they are all low and about conventions, else []."""
+    if len(state.rounds) != 1:
+        return []
+    findings = (state.rounds[0].get("data") or {}).get("findings") or []
+    fits = all(f.get("severity") == "low" and f.get("kind") == "convention" for f in findings)
+    return list(findings) if fits else []
+
+
+def convention_hint(findings: List[dict], rdir: str) -> str:
+    """The line under READY TO MERGE for `convention_lows`."""
+    return (
+        "hint: the %d low finding(s) of round 1 are all about conventions; the branch can be "
+        "merged as it is once each is answered in %s (wontfix / follow-up)"
+        % (len(findings), os.path.join(rdir, "response-1.md"))
+    )
+
+
+def convention_short(findings: List[dict]) -> str:
+    """The stage message's form of `convention_hint`."""
+    return "hint: %d low convention finding(s), can be merged once answered" % len(findings)
 
 
 def hint_line(

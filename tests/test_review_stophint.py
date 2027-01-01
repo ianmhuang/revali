@@ -156,7 +156,8 @@ class ReadyToMerge(StopHintCase):
         self.assert_no_hint(out)  # AC-3
 
     def test_round_one(self):
-        self.claude(claude_entry(approve_response(findings=[finding("F1", 13)])))
+        low = finding("F1", 13, kind="correctness")
+        self.claude(claude_entry(approve_response(findings=[low])))
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         self.assert_no_hint(out)  # AC-3

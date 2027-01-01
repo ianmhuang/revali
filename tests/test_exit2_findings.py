@@ -126,7 +126,10 @@ class ValidationFailTests(RepoCase):
         # exit 2 wording that asks for an answer
         self.assertIn("1 non-blocking finding(s) in", out)
         self.assertNotIn("fix or answer each", out)
-        self.assertEqual(State.load(self.rdir()).message, "validation 1 passed")
+        self.assertEqual(
+            State.load(self.rdir()).message,
+            "validation 1 passed; hint: 1 low convention finding(s), can be merged once answered",
+        )
 
 
 if __name__ == "__main__":

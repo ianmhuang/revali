@@ -231,7 +231,8 @@ Acting on the result:
 - `3` (NEEDS A HUMAN): summarise both sides' reasons to the user and stop.
 - `0`: report "ready to merge" with the summary (tests landing or archived, rounds, cost)
   from the end of `.revali/<branch>/logs/run.log`, or from `revali status`.
-  With a `hint:` line (for an authorized item, stop 5 of the next section comes first),
+  With a `hint:` line about conventions, see "Convention findings that stay" below.
+  With one about the last fix (for an authorized item, stop 5 of the next section comes first),
   answer the low findings it counts in `response-<n>.md` as wontfix
   or follow-up, tell the user the branch can be merged as it is, and leave another round
   to the user.
@@ -250,6 +251,19 @@ Acting on the result:
 
 Do not edit files under `test_dir` that the reviewer wrote unless a finding
 asks for it, and say so in `response-<n>.md`.
+
+### Convention findings that stay
+
+A `hint:` line about conventions says that round 1 passed and left only low findings about
+conventions, so the branch can be merged as it is:
+
+- Answer each finding in `response-1.md`, as wontfix with the reason or as follow-up.
+- After the merge, and not on the reviewed branch, write every finding you did not fix, a
+  wontfix with its reason included, into the project's progress file as something the next
+  item must do. When there is no such file, name them all to the user.
+- Before a release, do what is on that list or give each entry a reason not to.
+- When one of them is a real fault after all, fix it. A branch changed after its review
+  needs another round.
 
 ## One authorization up to the merge
 
@@ -282,7 +296,9 @@ Merge without asking only when all of these hold:
 - No acceptance criterion is marked unverified.
 
 Fix low findings in the same PR and run again, unless revali printed a `hint:`
-line (stop 5).
+line. At the one about the last fix, stop (5). At the one about conventions, answer
+the findings as "Convention findings that stay" says and merge without asking, when the
+conditions above hold.
 
 When a finding leads to a test file that the reviewer wrote and the user has
 not approved for editing, you may change comments without asking, and name that
@@ -297,7 +313,8 @@ Stop and ask the user when:
    validation).
 4. The change adds or upgrades a dependency, touches CI permissions or
    credentials, deletes user data, or loosens a test or a check.
-5. revali passed with a `hint:` line: give your verdict on each low finding.
+5. revali passed with a `hint:` line about the last fix: give your verdict on each
+   low finding.
 6. CI failed, or skipped a check it should have run. A job that never got a
    machine ("not acquired by Runner") may be rerun once.
 7. A model hit its usage limit, or revali stopped with an error (exit 1) whose
