@@ -1,8 +1,7 @@
 # What a merge does
 
 `revali merge` merges the PR, comments on the issues it fixes, updates your local tree and archives the review
-files. `revali archive` only
-records a PR that was merged or closed another way. You start both; no run does.
+files. `revali archive` only records a PR that was merged or closed another way. You start both; no run does.
 
 ## Merging
 
