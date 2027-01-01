@@ -1,6 +1,7 @@
-"""Acceptance tests for feature/doc-length, AC-8 and AC-9: the reviewer's checklist has an item on
-the form of a document and the prompt version says so; revali's own style test and the reminder
-measure one text alike, and the record of what was too long only went down.
+"""Acceptance tests for feature/doc-length, AC-4, AC-8 and AC-9: in a file where many paragraphs
+changed only the rewritten ones are named; the reviewer's checklist has an item on the form of a
+document and the prompt version says so; revali's own style test and the reminder measure one text
+alike, and the record of what was too long only went down.
 
 AC-9 is about how two parts of the repository agree, so it is tested on their functions.
 """
@@ -58,6 +59,24 @@ class OneMeasure(unittest.TestCase):
             for limit, now in limits.items():
                 with self.subTest(page=page, limit=limit):
                     self.assertLessEqual(now, BEFORE.get(page, {}).get(limit, 0))
+
+
+class ManyRewritten(unittest.TestCase):
+    """AC-4, in a file where many long paragraphs changed at once (round 2 F1)"""
+
+    def test_the_rewritten_ones_are_named_and_the_corrected_ones_are_not(self):
+        common = ["the"] * 30  # in every paragraph, and not enough to make one the other's origin
+        old, new, rewritten = [], [], []
+        for n in range(30):
+            own = ["old%d" % n] * 69
+            old.append(" ".join(own + common + ["typo"]))  # 100 words
+            if n % 2:
+                new.append(" ".join(own + common + ["fixed"]))
+            else:
+                new.append(" ".join(["new%d" % n] * 75 + common))
+                rewritten.append((1 + 2 * n, "paragraph", 105))
+        found = doclength.grown("\n\n".join(new) + "\n", "\n\n".join(old) + "\n", page=False)
+        self.assertEqual([(x.line, x.kind, x.size) for x in found], rewritten)
 
 
 class ChecklistItem(unittest.TestCase):
