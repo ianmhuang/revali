@@ -2,20 +2,22 @@
 
 ## In short
 
-1. Decide that a release is due: a milestone is done, or about five changes a user can
-   notice.
+1. Decide that a release is due: a milestone is done, or about five changes
+   a user can notice.
 2. At every third release, check the documents first with
    [tools/doc_audit.py](../tools/doc_audit.py).
-3. Pick the number: major when users have to change something, minor for something new,
-   patch for fixes only.
+3. Pick the number: major when users have to change something, minor for
+   something new, patch for fixes only.
 4. Merge one change that sets the version and writes the changelog section.
-5. Run `revali release <version>`: it checks, tags and publishes the GitHub Release.
+5. Run `revali release <version>`: it checks, tags and publishes the GitHub
+   Release.
 
 A project that uses revali:
 
 - picks its number (step 3) and sets its own version;
 - has `.github/release.yml` committed, then runs step 5;
-- gets notes sorted by [release labels](#release-notes-for-a-project-that-uses-revali).
+- gets notes sorted by [release
+  labels](#release-notes-for-a-project-that-uses-revali).
 
 ## On this page
 
