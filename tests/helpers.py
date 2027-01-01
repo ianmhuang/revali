@@ -83,6 +83,119 @@ def claude_entry(data=None, write_tests=True, **kw):
     return entry
 
 
+# --- prototype M3.96.3.4 ---
+import subprocess as _sp  # noqa: E402
+
+from revali import merge as _merge  # noqa: E402
+from revali import pr as _pr  # noqa: E402
+from revali import procs as _procs  # noqa: E402
+
+_procs.run_retry.__defaults__ = (1, 0.0)
+_merge.RETRY_WAIT_S = _pr.RETRY_WAIT_S = 0.0
+_REAL_RUN = _sp.run
+_BIN = os.path.dirname(GH_STUB)
+with open(GH_STUB, encoding="utf-8") as _fh:
+    _GH_CODE = compile(_fh.read(), GH_STUB, "exec")
+
+
+class _Env:
+    def __init__(self, mod, **over):
+        self.__dict__.update(over)
+        self._mod = mod
+
+    def __getattr__(self, name):
+        return getattr(self._mod, name)
+
+
+def _gh_here(argv, env, cwd):
+    out, err = io.StringIO(), io.StringIO()
+    if _BIN not in sys.path:
+        sys.path.append(_BIN)
+
+    def say(*a, file=None, end="\n", sep=" "):
+        (err if file is err else out).write(sep.join(map(str, a)) + end)
+
+    ns = {"__name__": "gh_stub", "__file__": GH_STUB}
+    path = list(sys.path)
+    exec(_GH_CODE, ns)
+    sys.path[:] = path
+    ns["print"] = say
+    ns["os"] = _Env(os, environ=env)
+    ns["sys"] = _Env(sys, stderr=err, stdout=out)
+    flog = ns["fakelog"]
+
+    class _Log:
+        @staticmethod
+        def record(p, entry):
+            given = [n for n in flog.PLANTED if n in env and flog.PLANTED_ENV in env]
+            flog.append(p, json.dumps(dict(entry, planted=given) if given else entry))
+
+    ns["fakelog"] = _Log
+    argv = list(argv)
+    for flag in ("--body-file", "--notes-file"):
+        if flag in argv and cwd:
+            i = argv.index(flag) + 1
+            argv[i] = os.path.join(cwd, argv[i])
+    try:
+        code = ns["main"](argv)
+    except SystemExit as exc:
+        code = int(exc.code or 0)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _run(cmd, *a, **kw):
+    if _sp.run is _REAL_RUN and len(cmd) > 1 and cmd[1] == GH_STUB and cmd[0] == sys.executable:
+        code, out, err = _gh_here(cmd[2:], kw["env"], kw.get("cwd"))
+        return _sp.CompletedProcess(cmd, code, out, err)
+    if _sp.run is _REAL_RUN and _sp.Popen.__init__ is _POPEN and _is_read(cmd):
+        key = (kw.get("cwd"), tuple(cmd), tuple(sorted((kw.get("env") or {}).items())))
+        if key not in _MEMO:
+            res = _sp.run(cmd, *a, **kw)
+            _MEMO[key] = res
+        return _MEMO[key]
+    return _sp.run(cmd, *a, **kw)
+
+
+_MEMO = {}
+_READS = {"rev-parse", "diff", "merge-base", "log", "ls-tree", "rev-list", "show"}
+
+
+def _is_read(cmd):
+    if not isinstance(cmd, (list, tuple)) or len(cmd) < 2:
+        return False
+    if not os.path.basename(str(cmd[0])).lower().startswith("git"):
+        return False
+    verb = cmd[1]
+    if verb == "diff" and not any(
+        ".." in str(x) or str(x).startswith(("origin/", "main")) for x in cmd[2:]
+    ):
+        return False
+    return verb in _READS or list(cmd[1:3]) == ["remote", "get-url"]
+
+
+_OLD_INIT = _sp.Popen.__init__
+_CONSOLE = False
+if os.name == "nt":
+    import ctypes
+
+    _CONSOLE = ctypes.windll.kernel32.GetConsoleCP() != 0
+
+
+def _POPEN(self, args, *a, **kw):
+    if not _is_read(args):
+        _MEMO.clear()
+    if kw.get("creationflags") == 0x08000000 and _CONSOLE:
+        kw["creationflags"] = 0
+    _OLD_INIT(self, args, *a, **kw)
+    if not _is_read(args):
+        _MEMO.clear()
+
+
+_sp.Popen.__init__ = _POPEN
+
+_procs.subprocess = _Env(_sp, run=_run)
+
+
 class RepoCase(unittest.TestCase):
     """A fixture repo in a temp dir (with a space in the path), fake gh/claude/runner,
     private REVALI_HOME. Subclasses set `runner`, `with_remote`, `with_branch`."""
