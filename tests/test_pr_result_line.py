@@ -5,11 +5,12 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from revali import EXIT_ACTION, EXIT_ERROR, EXIT_HUMAN, EXIT_OK, changedoc, review
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_HUMAN, EXIT_OK, changedoc, gitops, review
 from revali.pr import FOLD_END, FOLD_START, lay_out, pr_body
 from revali.prtext import restated, result_line
 from revali.state import State
 from tests.helpers import RepoCase, approve_response, claude_entry, git, run_cli
+from tests.test_gh_timeouts import HUNG
 from tests.test_pipeline import finding
 
 FRONT = "---\ntitle: Add mul\nkind: feature\n---\n\n"
@@ -225,6 +226,20 @@ class OnThePr(RepoCase):
         state.stage, state.last_exit = "review", -1
         state.save(self.rdir())
         self.assertEqual(run_cli(["stop"])[0], EXIT_OK)
+        self.assertEqual(self.sent(), before)
+
+    def test_gh_that_hangs_gets_a_short_wait_and_a_warning(self):
+        self.first_round()
+        before = self.sent()
+        state = State.load(self.rdir())
+        state.stage, state.last_exit = "review", -1
+        state.save(self.rdir())
+        with mock.patch.object(gitops, "run_retry", side_effect=HUNG) as gh:
+            code, out = run_cli(["stop"])
+        self.assertEqual(code, EXIT_OK, out)
+        self.assertIn("warning: could not update the PR body: " + str(HUNG), out)
+        self.assertEqual([c.kwargs["timeout"] for c in gh.call_args_list], [30])
+        self.assertEqual(gh.call_args.kwargs["retries"], 0)
         self.assertEqual(self.sent(), before)
 
     def test_revali_stop(self):

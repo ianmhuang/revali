@@ -1342,10 +1342,8 @@ def _show_stopped(state: State, root: str, rdir: str, was: str) -> None:
 
     if was not in ("pr", "review", "validate") or not state.pr_number or not state.rounds:
         return
-    if not prstage.still_open(root, state.branch, state.pr_number):
-        return
     logs = os.path.join(rdir, paths_for(root).logs_dir)
-    problem = prstage.restate_body(root, logs, state.pr_number, "stopped")
+    problem = prstage.restate_body(root, state.branch, logs, state.pr_number, "stopped")
     if problem:
         print("warning: could not update the PR body: %s" % problem)
 

@@ -14,7 +14,7 @@ from revali.prtext import restated, result_line
 from revali.secretscan import scan_text
 from revali.state import RunLog, State, round_cost, write_text
 
-STOP_GH_S = 30  # the one gh call of `revali stop`, which the user waits for
+STOP_GH_S = 30  # each of the two gh calls of `revali stop`, which the user waits for
 
 
 def _log(log: Optional[RunLog]):
@@ -384,21 +384,23 @@ def update_body(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) ->
         log.stage("pr", "warning: could not update the PR body: %s" % problem)
 
 
-def still_open(root: str, branch: str, number: int) -> bool:
-    """Whether PR `number` is the branch's open one; False when gh does not say so. A run that
-    ends asks before it touches the text: a merged or closed PR keeps its own."""
-    try:
-        found = gitops.gh_pr_open(branch, root)
-    except (gitops.GhError, ProcError):
-        return False
+def still_open(root: str, branch: str, number: int, **limits) -> bool:
+    """Whether PR `number` is the branch's open one. A run that ends asks before it touches the
+    text: a merged or closed PR keeps its own. Raises GhError or ProcError when gh fails."""
+    found = gitops.gh_pr_open(branch, root, **limits)
     return bool(found) and found.get("number") == number
 
 
-def restate_body(root: str, logs_dir: str, number: int, stage: str) -> str:
+def restate_body(root: str, branch: str, logs_dir: str, number: int, stage: str) -> str:
     """The PR text that was sent last, again with the result and the stage of `stage`: for
     `revali stop`, which has no checked change.md to build a text from. Returns why it could
-    not be sent, "" when it was or when there is no such text."""
+    not be sent, "" when it was, when there is no such text or the PR is no longer open."""
     path = os.path.join(logs_dir, "pr-body.md")
+    try:
+        if not still_open(root, branch, number, timeout=STOP_GH_S, retries=0):
+            return ""
+    except (gitops.GhError, ProcError) as exc:
+        return str(exc)
     try:
         with open(path, "r", encoding="utf-8", newline="") as fh:
             body = restated(fh.read(), stage)
