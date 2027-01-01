@@ -110,76 +110,86 @@ def _parses(url: str) -> bool:
         return False
 
 
-BADGE_HOST = re.compile(
-    r"(?:shields\.io|badgen\.net|badge\.fury\.io|travis-ci\.(?:org|com)|circleci\.com|"
-    r"ci\.appveyor\.com|dev\.azure\.com)$"
-)
 CI_HOST = re.compile(r"(?:travis-ci\.(?:org|com)|circleci\.com|appveyor\.com|dev\.azure\.com)$")
+BADGE_HOST = re.compile(r"(?:shields\.io|badgen\.net|badge\.fury\.io)$")
+# What a badge service is asked for, by the start of its path: what follows holds the names of
+# an owner, a repository or a package, and those may be called anything ("pytest-cov").
+HUBS = r"(?:github|gitlab|gitea)"
 PACKAGES = r"(?:pypi|npm|crates|gem|nuget|packagist|conda|hackage|maven-central|docker)"
-LICENSE_URL = re.compile(r"/license/|/%s/l/" % PACKAGES, re.I)
-RELEASE_URL = re.compile(r"/(?:v/)?(?:release|tag)/|/%s/v/" % PACKAGES, re.I)
-# a workflow's status: GitHub's own badge, by file or by name, or through shields.io
-CI_STATUS = re.compile(r"/workflows/[^/]+/badge\.svg|/github/(?:actions/)?workflow/status/", re.I)
-COVERAGE = re.compile(r"codecov|coveralls|coverage|\bcov\b", re.I)
-# a workflow of a GitHub repository, as its own badge or through shields.io
-WORKFLOW_BADGE = re.compile(
-    r"^https?://(?:github\.com/([^/]+)/([^/]+)/actions/workflows/([^/]+\.ya?ml)/badge\.svg"
-    r"|img\.shields\.io/github/actions/workflow/status/([^/]+)/([^/]+)/([^/?]+\.ya?ml))",
+LICENSE_URL = re.compile(r"/%s/license/|/%s/l(?:icense)?/" % (HUBS, PACKAGES), re.I)
+RELEASE_URL = re.compile(r"/%s/(?:v/)?(?:release|tag)/|/%s/v/" % (HUBS, PACKAGES), re.I)
+PYTHON_URL = re.compile(r"/pypi/(?:pyversions|python)/", re.I)
+COVERAGE_URL = re.compile(r"/(?:codecov|coveralls)/", re.I)
+# a workflow's result: GitHub's own badge, by file or by name, or through shields.io
+RESULT = re.compile(
+    r"/([^/]+)/([^/]+)/(?:actions/)?workflows/([^/]+)/badge\.svg"
+    r"|/github/(?:actions/)?workflow/status/([^/]+)/([^/]+)/([^/]+)",
     re.I,
 )
-
-
 TEST_NAME = re.compile(r"(?i)(?<![a-z])(?:(?:py|unit)?tests?|ci|builds?|checks?)(?![a-z])")
 
 
 def is_badge(image: Image) -> bool:
     """A badge and no screenshot: from a badge service, or called one in its address."""
     parts = urlsplit(image.url)
-    return bool(BADGE_HOST.search(parts.netloc.lower()) or "badge" in parts.path.lower())
+    host = parts.netloc.lower()
+    return bool(BADGE_HOST.search(host) or CI_HOST.search(host) or "badge" in parts.path.lower())
+
+
+def _result(image: Image) -> Tuple[str, str, str]:
+    """(owner, repository, what ran) of a badge that shows a result: a workflow's file or
+    name, or the CI service with no repository; all "" for any other badge."""
+    parts = urlsplit(image.url)
+    host, m = parts.netloc.lower(), RESULT.match(unquote(parts.path))
+    if m:
+        return m.groups()[:3] if m.group(1) else m.groups()[3:]
+    return ("", "", host if CI_HOST.search(host) else "")
 
 
 def workflow_of(image: Image, owner: str, name: str) -> str:
     """The workflow file of this repository a badge shows the result of, "" for none."""
-    m = WORKFLOW_BADGE.match(image.url)
-    if not m:
-        return ""
-    there, repo, file = m.groups()[:3] if m.group(1) else m.groups()[3:]
+    there, repo, file = _result(image)
     same = (there.lower(), repo.lower()) == (owner.lower(), name.lower())
-    return unquote(file) if same else ""
+    github = urlsplit(image.url).netloc.lower() in ("github.com", "img.shields.io")
+    return file if same and github and re.search(r"\.ya?ml$", file, re.I) else ""
 
 
 def kinds_shown(image: Image, owner: str, name: str, workflows: Sequence[str]) -> Set[str]:
     """Which of the four kinds a badge shows, whatever its service and style. `workflows`:
     the files that run on a push, whose badge shows `test` whatever it is called."""
-    if not is_badge(image) or COVERAGE.search(image.text + image.url):
+    if not is_badge(image):
         return set()
-    parts, text = urlsplit(image.url), image.text.lower()
-    path = unquote(parts.path) + "/"
-    tests = bool(re.search(r"\b(?:tests?|ci|builds?)\b", text))
-    if CI_HOST.search(parts.netloc.lower()) or CI_STATUS.search(path):
-        # the result of a run, called by the name of what ran ("Python package", "Release")
-        ours = WORKFLOW_BADGE.match(image.url)
-        named = workflow_of(image, owner, name) in workflows if ours else "/badge.svg" not in path
-        return {TEST} if tests or named else set()
-    fixed = bool(image.static)
-    found = {TEST} if tests else set()
-    if re.search(r"\blicen[cs]e", text) or (not fixed and LICENSE_URL.search(path)):
+    parts, alt = urlsplit(image.url), image.alt.lower()
+    owned, _, ran = _result(image)
+    if alt.strip() != name.lower() or name.lower() not in BADGE_KINDS:  # the project's own name
+        alt = re.sub(r"(?<!\w)%s(?!\w)" % re.escape(name.lower() or "\0"), " ", alt)
+    text = ("%s %s" % (alt, image.static.lower())).strip()
+    if ran:  # a result, called by the name of what ran ("Python package", "Release")
+        words = "%s %s" % (text, ran)
+        tests = not owned or (TEST_NAME.search(words) and "coverage" not in words)
+        return {TEST} if tests or workflow_of(image, owner, name) in workflows else set()
+    asked = "" if image.static else unquote(parts.path) + "/"
+    host = parts.netloc.lower()
+    covers = COVERAGE_URL.match(asked) or re.search(r"codecov|coveralls", host)
+    found = set()
+    if TEST_NAME.search(text) and not covers and not re.search(r"coverage|\bcov\b", text):
+        found.add(TEST)
+    if re.search(r"\blicen[cs]e", text) or LICENSE_URL.match(asked):
         found.add(LICENSE)
-    if re.search(r"\bpython\b", text) or "/pyversions/" in path:
+    if re.search(r"\bpython\b", text) or PYTHON_URL.match(asked):
         found.add(PYTHON)
     if (
         re.search(r"\breleases?\b|^(?:latest )?version$|^(?:pypi|npm)(?: version)?$", text)
-        or (not fixed and RELEASE_URL.search(path))
-        or parts.netloc.lower() == "badge.fury.io"
+        or RELEASE_URL.match(asked)
+        or host == "badge.fury.io"
     ):
         found.add(RELEASE)
     return found
 
 
 def names_tool(image: Image, tool: str) -> bool:
-    return is_badge(image) and bool(
-        re.search(r"(?<!\w)%s(?!\w)" % re.escape(tool.lower()), image.text.lower())
-    )
+    word = r"(?<!\w)%s(?!\w)" % re.escape(tool.lower())
+    return is_badge(image) and not _result(image)[2] and bool(re.search(word, image.text.lower()))
 
 
 # ---- what contradicts the project --------------------------------------------
@@ -202,7 +212,9 @@ def stale_python(image: Image, spec: str) -> str:
     """The Python version a badge with fixed words names and the project does not start at:
     the lowest one in it, compared as far as the badge writes it. "" when it fits."""
     lowest = lowest_python(spec)
-    if not lowest or not re.search(r"\bpython\b", image.text.lower()):
+    # with the word only beside the badge, its own words must be versions and nothing else
+    alone = re.fullmatch(r"[\d.\s|,+~<>=-]+", image.static)
+    if not lowest or not re.search(r"\bpython\b", (image.text if alone else image.static).lower()):
         return ""
     named = re.findall(r"(?<![\d.])\d+\.\d+(?:\.\d+)?", image.static)
     if not named:
@@ -363,10 +375,8 @@ def _blob_ids(path: str) -> Set[str]:
 
 
 def _static(label: str, message: str, color: str) -> str:
-    words = [w for w in (label, message) if w]
-    text = "-".join(
-        quote(w.replace("-", "--").replace("_", "__"), safe="") for w in words + [color]
-    )
+    words = [w.replace("-", "--").replace("_", "__") for w in (label, message) if w]
+    text = "-".join(quote(w, safe="") for w in words + [color])
     return SHIELDS + "badge/" + text
 
 
@@ -408,21 +418,26 @@ def _reason(exc: Exception) -> str:
     return text.splitlines()[0] if text else type(exc).__name__
 
 
+@dataclass
 class _Look:
     """One comparison of a project with its README."""
 
-    def __init__(
-        self,
-        root: str,
-        cfg: BadgesCfg,
-        repo: Optional[gitops.RepoInfo],
-        log: Optional[Callable[[str], None]],
-    ):
-        self.root, self.cfg, self.repo, self.log = root, cfg, repo, log
-        self.skip = {name.lower() for name in cfg.skip}
-        self.report = Report()
-        self.images: List[Image] = []
-        self.on_push: List[str] = []
+    root: str
+    cfg: BadgesCfg
+    repo: Optional[gitops.RepoInfo]
+    log: Optional[Callable[[str], None]] = None
+    report: Report = field(default_factory=Report)
+    images: List[Image] = field(default_factory=list)
+    on_push: List[str] = field(default_factory=list)
+
+    def read(self) -> bool:
+        """Find the README and its images; False when it is no page this module can read."""
+        self.report.readme = readme = find_readme(self.root)
+        if readme and not _markdown(readme):
+            self.report.notes.append("%s is not Markdown, so it was not checked" % readme)
+            return False
+        self.images = images(_read(self.root, readme)) if readme else []
+        return True
 
     def rel(self, path: str) -> str:
         """`path` as a link from the README."""
@@ -442,27 +457,23 @@ class _Look:
         self.report.items.append(Item(kind, key, text, line, wrong=True))
 
     def run(self) -> Report:
-        self.report.readme = find_readme(self.root)
-        readme = self.report.readme
-        if readme and not _markdown(readme):
-            self.report.notes.append("%s is not Markdown, so it was not checked" % readme)
+        if not self.read():
             return self.report
-        if readme:
-            self.images = images(_read(self.root, readme))
+        skip = {name.lower() for name in self.cfg.skip}
         for kind, check in (
             (TEST, self.test),
             (RELEASE, self.release),
             (LICENSE, self.license),
             (PYTHON, self.python),
         ):
-            if kind in self.skip:
+            if kind in skip:
                 continue
             try:
                 check()
             except (gitops.GhError, ProcError, OSError, ValueError) as exc:
                 self.report.leave_out(kind, _reason(exc))
         for tool in self.cfg.tools:
-            if tool.lower() in self.skip or any(names_tool(i, tool) for i in self.images):
+            if tool.lower() in skip or any(names_tool(i, tool) for i in self.images):
                 continue
             self.add(tool, "", "named in [badges] tools", tool_line(tool))
         return self.report
@@ -474,7 +485,7 @@ class _Look:
 
     def test(self) -> None:
         files = workflow_files(self.root)
-        if not files and not any(WORKFLOW_BADGE.match(i.url) for i in self.images):
+        if not files and not any(_result(i)[0] for i in self.images):
             return
         repo = self.asked()
         gone = []
@@ -509,11 +520,9 @@ class _Look:
         if not tag:
             return
         if repo.visibility != "PUBLIC":
-            self.report.notes.append(
-                "release: no badge suggested: shields.io cannot read the releases of %s "
-                "repository" % ("an internal" if repo.visibility == "INTERNAL" else "a private")
-            )
-            return
+            whose = "an internal" if repo.visibility == "INTERNAL" else "a private"
+            why = "release: no badge suggested: shields.io cannot read those of %s repository"
+            return self.report.notes.append(why % whose)
         here = "%s/%s" % (repo.owner, repo.name)
         url = "%sgithub/v/release/%s" % (SHIELDS, here)
         link = "https://github.com/%s/releases/latest" % here
@@ -530,10 +539,8 @@ class _Look:
             return
         full = os.path.join(self.root, *path.split("/"))
         if not os.path.isfile(full) or sha not in _blob_ids(full):
-            self.report.leave_out(
-                LICENSE, "%s here is not the file GitHub read on the default branch" % path
-            )
-            return
+            why = "%s here is not the file GitHub read on the default branch"
+            return self.report.leave_out(LICENSE, why % path)
         fact = "GitHub reads %s as %s" % (path, spdx)
         line = _line("license: %s" % spdx, _static("license", spdx, "blue"), self.rel(path))
         if not there:
@@ -600,8 +607,13 @@ def _readme_touched(root: str, readme: str, changed: Sequence[str]) -> bool:
     """Whether the change holds the README or a Markdown page it links to."""
     if readme in changed:
         return True
-    linked = {to for page, _, to in docgraph.build(root, [readme]).links if page == readme}
-    return any(path in changed for path in linked if path.lower().endswith(".md"))
+    page = _read(root, readme) if readme else ""
+    here = posixpath.dirname(readme)
+    linked = {
+        posixpath.normpath(to.lstrip("/") if to.startswith("/") else posixpath.join(here, to))
+        for _, to in docgraph.page_links(page)
+    }
+    return any(path in linked for path in changed if _markdown(path))
 
 
 def remind(
@@ -624,10 +636,7 @@ def remind(
         again = bool(known) and _readme_touched(root, report.readme, changed)
         new = [i for i in report.items if again or i.key not in before]
         if new:
-            say(
-                "README badges that do not match the project (`revali badges` lists them all, "
-                "`[badges] skip` silences one):"
-            )
+            say("README badges to add or correct (`revali badges`: all; `[badges] skip`: fewer):")
             for item in new:
                 say("  - %s: %s%s" % (item.kind, item.text, ": " + item.line if item.line else ""))
         # nothing is taken off: another branch may still have a difference this one has not
@@ -660,9 +669,7 @@ def _print(report: Report) -> None:
 def cmd_badges(args) -> int:
     root = gitops.repo_root(os.getcwd())
     if not root:
-        print(
-            "ERROR: not inside a git working tree; run `revali badges` in the project's repository"
-        )
+        print("ERROR: not inside a git working tree; run it in the project's repository")
         return EXIT_ERROR
     try:
         cfg = load_badges_config(root)
@@ -701,12 +708,9 @@ def after_first_release(root: str, tag: str) -> None:
     """Print the release badge when the README has none; the release itself is done."""
     try:
         cfg, repo = load_badges_config(root), gitops.gh_repo_info(root)
-        found = _Look(root, cfg, repo, None)
-        found.report.readme = find_readme(root)
-        if found.report.readme:
-            if not _markdown(found.report.readme):
-                return
-            found.images = images(_read(root, found.report.readme))
+        found = _Look(root, cfg, repo)
+        if not found.read():
+            return
         found.release(tag)
         for item in found.report.items:
             print("badge for %s: %s" % (found.report.readme or "the README", item.line))

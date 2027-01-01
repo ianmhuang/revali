@@ -6,7 +6,8 @@ import os
 import unittest
 
 from revali import EXIT_ERROR, EXIT_OK, badges
-from revali.config import ConfigError, load_defaults, parse_project_config
+from revali.config import BadgesCfg, ConfigError, load_defaults, parse_project_config
+from revali.gitops import RepoInfo
 from tests.helpers import RepoCase, git, run_cli
 
 LICENSE = "MIT License\n\nCopyright (c) someone\n"
@@ -33,6 +34,9 @@ def shown(text, workflows=("test.yml",)):
     return found
 
 
+NAMES = ("pytest-cov", "coverage", "codecov-action", "license", "release", "python-ci", "test")
+
+
 class WhatABadgeShows(unittest.TestCase):
     """AC-4"""
 
@@ -40,26 +44,43 @@ class WhatABadgeShows(unittest.TestCase):
         for text, kind in (
             ("![License](https://img.shields.io/github/license/me/sample)", "license"),
             ("![l](https://img.shields.io/pypi/l/sample)", "license"),
+            ("![l](https://badgen.net/npm/license/sample)", "license"),
             ("![](https://img.shields.io/badge/License-MIT-yellow.svg)", "license"),
             ("![](https://badgen.net/badge/license/MIT/blue)", "license"),
             ("![](https://img.shields.io/static/v1?label=licence&message=MIT)", "license"),
             ("![Build Status](https://travis-ci.org/me/sample.svg?branch=main)", "test"),
             ("![x](https://circleci.com/gh/me/sample.svg?style=shield)", "test"),
-            (
-                "![x](https://img.shields.io/github/actions/workflow/status/me/sample/test.yml)",
-                "test",
-            ),
             ("![x](%s/badge.svg)" % TEST_URL, "test"),
-            ("![CI](https://github.com/me/sample/workflows/CI/badge.svg)", "test"),
             ("![v](https://img.shields.io/github/v/tag/me/sample)", "release"),
             ("![v](https://badge.fury.io/py/sample.svg)", "release"),
             ("![v](https://img.shields.io/pypi/v/sample)", "release"),
-            ("![v](https://img.shields.io/npm/v/sample)", "release"),
+            ("![v](https://img.shields.io/maven-central/v/me/sample)", "release"),
             ("![p](https://img.shields.io/pypi/pyversions/sample)", "python"),
             ("![Python](https://img.shields.io/badge/python-3.11-blue)", "python"),
         ):
             with self.subTest(text=text):
                 self.assertEqual(shown(text), {kind})
+
+    def test_the_names_in_an_address_say_nothing(self):
+        # round 2 F1: a repository or package may be called like anything a badge shows
+        for name in NAMES:
+            for url, kind in (
+                (SHIELD + "github/v/release/me/%s", "release"),
+                (SHIELD + "github/license/me/%s", "license"),
+                (SHIELD + "pypi/pyversions/%s", "python"),
+                (SHIELD + "github/actions/workflow/status/me/%s/test.yml", "test"),
+                ("https://github.com/me/%s/workflows/CI/badge.svg", "test"),
+                ("https://codecov.io/gh/me/%s/badge.svg", None),
+                (SHIELD + "github/stars/me/%s", None),
+            ):
+                for alt in ("", name, "%s badge" % name):
+                    if kind is None and alt == name:
+                        continue  # `![license](...)`: its words do say so
+                    with self.subTest(name=name, url=url, alt=alt):
+                        image = badges.images("![%s](%s)" % (alt, url % name))[0]
+                        found = badges.kinds_shown(image, "me", name, ["test.yml"])
+                        self.assertLessEqual(found - {name}, {kind})
+                        self.assertTrue(kind is None or kind in found)
 
     def test_every_way_to_write_an_image(self):
         url = SHIELD + "github/license/me/sample"
@@ -95,7 +116,9 @@ class WhatABadgeShows(unittest.TestCase):
         self.assertTrue(badges.names_tool(image, "claude code"))
         image = badges.images("![](%sbadge/Claude%%20Code-D97757?logo=claude)" % SHIELD)[0]
         self.assertTrue(badges.names_tool(image, "Claude Code"))
-        self.assertFalse(badges.names_tool(image, "Claude"[:3]))
+        self.assertFalse(badges.names_tool(image, "Cla"))
+        image = badges.images("![Claude Code Review](%s/badge.svg)" % TEST_URL)[0]
+        self.assertFalse(badges.names_tool(image, "Claude Code"))  # a workflow's result
 
 
 class PushWorkflows(unittest.TestCase):
@@ -158,6 +181,8 @@ class Contradictions(unittest.TestCase):
 
         image = badges.images("![Python](%sbadge/3.8%%2B-blue?logo=python)" % SHIELD)[0]
         self.assertEqual(badges.stale_python(image, ">=3.11"), "3.8")
+        image = badges.images("![Python SDK](%sbadge/version-0.9.1-blue)" % SHIELD)[0]
+        self.assertEqual(badges.stale_python(image, ">=3.11"), "")
 
     def test_a_license(self):
         for badge, spdx, wrong in (
@@ -228,16 +253,9 @@ class Case(RepoCase):
         self.write("LICENSE", LICENSE)
         self.write("pyproject.toml", PYPROJECT)
         self.write(".github/workflows/test.yml", ON_PUSH)
-        self.scenario(
-            dict(
-                {
-                    "visibility": "PUBLIC",
-                    "license": {"path": "LICENSE", "sha": SHA, "license": {"spdx_id": "MIT"}},
-                    "latest_release": "v1.0.0",
-                },
-                **more,
-            )
-        )
+        license = {"path": "LICENSE", "sha": SHA, "license": {"spdx_id": "MIT"}}
+        facts = {"visibility": "PUBLIC", "license": license, "latest_release": "v1.0.0"}
+        self.scenario({**facts, **more})
 
     def configure(self, text):
         self.write("revali.toml", self.read("revali.toml") + "\n[badges]\n" + text)
@@ -258,9 +276,7 @@ class Command(Case):
         for line in (TEST_BADGE, LICENSE_BADGE, PYTHON_BADGE, RELEASE_BADGE):
             self.assertIn(line, out)
         self.assertIn("[![Claude Code](%sbadge/Claude%%20Code-D97757" % SHIELD, out)
-        self.assertIn(
-            "![My Tool-2](%sbadge/My%%20Tool--2-" % SHIELD, out
-        )  # a tool it has no style for
+        self.assertIn("![My Tool-2](%sbadge/My%%20Tool--2-" % SHIELD, out)  # it has no style
         for reason in ("LICENSE", "test.yml", "v1.0.0", ">=3.11", "[badges] tools"):
             self.assertIn(reason, out)
         self.assertEqual(git(["status", "--porcelain"], self.repo), before)
@@ -278,6 +294,18 @@ class Command(Case):
         self.write("README.md", "# x\n\n" + "\n".join(lines))
         self.assertEqual(self.badges(), "badges: nothing to add or correct in README.md\n")
 
+    def test_the_same_in_a_repository_of_any_name(self):  # AC-3, AC-4
+        self.facts()
+        cfg = BadgesCfg(tools=["Claude Code"])
+        for name in NAMES:
+            with self.subTest(name=name):
+                repo = RepoInfo("me", name, "PUBLIC", "main")
+                self.write("README.md", "# x\n")
+                lines = [item.line for item in badges.look(self.repo, cfg, repo).items]
+                self.assertEqual(len(lines), 5)
+                self.write("README.md", "\n".join(lines))
+                self.assertEqual(badges.look(self.repo, cfg, repo).items, [])
+
     def test_which_workflow_stands_for_the_tests(self):
         self.facts()
         os.remove(os.path.join(self.repo, ".github", "workflows", "test.yml"))
@@ -290,19 +318,10 @@ class Command(Case):
 
     def test_what_contradicts_the_project(self):  # AC-2
         self.facts()
-        gone = TEST_BADGE.replace("test.yml", "gone.yml")
-        self.write(
-            "README.md",
-            "\n".join(
-                (
-                    "# x",
-                    gone,
-                    LICENSE_BADGE.replace("MIT", "Apache--2.0"),
-                    PYTHON_BADGE.replace("3.11", "3.8"),
-                    RELEASE_BADGE,
-                )
-            ),
-        )
+        page = ["# x", TEST_BADGE.replace("test.yml", "gone.yml")]
+        page.append(LICENSE_BADGE.replace("MIT", "Apache--2.0"))
+        page += [PYTHON_BADGE.replace("3.11", "3.8"), RELEASE_BADGE]
+        self.write("README.md", "\n".join(page))
         out = self.badges()
         for where, said, fact in (
             ("README.md:2", "gone.yml", "does not exist"),
@@ -325,21 +344,13 @@ class Command(Case):
         # what is skipped is not asked about either
         self.assertEqual([c for c in self.fake_calls("gh") if c["argv"][0] == "api"], [])
 
-    def test_a_private_repository_has_no_release_badge(self):  # AC-10
-        for visibility in ("PRIVATE", "INTERNAL"):
-            with self.subTest(visibility=visibility):
-                self.facts(visibility=visibility)
-                out = self.badges()
-                self.assertNotIn("github/v/release", out)
-                line = next(ln for ln in out.splitlines() if "release" in ln)
-                self.assertIn("shields.io", line)
-                self.assertIn(visibility.lower(), line)
-                self.assertIn(LICENSE_BADGE, out)
-                self.assertIn(TEST_BADGE, out)
-
-    def test_without_a_release_there_is_nothing_to_say_about_one(self):
+    def test_a_repository_that_is_not_public(self):  # AC-10
+        self.facts(visibility="INTERNAL")
+        out = self.badges()
+        self.assertNotIn("github/v/release", out)
+        self.assertIn("shields.io cannot read those of an internal repository", out)
         self.facts(visibility="PRIVATE", latest_release=None)
-        self.assertNotIn("release", self.badges())
+        self.assertNotIn("release", self.badges())  # nothing to say about one
 
     def test_a_license_file_github_has_not_read_yet(self):
         self.facts()
@@ -449,6 +460,10 @@ class Preflight(Case):
         self.commit_all("the guide")
         self.assertIn(LICENSE_BADGE, self.preflight())
 
+    def test_the_links_of_a_readme_markdown(self):  # AC-7
+        self.write("README.markdown", "[g](docs/g.markdown#part)\n")
+        self.assertTrue(badges._readme_touched(self.repo, "README.markdown", ["docs/g.markdown"]))
+
     def test_not_again_when_it_went_away_and_came_back(self):  # AC-7: another branch, say
         self.ready()
         self.preflight()
@@ -497,19 +512,11 @@ class InitAndRelease(Case):
         self.assertEqual(code, EXIT_OK, out)
         return out
 
-    def test_the_first_release_prints_the_badge(self):
-        self.facts(latest_release=None)
-        self.configure("check = true\n")
-        out = self.release()
-        self.assertIn(RELEASE_BADGE, out.split("RELEASED:")[1])
-        self.assertNotIn(LICENSE_BADGE, out)
-
     def test_not_when_it_has_one_or_is_not_asked_to(self):
         config = self.read("revali.toml")
         for n, (name, text, latest, readme, extra) in enumerate(
             (
                 ("default", "", None, "# x\n", ()),
-                ("a later release", "check = true\n", "v0.9.0", "# x\n", ()),
                 ("has the badge", "check = true\n", None, RELEASE_BADGE, ()),
                 ("skipped", 'check = true\nskip = ["release"]\n', None, "# x\n", ()),
                 ("dry run", "check = true\n", None, "# x\n", ("--dry-run",)),

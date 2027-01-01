@@ -471,13 +471,8 @@ def _badges_problems(badges: BadgesCfg) -> List[str]:
     """`[badges]`: tools whose name can stand in a badge, `skip` only what there is to skip."""
     problems = []
     for tool in badges.tools:
-        if (
-            not isinstance(tool, str)
-            or not tool.strip()
-            or tool != tool.strip()
-            or re.search(r"[\[\]|\x00-\x1f]", tool)
-            or tool.lower() in BADGE_KINDS
-        ):
+        fits = isinstance(tool, str) and tool == tool.strip() and tool.lower() not in BADGE_KINDS
+        if not fits or not re.fullmatch(r"[^\[\]|\x00-\x1f]+", tool):
             problems.append(
                 "badges.tools must list names of tools as a badge shows them, without brackets, "
                 "'|' or surrounding spaces, and none of %s (got %r)"
