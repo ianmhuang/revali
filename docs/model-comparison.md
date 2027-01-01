@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Nothing special: keep the default of 2.2.0 | `claude-opus-5-6` | 50 | $1.16 | 2.1 min |
 | It has to be cheap | `claude-sonnet-5-6` | 46 | $0.62 | 2.5 min |
-| A missed bug would be costly | the default, then one more run with `--reviewer-model fable` | 46, Fable alone | $3.83 more | 8.3 min more |
+| A missed bug would be costly | the default, then one more run with `--reviewer-model fable`; expect little from it | 46, Fable alone | $3.83 more | 8.3 min more |
 | Claude is not available | `gemini-4-neon` at effort `xhigh` | 45 | $2.92 | 9.3 min |
 
 - For the diagnosis keep the default, `claude-sonnet-5-6` for an Opus Developer.

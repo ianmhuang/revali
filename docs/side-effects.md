@@ -5,10 +5,12 @@
 | When | What changes |
 |---|---|
 | `revali run` | pushes your branch, opens a draft PR, commits the Reviewer's tests, comments on the PR |
-| the first run | tells git to ignore `.revali/` and commits that, unless git ignores it already |
+| the first run | tells git to ignore `.revali/` and commits that, if needed |
+| while the Reviewer works | undoes every change outside `test_dir`, yours too |
+| an unfinished review | deletes untracked test files in `test_dir` |
 | a failed validation | may open one GitHub issue per platform for a bug the base already had |
 | `revali merge` | merges the PR, deletes the branch, moves the review files to `~/.revali/archive/` |
-| `revali init` | writes the setup files that are missing, adds its block to an existing `AGENTS.md`; commits nothing |
+| `revali init` | writes missing setup files, adds its block to `AGENTS.md`; commits nothing |
 | `revali release` | makes and pushes a tag, publishes a GitHub Release |
 | `revali preflight` | fetches the base branch; commits and pushes nothing |
 
@@ -16,6 +18,7 @@ It never merges on its own and refuses to review a repository you do not own.
 
 ## On this page
 
+- [What this page covers](#what-this-page-covers)
 - [Before the review](#before-the-review)
 - [Pushing and the draft PR](#pushing-and-the-draft-pr)
 - [Title, labels and format](#title-labels-and-format)
@@ -28,10 +31,12 @@ It never merges on its own and refuses to review a repository you do not own.
 - [Cleaning up after an unfinished review](#cleaning-up-after-an-unfinished-review)
 - [What it never does](#what-it-never-does)
 
-## Before the review
+## What this page covers
 
 Read this before the first run. All of it is on the feature branch unless
 stated.
+
+## Before the review
 
 - appends the state directory (`.revali/`) to `.gitignore` and commits that,
   unless `git check-ignore` says the directory is already ignored by any
@@ -373,7 +378,8 @@ stated.
   does not exist; appends
   the snippet block to an existing `AGENTS.md` or entry file that lacks its heading (not
   to a `CLAUDE.md` that already has an `@AGENTS.md` line); makes the state directory
-  ignored the way the first item above describes, without the commit. No
+  ignored the way [the first item above](#before-the-review)
+  describes, without the commit. No
   existing file is overwritten, nothing is committed or pushed, and gh is not called;
   the only git calls find the repository root and ask `git check-ignore`
 - on `revali release <version>` (human-started, on the base branch, or on `[project]
@@ -450,7 +456,8 @@ stated.
 ## What it never does
 
 Outside `test_dir` and the state directory it changes only what this page
-lists, among them the ignore line of the first item, the revert of a reviewer's change above, the
+lists, among them the ignore line of
+[the first item](#before-the-review), the revert of a reviewer's change above, the
 index marks of the lint gate, the local runner's worktree, and what `merge`
 and `archive` do to branches and the checkout. It never
 commits a change to a test file the reviewer did not write,

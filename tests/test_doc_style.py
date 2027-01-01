@@ -28,16 +28,16 @@ ADVICE = {
 # The words (lines for a diagram) over each limit when the limits came, per page. A number only
 # goes down; raising one, or adding one, needs the user's approval.
 RECORD = {
-    "CONVENTIONS.md": {"item": 284, "section": 2},
+    "CONVENTIONS.md": {"item": 279},
     "docs/commands.md": {"paragraph": 129},
-    "docs/configuration.md": {"paragraph": 3245, "item": 797, "section": 672, "page": 7847},
-    "docs/files.md": {"paragraph": 191, "cell": 749, "page": 1148},
-    "docs/model-comparison.md": {"paragraph": 31, "item": 62, "section": 25, "page": 1306},
-    "docs/overview.md": {"item": 9, "cell": 47, "diagram": 21},
-    "docs/releasing.md": {"paragraph": 822, "item": 205, "cell": 24, "section": 404, "page": 1352},
-    "docs/sandbox.md": {"paragraph": 1331, "section": 20, "page": 1153},
-    "docs/side-effects.md": {"paragraph": 36, "item": 3057, "section": 1668, "page": 3347},
-    "docs/workflow.md": {"paragraph": 3286, "item": 8, "section": 384, "page": 5387},
+    "docs/configuration.md": {"paragraph": 3245, "item": 788, "section": 660, "page": 7775},
+    "docs/files.md": {"paragraph": 191, "cell": 749, "page": 1140},
+    "docs/model-comparison.md": {"paragraph": 24, "item": 58, "section": 20, "page": 1252},
+    "docs/overview.md": {"item": 8, "cell": 47, "diagram": 21},
+    "docs/releasing.md": {"paragraph": 822, "item": 200, "cell": 24, "section": 397, "page": 1335},
+    "docs/sandbox.md": {"paragraph": 1331, "section": 20, "page": 1159},
+    "docs/side-effects.md": {"paragraph": 36, "item": 3036, "section": 1647, "page": 3326},
+    "docs/workflow.md": {"paragraph": 3286, "item": 7, "section": 384, "page": 5371},
 }
 
 Block = namedtuple("Block", "kind line size section")
@@ -46,7 +46,7 @@ Block = namedtuple("Block", "kind line size section")
 def blocks(text):
     """The paragraphs, list items, table cells and diagrams of a page, with their first line,
     their size (words; lines for a diagram) and the number of the heading they stand under.
-    Code blocks are left out."""
+    Code blocks are left out, and the marker of an item or a quotation is no word."""
     found, words, kind, start, section = [], 0, "", 0, 0
     fence = diagram = None
 
@@ -79,12 +79,16 @@ def blocks(text):
                 if not re.fullmatch(r"\s*:?-+:?\s*", cell):
                     found.append(Block("cell", no, len(cell.split()), section))
         else:
-            if re.match(r"(?:[-*+]|\d+[.)]) ", bare):
+            item = re.match(r"(?:[-*+]|\d+[.)]) ", bare)
+            if item:
                 close()
                 kind, start = "item", no
             elif not kind:
+                listed = found and found[-1].kind == "item" and found[-1].section == section
+                if line.startswith("    ") and not listed:
+                    continue  # indented code
                 kind, start = "paragraph", no
-            words += len(bare.split())
+            words += len(re.sub(r"^(?:>\s*)+", "", bare[item.end() :] if item else bare).split())
     close()
     return found
 
@@ -145,9 +149,14 @@ def problems(page, text, record):
     return said
 
 
-def slug(title):
-    """GitHub's anchor for a heading."""
-    return re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+def anchors(heads):
+    """GitHub's anchor for each heading: a title that comes again gets -1, -2, ..."""
+    found, seen = [], {}
+    for _, _, title in heads:
+        slug = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+        found.append("%s-%d" % (slug, seen[slug]) if slug in seen else slug)
+        seen[slug] = seen.get(slug, 0) + 1
+    return found
 
 
 def shape_problems(page, text):
@@ -175,8 +184,12 @@ def shape_problems(page, text):
         said.append('%s: "%s" has to be a list, a table or a diagram' % (page, SUMMARY))
     listed = text.split("\n## %s\n" % CONTENTS, 1)[1].split("\n## ", 1)[0]
     links = re.findall(r"^- \[([^\]]+)\]\(#([^)]+)\)", listed, re.M)
-    wanted = [(title.replace("`", ""), slug(title)) for _, title in top[2:]]
-    if [(a, re.sub(r"-\d+$", "", b) if b != slug(a) else b) for a, b in links] != wanted:
+    wanted = [
+        (title.replace("`", ""), anchor)
+        for (_, level, title), anchor in zip(heads, anchors(heads), strict=True)
+        if level == 2
+    ][2:]
+    if links != wanted:
         said.append('%s: "%s" has to link to these sections: %s' % (page, CONTENTS, wanted))
     for n, (no, _, title) in enumerate(heads, 1):
         size = sum(b.size for b in found if b.section == n and b.kind != "diagram")
@@ -239,11 +252,10 @@ class TheMeasure(unittest.TestCase):
             ("item", "# t\n\n- %s\n"),
             ("cell", "# t\n\n| a | b |\n|---|---|\n| x | %s |\n"),
         ):
-            extra = 1 if kind == "item" else 0  # the bullet is a word
             line = 5 if kind == "cell" else 3
             with self.subTest(kind=kind):
-                self.assertEqual(self.over(text % words(LIMITS[kind] - extra)), {})
-                over = self.over(text % words(LIMITS[kind] + 1 - extra))
+                self.assertEqual(self.over(text % words(LIMITS[kind])), {})
+                over = self.over(text % words(LIMITS[kind] + 1))
                 self.assertEqual(over, {kind: [(line, LIMITS[kind] + 1)]})
 
     def test_a_paragraph_over_several_lines_is_one(self):
@@ -254,11 +266,11 @@ class TheMeasure(unittest.TestCase):
     def test_an_item_ends_where_the_next_one_starts(self):
         self.assertEqual(self.over("# t\n\n" + "\n".join(["1. " + words(50)] * 5)), {})
         self.assertEqual(
-            self.over("# t\n\n- %s\n  %s\n" % (words(40), words(40))), {"item": [(3, 81)]}
+            self.over("# t\n\n- %s\n  %s\n" % (words(40), words(40))), {"item": [(3, 80)]}
         )
 
     def test_a_section_counts_prose_and_no_table(self):
-        item = "- %s\n" % words(49)
+        item = "- %s\n" % words(50)
         self.assertEqual(self.over("# t\n\n" + item * 6), {})
         self.assertEqual(self.over("# t\n\n## a\n\n" + item * 7), {"section": [(3, 350)]})
         self.assertEqual(self.over("# t\n\n" + item * 4 + "\n## a\n\n" + item * 4), {})
@@ -268,6 +280,11 @@ class TheMeasure(unittest.TestCase):
         body = "a --> b\n" * 26
         self.assertEqual(self.over("# t\n\n```mermaid\n%s```\n" % body), {"diagram": [(3, 26)]})
         self.assertEqual(self.over("# t\n\n```\n%s# no heading\n%s\n```\n" % (body, words(99))), {})
+        self.assertEqual(self.over("# t\n\nRun:\n\n    %s\n    x\n" % words(99)), {})
+
+    def test_a_marker_is_no_word_and_an_indented_paragraph_is_no_code(self):
+        sizes = [(b.kind, b.size) for b in blocks("> a b\n> c\n\n1. > d e\n\n    f g h\n")]
+        self.assertEqual(sizes, [("paragraph", 3), ("item", 2), ("paragraph", 3)])
 
     def test_a_page_counts_tables_and_no_code(self):
         rows = "| %s |\n" % words(30) * 51
@@ -300,6 +317,8 @@ class TheMeasure(unittest.TestCase):
             (self.long_page(summary=words(60) + "\n"), "has to be a list"),
             (self.long_page(contents="- [C](#c)\n"), "has to link to these sections"),
             (self.long_page(contents="- [A b](#a-x)\n- [C](#c)\n"), "has to link to these"),
+            (self.long_page(contents="- [A b](#a-b-1)\n- [C](#c)\n"), "has to link to these"),
+            (self.long_page().replace("# t\n", "# C\n"), "('C', 'c-1')"),
             (self.long_page().replace("# t\n", "# t\n\nhello\n"), "text before"),
             (self.long_page() + "- %s\n" % words(50) * 10, "split it with a heading"),
         ):

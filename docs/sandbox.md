@@ -4,7 +4,8 @@
 
 | Your machine | Use | Isolation |
 |---|---|---|
-| Windows with WSL | `runner = "wsl"`, the default | its own Linux system |
+| Windows with WSL, to test on Linux | `runner = "wsl"`, the default | its own Linux system |
+| Windows, to test on Windows itself | `runner = "local"` in `[validate.windows]` | none: the tests run on your machine |
 | another machine reached by ssh | `runner = "ssh"` | another machine |
 | Linux or macOS without one, or a first look | `runner = "local"` | none: the tests run on your machine |
 

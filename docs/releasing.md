@@ -12,8 +12,12 @@
 5. Run `revali release <version>`: it checks, tags and publishes the GitHub
    Release.
 
-A project that uses revali needs steps 3 and 5 only; its notes are sorted
-by [release labels](#release-notes-for-a-project-that-uses-revali).
+A project that uses revali:
+
+- picks its number (step 3) and sets its own version;
+- has `.github/release.yml` committed, then runs step 5;
+- gets notes sorted by [release
+  labels](#release-notes-for-a-project-that-uses-revali).
 
 ## On this page
 
