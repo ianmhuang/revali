@@ -161,8 +161,8 @@ stated.
   stops with exit 2 before it pushes anything
 - posts review and validation results as PR comments; on a repository that
   is not private the comments are summaries (verdict, model, with
-  `run --reviewer-model` also the reason, which may name the author's model,
-  cost (and the token count, for an engine that reports no price), the number of questions, finding ids with severity, kind and
+  `run --reviewer-model` or when `reviewer_top` limited what `auto` picked also the
+  reason, which may name the author's model, cost (and the token count, for an engine that reports no price), the number of questions, finding ids with severity, kind and
   location, the previous findings' ids and status, counts of scope notes,
   changed existing test files (and how many are not justified) and
   dependency changes, test files, AC coverage; for a validation the note
