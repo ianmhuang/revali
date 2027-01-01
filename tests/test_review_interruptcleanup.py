@@ -388,9 +388,11 @@ class FlagFollowsTheSession(InterruptedCase):
 
 class ReadmeDescribesIt(unittest.TestCase):
     def test_section_mentions_restore_source_and_interrupted_cleanup(self):
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "side-effects", "test-files.md"), "r", encoding="utf-8"
+        ) as fh:
             text = fh.read()
-        section = text.split("# What revali does to your repository", 1)[1]
+        section = text.split("# What a run does in the test directory", 1)[1]
         self.assertNotIn("do not clean up", section)  # AC-6
         self.assertNotIn("may leave such files for you to delete", section)
         self.assertIn("restored from HEAD", section)

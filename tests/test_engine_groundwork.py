@@ -277,7 +277,9 @@ class Trailers(Case):
         self.assertIn("Revali-Round: 1\nRevali-Engine: claude\nRevali-Model: ", message)
 
     def test_the_docs_say_so(self):
-        self.assertIn("`Revali-Engine: <engine>`", read_file(ROOT, "docs", "side-effects.md"))
+        self.assertIn(
+            "`Revali-Engine: <engine>`", read_file(ROOT, "docs", "side-effects", "test-files.md")
+        )
         self.assertIn("the `engine`", read_file(ROOT, "docs", "files.md"))
 
 

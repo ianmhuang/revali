@@ -219,7 +219,7 @@ class Prompt(LintCase):
 
 class Docs(unittest.TestCase):
     def test_docs_mention_the_reviewer_lint_gate(self):
-        side = read_repo_file("docs/side-effects.md")
+        side = read_repo_file("docs/side-effects/run.md")
         bullet = [b for b in side.split("\n- ") if "lint` a second time" in b]
         self.assertEqual(len(bullet), 1)
         self.assertIn("sent back once", bullet[0])

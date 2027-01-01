@@ -362,8 +362,10 @@ class FilesStayUntracked(LsFilesLintCase):
 
 class Docs(unittest.TestCase):
     def test_side_effects_lists_both(self):
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), encoding="utf-8") as fh:
-            text = " ".join(fh.read().split())
+        text = ""
+        for page in ("run.md", "test-files.md"):
+            with open(os.path.join(ROOT, "docs", "side-effects", page), encoding="utf-8") as fh:
+                text += " ".join(fh.read().split()) + "\n"
         self.assertIn("intent-to-add (`git add -N`)", text)  # AC-7
         self.assertIn("`git reset -q -- <files>`", text)
         self.assertIn(

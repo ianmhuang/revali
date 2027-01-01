@@ -516,7 +516,7 @@ class Docs(unittest.TestCase):
         configuration = read(os.path.join(ROOT, "docs", "configuration", "review.md"))
         self.assertNotIn("The file is not in the\nReviewer prompt.", configuration)
         self.assertIn("out of the repository", configuration)
-        side = read(os.path.join(ROOT, "docs", "side-effects.md"))
+        side = read(os.path.join(ROOT, "docs", "side-effects", "run.md"))
         self.assertIn("selfcheck.md", side)
         self.assertIn("held/", side)
         # M3.69.2: the AGENTS.md block points to the skill and no longer repeats it

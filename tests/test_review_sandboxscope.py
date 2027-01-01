@@ -258,7 +258,7 @@ class ReadmeLayoutTests(unittest.TestCase):
             self.text = fh.read()
         with open(os.path.join(ROOT, "docs", "files.md"), encoding="utf-8") as fh:
             self.text += fh.read()
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "side-effects", "run.md"), encoding="utf-8") as fh:
             self.effects = fh.read()
 
     def section(self, text, heading):
@@ -275,7 +275,7 @@ class ReadmeLayoutTests(unittest.TestCase):
         self.assertIn("__", section)  # how <branch> is written
 
     def test_what_revali_does_says_merge_holds_the_tree_lock(self):
-        section = self.section(self.effects, "# What revali does to your repository")
+        section = self.section(self.effects, "# What a run does to the repository and the PR")
         lock = [p for p in section.split("\n- ") if "tree.lock" in p]
         self.assertEqual(len(lock), 1, section)
         self.assertIn("`merge`", lock[0])

@@ -442,7 +442,7 @@ class Files(LabelCase):
         self.assertIn("[pr]", template)
         self.assertIn("release_labels", template)
         self.assertIn("kind_labels", template)
-        side = self.flat("docs", "side-effects.md")
+        side = self.flat("docs", "side-effects", "run.md")
         self.assertIn("gh label create", side)
         self.assertIn("--add-label", side)
         self.assertIn("--remove-label", side)

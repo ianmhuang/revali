@@ -265,10 +265,12 @@ class ResetNamesAStuckFileWithoutPromisingTolerance(PendingCase):
 class ReadmeDescribesIt(unittest.TestCase):
     def test_reset_and_stuck_files_are_documented(self):
         with open(
-            os.path.join(os.path.dirname(HERE), "docs", "side-effects.md"), "r", encoding="utf-8"
+            os.path.join(os.path.dirname(HERE), "docs", "side-effects", "test-files.md"),
+            "r",
+            encoding="utf-8",
         ) as fh:
             text = fh.read()
-        part = text.split("# What revali does to your repository", 1)[1]
+        part = text.split("# What a run does in the test directory", 1)[1]
         self.assertIn("`revali reset`", part)  # AC-6
         self.assertIn("cannot be deleted", part)
 

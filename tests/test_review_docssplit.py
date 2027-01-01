@@ -160,11 +160,12 @@ class DocsHoldTheFormerSections(unittest.TestCase):
         whole = unwrap(text)  # phrases may cross a line wrap
         for phrase in (
             "Read this before the first run.",
-            "appends the state directory (`.revali/`)",
             "`gh pr merge --<method> --delete-branch`",
             "never merges on its own",
         ):
             self.assertIn(phrase, whole, phrase)
+        run = unwrap(read("docs", "side-effects", "run.md"))
+        self.assertIn("appends the state directory (`.revali/`)", run)
 
     def test_files_doc(self):
         text = read("docs", "files.md")
@@ -250,7 +251,7 @@ class MovedTextIsVerbatim(unittest.TestCase):
             "on its own, and never runs on a repo you do not own.",
         ),
         (
-            "side-effects.md",
+            "side-effects/test-files.md",
             "This is the only deletion inside `test_dir` revali performs, so keep your own files "
             "off `test_file_pattern`",
         ),

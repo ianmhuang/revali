@@ -647,7 +647,7 @@ class Docs(unittest.TestCase):
         for rel in (
             ("docs", "configuration", "review.md"),
             ("docs", "files.md"),
-            ("docs", "side-effects.md"),
+            ("docs", "side-effects", "test-files.md"),
             ("docs", "overview.md"),
             ("templates", "revali.toml"),
         ):

@@ -67,7 +67,7 @@ them. With the defaults:
 
 - Each run that opens or reuses the PR and `revali merge` add that label (creating it first when the
   repository lacks it) and remove the list's others
-  ([docs/side-effects.md](../side-effects.md)).
+  ([docs/side-effects/run.md](../side-effects/run.md#its-release-label)).
 - Preflight's `ok:` line names the label inside its parentheses,
   `ok: <title> (<kind>, <n> AC: <ids>; label <name>)`.
 - A `release:` value outside the list stops preflight. If change.md is edited after the run to such a

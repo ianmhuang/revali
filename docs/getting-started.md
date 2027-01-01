@@ -176,7 +176,7 @@ What init does, which is also how to do it by hand:
 2. Copy [templates/CONVENTIONS.md](../templates/CONVENTIONS.md) if the project has none.
 3. Copy [templates/release.yml](../templates/release.yml) to `.github/release.yml`.
 4. Add `.revali/` to `.gitignore`, or to `.git/info/exclude` if the line must stay out of
-   the tracked `.gitignore` (see [docs/side-effects.md](side-effects.md)).
+   the tracked `.gitignore` (see [docs/side-effects/run.md](side-effects/run.md#before-the-review)).
 5. Paste [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's
    `AGENTS.md`.
 6. Paste each author tool's entry block into its file:

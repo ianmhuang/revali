@@ -286,7 +286,7 @@ class Docs(unittest.TestCase):
         self.assertIn("parallel_baseline", self.read("docs/configuration/validation.md"))
 
     def test_side_effects_name_the_push_on_failure(self):
-        text = " ".join(self.read("docs/side-effects.md").split())
+        text = " ".join(self.read("docs/side-effects/run.md").split())
         self.assertIn("parallel_baseline", text)
         self.assertIn("draft PR", text)
 

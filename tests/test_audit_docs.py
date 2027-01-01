@@ -39,11 +39,12 @@ class SideEffects(unittest.TestCase):
     """AC-2"""
 
     def setUp(self):
-        self.doc = text("docs/side-effects.md")
+        pages = ("side-effects.md", "side-effects/run.md", "side-effects/test-files.md")
+        self.doc = "\n".join(text("docs/" + p) for p in pages)
 
     def test_the_missing_side_effects_are_listed(self):
         for phrase in (
-            "`gh pr ready <n>` once a validation passes",
+            "| a validation has passed | `gh pr ready <n>`",
             "`gh pr edit <n> --body-file <file>`",
             "`git worktree add --detach`",
             "`git worktree remove --force` and `git worktree prune`",
