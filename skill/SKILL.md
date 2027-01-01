@@ -295,6 +295,10 @@ Merge without asking only when all of these hold:
 - No finding is left unanswered.
 - No acceptance criterion is marked unverified.
 
+One kind of check may be without `pass`: a job that never got a machine (cancelled,
+without a step). `revali merge` starts it again and waits. When the merge goes on
+without that check, name the check in your report.
+
 Fix low findings in the same PR and run again, unless revali printed a `hint:`
 line. At the one about the last fix, stop (5). At the one about conventions, answer
 the findings as "Convention findings that stay" says and merge without asking, when the
@@ -316,7 +320,7 @@ Stop and ask the user when:
 5. revali passed with a `hint:` line about the last fix: give your verdict on each
    low finding.
 6. CI failed, or skipped a check it should have run. A job that never got a
-   machine ("not acquired by Runner") may be rerun once.
+   machine is neither (see above).
 7. A model hit its usage limit, or revali stopped with an error (exit 1) whose
    message names no fix. When it names a cause you can remove within the
    authorization (a dirty tree, a red baseline), remove it and run again once;

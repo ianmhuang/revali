@@ -38,6 +38,7 @@ nothing; of the first table they do only the fetch and the try of Codex's sandbo
 | When | What it does | To turn it off | Details |
 |---|---|---|---|
 | before the merge | sets the PR's title and release label once more (`gh pr edit`) | the label: `[pr] release_labels = []` | [Before the wait for CI](side-effects/merge.md#before-the-wait-for-ci) |
+| while it waits for CI | starts the CI jobs that got no machine again (`gh run rerun <id> --failed`) | `[merge] wait_for_checks = false`, which does not wait at all | [The wait for CI](side-effects/merge.md#the-wait-for-ci) |
 | `revali merge` | merges the PR and deletes the branch (`gh pr merge --<method> --delete-branch`; in some worktrees `git push origin --delete <branch>`) | - | [Merging](side-effects/merge.md#merging) |
 | after the merge | updates the local tree (`git pull --prune`; in some worktrees `git fetch`, `git checkout --detach`), deletes the local branch (`git branch -D`) | - | [The local tree](side-effects/merge.md#the-merge-and-the-local-tree) |
 | after the merge | comments on the issues of its validations that a commit says it fixes (`gh issue comment`) | `[validate] issue_on = false`, so that there are none | [The comment after the merge](side-effects/comments-issues.md#the-comment-after-the-merge) |
