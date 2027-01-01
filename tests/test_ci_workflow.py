@@ -191,7 +191,7 @@ class Docs(unittest.TestCase):
     def test_conventions_and_workflow_doc_name_the_ci(self):
         # AC-7; macos-ci AC-6: macOS joined Linux and Windows (this test asserted that the
         # docs did not claim macOS while CI had no macOS leg)
-        for rel in (("CONVENTIONS.md",), ("docs", "workflow.md")):
+        for rel in (("CONVENTIONS.md",), ("docs", "development.md")):
             with self.subTest(path="/".join(rel)):
                 text = " ".join(read(*rel).split())
                 self.assertIn("the suite on Linux, Windows and macOS on every push", text)

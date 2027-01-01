@@ -22,7 +22,7 @@ branch adds:
 The files left out are missing from:
 
 - the reviewer's diff (the prompt names them)
-- preflight's diff size and list of long lines ([workflow.md](../workflow.md#workflow-1))
+- preflight's diff size and list of long lines ([docs/workflow/change.md](../workflow/change.md#preflights-reminders))
 - the related documents under [doc_roots](#doc_roots)
 
 A test file already on the base that `exclude` leaves out stays on the prompt's list of existing test
@@ -93,7 +93,8 @@ read, a git call for it fails or none of the roots exists, and never stops for i
 ### A prompt of your own
 
 A project's own `[review] prompt` also needs `$real_step_section` and `$real_tests_section`, which carry
-the rules for an AC marked `(real)` ([docs/workflow.md](../workflow.md)) whatever `doc_roots` says;
+the rules for an AC marked `(real)`
+([docs/workflow/change.md](../workflow/change.md#criteria-tried-on-the-real-thing)) whatever `doc_roots` says;
 without them such an AC is reviewed like any other.
 
 ## Where the review files go

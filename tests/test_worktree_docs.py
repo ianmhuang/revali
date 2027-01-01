@@ -38,7 +38,7 @@ class DocsTests(unittest.TestCase):
     """AC-1, AC-2, AC-10"""
 
     def test_readme_has_the_several_agents_section(self):
-        text = read("docs/workflow.md")
+        text = read("docs/workflow/worktrees.md")
         self.assertIn("## Several agents on one repository", text)
         section = text.split("## Several agents on one repository", 1)[1].split("\n## ", 1)[0]
         for phrase in (

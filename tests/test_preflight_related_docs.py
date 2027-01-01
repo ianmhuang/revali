@@ -315,7 +315,7 @@ class Docs(unittest.TestCase):
         """PR #163 r1 F1, F2"""
         agents = read(os.path.join(ROOT, "AGENTS.md"))
         self.assertIn("Never run revali on your own (`preflight` aside:", agents)
-        workflow = read(os.path.join(ROOT, "docs", "workflow.md"))
+        workflow = read(os.path.join(ROOT, "docs", "workflow", "change.md"))
         self.assertRegex(workflow, r"commits, runs `revali preflight`")
 
     def test_configuration_states_the_list_and_its_limit(self):

@@ -176,7 +176,11 @@ class AuditLows(unittest.TestCase):
         self.assertNotIn("(a dry run probes none)", configuration)
 
     def test_ac_rule_names_the_joined_line(self):
-        for parts in (("templates", "change.md"), ("skill", "SKILL.md"), ("docs", "workflow.md")):
+        for parts in (
+            ("templates", "change.md"),
+            ("skill", "SKILL.md"),
+            ("docs", "workflow", "change.md"),
+        ):
             with self.subTest(file=parts):
                 text = flat(*parts).replace('"', "`")
                 self.assertIn(

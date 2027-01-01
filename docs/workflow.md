@@ -33,6 +33,12 @@ are in [docs/commands.md](commands.md), the configuration keys in
 [docs/configuration.md](configuration.md).
 To install revali first, see Installing revali below.
 
+| Page | Holds |
+|---|---|
+| this page | why the sessions are separate, and a run from its start to its result |
+| [docs/workflow/change.md](workflow/change.md) | from the request to the commit: the steps, writing acceptance criteria, preflight's reminders |
+| [docs/workflow/worktrees.md](workflow/worktrees.md) | several agents on one repository, merging from a worktree, a PR merged or closed elsewhere |
+
 ## Why separate sessions
 
 Each role runs in its own session with its own inputs, so nobody grades
@@ -79,161 +85,13 @@ the mix of projects has changed.
 
 ## Workflow
 
-The acceptance criteria come before the code. In a project that has
-`revali.toml`, the author session (Claude Code, agy or Codex following
-[skill/SKILL.md](../skill/SKILL.md), or you) starts a change by writing
-`.revali/<branch>/change.md` from [templates/change.md](../templates/change.md) with the
-`Request`, `Goal`, numbered acceptance criteria, `Out of scope`, and
-`Dependencies` sections, keeps `status: draft` in the front matter, and
-shows the criteria to the user. Approval means deleting the `status: draft`
-line; preflight refuses a draft (`change.md: status is 'draft'; review it and
-remove the status line`), so nothing runs on unapproved criteria.
-
-Then the author:
-
-1. implements, writes its own tests and runs the existing suite;
-2. fills in `What` and, when users notice the change, `Impact on users`,
-   commits, runs `revali preflight`;
-3. acts on its reminders: updates any document the change has made stale, rewraps long lines,
-   gives long text another form, and commits again.
-
-The user then asks for the review (types `/revali`, or says so in other words). The
-reviewer's acceptance tests come on top of the author's tests, not instead of them.
-
-### Long lines and badges
-
-The long lines are lines of prose the change added or edited that run more than 8 columns
-past the text around them, the usual trace of a sentence spliced into a wrapped paragraph.
-Preflight prints at most 10, as `<file>:<line>: <n> columns, the text around it <m>` (an
-East Asian wide character counts as two).
-
-- It looks at paragraphs and list items of Markdown, Python docstrings, whole-line comments
-  and Kconfig help texts, in the files the review reads.
-- It measures a line against the other lines of its paragraph when there are at least five,
-  not counting the last, and else against the wider of the file's usual wrap and the
-  paragraph's middle width. There is no width to configure.
-- It leaves out lines under 60 columns, tables, code blocks, headings, a line that is mostly
-  one URL, and text not wrapped at 100 columns or less.
-
-Preflight also names text the change makes too long to read
-([docs/configuration/pull-requests.md](configuration/pull-requests.md#document-length)) and, with `[badges] check = true`, the
-README badges that do not match the project, each once; changing the README is up to you.
-
-All three are reminders: they never stop preflight or change the exit code. `revali run`
-prints them too, but goes on to the review, so run `revali preflight` before a later round as
-well.
-
-### Writing acceptance criteria
-
-Each acceptance criterion is one bullet, `- AC-n: text`, with at least one
-such line and at least eight characters of text in each. A note may stand in
-parentheses before the colon (`- AC-2 (PR #30 F1): text`), and the text goes
-on over the lines after it, indented continuation lines or unindented ones, up
-to a blank line, a `## ` section heading, a list item indented no deeper than the AC, or
-another AC line at any indent, which starts a new AC. Only the Acceptance criteria
-section is checked: any other line in it that starts like an AC
-(`- **AC-3**: ...`, `- AC-3 text`, `1. AC-4: ...`) stops preflight with exit 1,
-listed with the line's number among the other change.md problems (inside an AC's text only a
-list item or an `AC-n:` line does, so `-AC-2 text` right under an AC joins it); a paragraph
-that merely begins with an AC id, without a bullet or a colon, is prose.
-Preflight's `ok:` line lists the ids it parsed, so a criterion that was not
-read is visible before anything is pushed.
-
-### Criteria tried on the real thing
-
-The Reviewer sees the repository and the sandbox runs its tests, so neither notices when a
-fake or a hand-made sample differs from the real thing. When the changed behaviour depends on
-something outside the repository that the tests replace that way (real files or data,
-hardware, an operating system, another program or service, a live model), one criterion says
-what will be tried on the real thing, which and how many, and the result expected, and is
-marked `(real)` in the note before its colon: `- AC-3 (real): ...`, or `(real, PR #30 F1)`
-beside another note. The author
-tries it before the review and records what came out in `What`. When it cannot be tried,
-`What` says "unverified" and what is missing, and the author tells the user before the review;
-the user decides whether to go on. A change that tests in the repository can show in full
-needs no such criterion. Preflight does not check any of this: it cannot tell whether a
-change depends on something outside.
-
-The Reviewer cannot repeat the try either, so for a marked criterion it compares the result in
-`What` with the one the criterion expects and lists the criterion as not testable, with the
-result as the reason. The prompt carries these rules only when change.md marks a criterion; an
-unmarked one is reviewed like any other, and every other review gets the prompt it got before. A
-project's own `[review] prompt` needs the two placeholders for them
-([docs/configuration/review.md](configuration/review.md#a-prompt-of-your-own)). A
-result that contradicts the criterion blocks the merge, and so does a missing one: no result,
-only that it ran, or less tried than the criterion asks. "Unverified" does not block; the
-review's summary says what was not tried.
-
-### What the author session reads
-
-To make an authoring session do this without being asked each time, paste
-[templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,
-and the entry block of each author tool into that tool's file:
-[templates/CLAUDE-snippet.md](../templates/CLAUDE-snippet.md) into `CLAUDE.md` for Claude Code,
-which reads `AGENTS.md` only when the project has no `CLAUDE.md`, and
-[templates/GEMINI-snippet.md](../templates/GEMINI-snippet.md) into `GEMINI.md` for agy, which
-reads `AGENTS.md` itself but only includes the checklist through that file. Codex reads
-`AGENTS.md` itself and needs no block of its own; it does not load the checklist by itself, but
-reads it because the `AGENTS.md` block says so.
-`revali init` does that (Project setup below). The `AGENTS.md` block is short: it sends the
-session to [skill/SKILL.md](../skill/SKILL.md), the one place that holds the whole flow, and
-keeps three rules that hold even before the session has read it.
-
-### Leaving the rest to the session
-
-The user can authorize the rest of an item while approving its acceptance criteria, in words
-that name the item and the actions: commit, push, the revali runs and the merge. The session
-then goes on to the merge by itself and stops to ask in the cases that
-[skill/SKILL.md](../skill/SKILL.md) lists. This is a rule for the authoring session; revali
-itself does not check it, and `revali merge` runs whenever it is called. Without such words the
-user asks for the review and decides on the merge.
-
-[Back to top](#workflow)
+From the request to the commit: the acceptance criteria, what preflight reminds of, what the author session
+reads: [docs/workflow/change.md](workflow/change.md#the-steps).
 
 ## Several agents on one repository
 
-One working tree has one checked-out branch, so give every agent session
-its own worktree: `git worktree add ../<name> -b <branch>` from the primary
-tree, then work, run and merge there. Each worktree has its own `.revali/`
-state and locks, so runs in different worktrees are independent. A second
-`run` in the same checkout, whatever branch it is on, is refused by
-`tree.lock` with the running branch and pid; `wait --branch <b>` waits for
-that run and `stop` stops it, from any branch or a detached HEAD. Sandbox
-clones are keyed `<repo>/<branch>-<key>/<label>` on the WSL distro and
-`<repo>/<branch>-<key>/<label>-<id>` on the ssh host (a new `<id>` for each
-session, [sandbox.md](sandbox.md)), where `<key>` comes from the checkout's
-path and the exact branch name (earlier revali versions used
-`<repo>/<branch>/<label>`), so validations of different branches, and of
-different repositories whose directories share a name, never share a
-directory.
-
-### Merging from a worktree
-
-`merge` from a linked worktree merges the PR, deletes the remote branch,
-detaches the worktree at the merged base and drops the local branch; the
-worktree itself stays until you run `git worktree remove <path>` from the
-primary tree, and `git pull` in the tree that holds the base (the merge
-output's `worktree:` line names it) brings in the merge. `merge` in the primary
-tree while a linked worktree holds the base branch is refused. Two clones
-with the same branch checked out are not a supported layout: they would
-share the PR.
-Worktree mode in `merge` (no `--delete-branch`, detach, drop the local branch
-by hand) applies only when the base branch is checked out in another
-worktree; a linked worktree whose base is checked out nowhere else merges
-like the primary tree, with `--delete-branch`, and gh checks out the base
-there. After a merge outside worktree mode, revali checks out the base if
-gh did not and runs `git pull --prune`, once more after a short pause when
-it fails. A checkout or pull that still fails is a `note:` line with git's
-error (both errors when the two attempts differ, since a first attempt that
-stopped in a conflict makes the second fail for that reason) and what to
-run. Any other git failure while updating the tree is a note saying
-updating the tree stopped. When git cannot be run while deleting the
-local branch, the `local:` line says it could not tell whether the branch
-was removed; a `git branch -D` that runs and fails leaves the branch, and
-the line says it was kept, with git's error. The PR is merged, so the
-exit code stays 0.
-
-[Back to top](#workflow)
+One worktree for each, merging from it, and a PR that was merged or closed elsewhere:
+[docs/workflow/worktrees.md](workflow/worktrees.md#several-agents-on-one-repository).
 
 ## Running
 
@@ -502,44 +360,6 @@ and HEAD is still the commit that round left (the reviewer's test commit),
 the run skips the reviewer and goes to validation, so the review is not paid
 twice. The rule keys on that commit: amend or rebase it and the next run is a
 normal new round.
-
-### revali's own CI
-
-revali's own CI ([.github/workflows/test.yml](../.github/workflows/test.yml)) runs lint and the
-suite on Linux, Windows and macOS on every push, and `revali merge` waits for it as it waits
-for any project's checks. Every leg runs as jobs in parallel, each one shard of the suite
-(`RUN_PARALLEL_SHARD=K/N`, the same as `tests/run_parallel.py --shard K/N`), which together
-run every test once on each: two for each Ubuntu Python version (lint on the first 3.x job
-only), eight on Windows and three on macOS, and `revali merge` waits for all of them. The
-macOS jobs install GNU coreutils first, since the sandbox runs each step under `timeout`.
-The Windows jobs put the real `git.exe` before Git for Windows' launcher on PATH, which saves
-a process on every git call.
-The shards are balanced by the seconds per test class recorded in
-[tests/durations.json](../tests/durations.json) (the runner's docstring says how to refresh
-it), and [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the same seconds
-add up to more than the suite's budget. revali's own
-`revali.toml` raises `checks_timeout_min` above the job's `timeout-minutes`; its comment has
-the measured times. A leg's time depends on the runner it lands on, so every leg
-prints the CPU model and the logical processor count before the suite
-([.github/runner_facts.py](../.github/runner_facts.py)).
-
-How often the reviewer finds a bug it is known to have found before is measured by
-[tools/review_bench.py](../tools/review_bench.py), which replays archived review rounds as a first round;
-[bench/README.md](../bench/README.md) says how to run it and build a case.
-
-### A PR merged or closed elsewhere
-
-A PR merged without `revali merge` (the web UI, a plain `gh pr merge`, a
-`revali merge` interrupted after its merge) or closed without merging is
-recorded with `revali archive`, or `revali archive --branch <branch>` from
-another branch or a detached HEAD: it asks gh how the PR ended and never
-merges it. Merged, the stage becomes `merged` and the local branch goes unless it
-is checked out or holds commits the PR did not show;
-closed, the stage becomes `closed` and the branch stays. Either way the
-history row says so and the review files move to the archive as at
-`revali merge`, so `revali stats` stops counting the branch as ready to
-merge. `revali clean <branch>` deletes the review files instead
-([docs/side-effects/merge.md](side-effects/merge.md#archiving)).
 
 [Back to top](#workflow)
 

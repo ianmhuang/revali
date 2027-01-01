@@ -193,8 +193,10 @@ class WhatItDoes(unittest.TestCase):
         found = dict(headings("docs/workflow.md"))
         self.assertEqual(found["workflow"], "# Workflow")
         self.assertEqual(found["workflow-1"], "## Workflow")
-        # the acceptance-criteria row lands on the section, not on the page title
-        self.assertIn("(workflow.md#workflow-1)", capability_rows(read("docs", "overview.md"))[0])
+        # the acceptance-criteria row leads to the page that has them since M3.91.4.3
+        self.assertIn(
+            "(workflow/change.md#the-steps)", capability_rows(read("docs", "overview.md"))[0]
+        )
 
     def test_every_heading_link_on_the_linked_pages_resolves(self):  # round 1 follow-up
         # test_doc_links accepts `#heading` on these pages; the heading is checked here
@@ -393,11 +395,12 @@ class OtherDocs(unittest.TestCase):
     """AC-7"""
 
     def test_workflow_states_the_ac_line_format_and_the_tracked_state_refusal(self):
-        flat = " ".join(read("docs", "workflow.md").split())
+        flat = " ".join(read("docs", "workflow", "change.md").split())
         self.assertIn("`- AC-n: text`", flat)
         self.assertIn("(`- AC-2 (PR #30 F1): text`)", flat)
         self.assertIn("indented continuation lines", flat)
         self.assertIn("stops preflight with exit 1", flat)
+        flat = " ".join(read("docs", "workflow.md").split())
         self.assertIn("while git tracks any file under the state directory", flat)
 
     def test_configuration_has_the_label_table(self):

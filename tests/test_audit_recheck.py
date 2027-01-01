@@ -104,11 +104,11 @@ class Workflow(unittest.TestCase):
         self.assertIn(
             "`git pull` in the tree that holds the base (the merge output's `worktree:` line "
             "names it)",
-            flat("docs", "workflow.md"),
+            flat("docs", "workflow", "worktrees.md"),
         )
 
     def test_ac_continuation_and_section(self):
-        text = flat("docs", "workflow.md")
+        text = flat("docs", "workflow", "change.md")
         self.assertIn("indented continuation lines or unindented ones", text)
         self.assertIn("Only the Acceptance criteria section is checked", text)
 
@@ -214,7 +214,12 @@ class SkillAndTemplate(unittest.TestCase):
                 self.assertIn("any other line that starts like an AC stops preflight", text)
 
     def test_only_a_section_heading_ends_an_ac(self):  # round 1 F2
-        for rel in (("skill", "SKILL.md"), ("templates", "change.md"), ("docs", "workflow.md")):
+        pages = (
+            ("skill", "SKILL.md"),
+            ("templates", "change.md"),
+            ("docs", "workflow", "change.md"),
+        )
+        for rel in pages:
             with self.subTest(path="/".join(rel)):
                 self.assertIn("section heading", flat(*rel))
         head = "---\ntitle: t\nkind: fix\n---\n\n## Acceptance criteria\n- AC-1: first text\n"
