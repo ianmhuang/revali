@@ -77,7 +77,7 @@ stated.
   through the sandbox to `test_dir` (made when missing), and removes them, and
   that directory, right after. `revali preflight` leaves this out, with a note, while a
   run is working in the same tree. Codex itself keeps its login, logs and caches in
-  that home ([configuration.md](configuration.md))
+  that home ([docs/configuration/codex.md](configuration/codex.md))
 - before every Reviewer session (not in a dry run), moves your
   `.revali/<branch>/selfcheck.md`, when there is one, out of the repository to
   `~/.revali/held/<key>/`, so the Reviewer's tools do not find it in the working

@@ -3,7 +3,7 @@
 # Every key here may be repeated in the other two files, except api_key_env
 # under any [engines.<name>] (see there); the most specific file wins. Keys
 # that name a file are relative to the project root; empty means "the file
-# revali ships with".
+# revali ships with". The layers are described in docs/configuration.md.
 
 [paths]
 state_dir = ".revali"            # per-branch state under <repo>/<state_dir>/<branch>/
@@ -51,7 +51,8 @@ effort = "high"
 tier_effort = { "gemini-4-carbon" = "medium" }   # Carbon takes low, medium and high
 keep_env = []
 
-# The Codex CLI (codex), GPT models on a ChatGPT login of revali's own (docs/configuration.md).
+# The Codex CLI (codex), GPT models on a ChatGPT login of revali's own
+# (docs/configuration/codex.md).
 # The order is OpenAI's; what revali measured is in docs/model-measurements.md. A codex session
 # needs a token budget too, and is told about it only after it ended.
 [engines.codex]

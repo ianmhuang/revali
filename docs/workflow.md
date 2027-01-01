@@ -455,7 +455,7 @@ Reviewer has no fallback, so it never runs on another model unasked. revali does
 review would then run on a weaker model than the one configured without the user having
 chosen it; `--reviewer-model` is that choice,
 made by the user for one run ([docs/configuration/models.md](configuration/models.md#--reviewer-model)).
-For agy as the Reviewer when Claude is not available, see [docs/configuration.md](configuration.md). A
+For agy as the Reviewer when Claude is not available, see [docs/configuration/agy.md](configuration/agy.md). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.

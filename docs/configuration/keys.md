@@ -144,8 +144,8 @@ More in [Checks, labels, badges and document length](pull-requests.md).
 ## `[engines.<name>]`
 
 One table per engine. More in [Models](models.md), [Credentials and the API key switch](api-key.md),
-[The agy engine](../configuration.md#the-agy-engine) and
-[The codex engine](../configuration.md#the-codex-engine).
+[The agy engine](agy.md) and
+[The codex engine](codex.md).
 
 | Key | claude | agy | codex | What it does |
 |---|---|---|---|---|
