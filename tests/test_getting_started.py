@@ -26,6 +26,8 @@ class GettingStarted(unittest.TestCase):
         fifth, last = rest.split("\n5. ", 1)[1], rest.split("\n7. ", 1)[1]
         self.assertIn("`base_branch`", fifth.split("\n6. ", 1)[0])
         self.assertNotIn("git add -A", rest)
+        # round 2 F1: init writes another entry file for another tool
+        self.assertIn("for agy `GEMINI.md` in place of `CLAUDE.md`, for Codex neither", flat(fifth))
         self.assertIn("(side-effects.md)", last.split("/revali\n", 1)[0])
 
     def test_another_tool_is_sent_to_its_page(self):  # AC-1

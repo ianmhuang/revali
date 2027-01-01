@@ -1,6 +1,6 @@
 # Getting started
 
-From nothing to the first review, with Claude Code. agy and Codex differ in steps 3 and 4.
+From nothing to the first review, with Claude Code. agy and Codex differ in steps 3, 4 and 5.
 `<revali dir>` is the directory you clone revali into, as an absolute path. Where Python 3 is only
 `python3`, type `python3` for `python`.
 
@@ -42,6 +42,9 @@ From nothing to the first review, with Claude Code. agy and Codex differ in step
      `runner = "local"` where there is no WSL ([the runners compared](sandbox.md#in-short))
    - `revali.toml`: `base_branch`, when your default branch is not `main`
    - `AGENTS.md`: the path of your checkout in place of `<revali dir>`
+
+   `git add` gets the files init listed as written: for agy `GEMINI.md` in place of
+   `CLAUDE.md`, for Codex neither, and no `.gitignore` when init did not name it.
 
    ```
    git add revali.toml CONVENTIONS.md AGENTS.md CLAUDE.md .github/release.yml .gitignore
