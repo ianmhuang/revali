@@ -55,8 +55,9 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
    - `Goal`: what must be true when this is merged.
    - `Acceptance criteria` as `- AC-n: ...`, each an observable behaviour
      one test can check, except one marked `(real)` (below), which no test has to
-     check. Derive them from the request and from what you
-     know of the code; list edge and failure cases, not only the happy path.
+     check. An AC holds one behaviour; a second one gets an AC of its own. Derive
+     them from the request and from what you know of the code; list edge and
+     failure cases, not only the happy path.
      Write each as `- AC-n: text`; a note in parentheses before the colon
      (`- AC-2 (PR #30 F1): text`) is fine, and continuation lines, indented
      or not, join the AC's text up to a blank line, a `## ` section heading, a
@@ -118,7 +119,7 @@ Fill in the sections of `change.md` that people read on the PR:
   `- #207: fixes the low finding of its round 2` (or `owner/repo#207`). They go into the
   merge commit.
 - `How it was checked`: what you compared, which tests changed and why, which commands ran
-  with what result. The PR shows it collapsed.
+  with what result. The PR shows it in a collapsed block.
 
 What is unverified and what users have to do is never only in `How it was checked`: it goes
 into `What` or `Impact on users` too.

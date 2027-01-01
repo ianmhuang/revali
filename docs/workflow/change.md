@@ -36,7 +36,9 @@ and the first paragraph of `What` and of `Why` goes into the merge commit.
 | `Related` | optional: the pull requests and issues a reader has to know about |
 | `How it was checked` | optional: what was compared, which tests changed, which commands ran |
 
-- `How it was checked` is collapsed on the PR, unless it contains the word `unverified`. What was not verified,
+- The PR shows `Impact on users`, `What`, `Why` and `Related`; the rest is in collapsed blocks, one for the goal
+  and the scope, one for the acceptance criteria, one for how it was checked, one for the review rounds.
+- `How it was checked` is collapsed, unless it contains the word `unverified`. What was not verified,
   and what users have to do, is never only there.
 - `Related` has one item for each, `- #207: fixes the low finding of its round 2`, or `- owner/repo#207: ...`.
   They go into the merge commit as `Related: #207 (fixes the low finding of its round 2)`. revali checks no
@@ -45,7 +47,8 @@ and the first paragraph of `What` and of `Why` goes into the merge commit.
 ## Writing acceptance criteria
 
 Each criterion is one bullet, `- AC-n: text`. There has to be at least one, with at least eight characters of text
-in each.
+in each. A criterion holds one behaviour that can be checked; a second one gets a criterion of its own. No check
+enforces that.
 
 | Part | What is allowed |
 |---|---|

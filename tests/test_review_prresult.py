@@ -1,8 +1,8 @@
 """Review of feature/pr-readability: the text of the PR.
 
 AC-1 the bold result line on top of it, from the first review round on and never before one;
-AC-2 what follows it in full and what is in the one collapsed block; AC-3 `How it was checked`
-is in the block unless it says `unverified`; AC-10 the backfill tool reads the three forms the
+AC-2 what follows it in full and what is in the collapsed blocks; AC-3 `How it was checked`
+is in a block unless it says `unverified`; AC-10 the backfill tool reads the three forms the
 text has had.
 
 The text is taken from `pr.pr_body`, or from what the fake gh received in a run."""
@@ -102,27 +102,39 @@ class ResultLine(unittest.TestCase):
 class Sections(unittest.TestCase):
     """AC-2, AC-3"""
 
-    def split(self, text):
-        self.assertEqual(text.count("<details>"), 1, text)
-        self.assertEqual(text.count("</details>"), 1, text)
-        above, rest = text.split("<details>")
-        inside, after = rest.split("</details>")
-        self.assertEqual(after.strip(), "", text)
+    def split(self, text, *titles):
+        """What stands above the collapsed blocks, and the blocks, which have these titles: bold,
+        and followed by the blank line GitHub needs to render what is inside."""
+        self.assertEqual(text.count("<details>"), len(titles), text)
+        self.assertEqual(text.count("</details>"), len(titles), text)
+        above, first, inside = text.partition("<details>")
+        block = r"<details>\n<summary><b>([^<]+)</b></summary>\n\n.*?</details>\n"
+        self.assertEqual(re.findall(block, first + inside, re.S), list(titles))
+        self.assertEqual(re.sub(block, "", first + inside, flags=re.S).strip(), "", text)
         return above, inside
 
     def test_four_sections_then_one_block_with_the_rest(self):
-        above, inside = self.split(text_of())
+        above, inside = self.split(
+            text_of(),
+            "Goal and scope",
+            "Acceptance criteria (1)",
+            "How it was checked",
+            "Review rounds (1), and the header of change.md",
+        )
         below_line = above.split("\n", 1)[1].strip()
         self.assertEqual(below_line, squeezed(IMPACT, WHAT, WHY, RELATED))
         for section in (GOAL, ACS, SCOPE, CHECKED):
             self.assertIn(section.strip(), inside)
         self.assertIn("| 1 | CHANGES_REQUESTED | m | $0.50 |", inside)
         self.assertNotIn("the words of the user", above + inside)
-        # bold, and followed by the blank line GitHub needs to render what is inside
-        self.assertRegex(inside, r"^\s*<summary><(b|strong)>[^<]+</(b|strong)></summary>\n\n")
 
     def test_unverified_brings_the_whole_section_above_the_block(self):
-        above, inside = self.split(text_of(WHOLE.replace(CHECKED, OPEN)))
+        above, inside = self.split(
+            text_of(WHOLE.replace(CHECKED, OPEN)),
+            "Goal and scope",
+            "Acceptance criteria (1)",
+            "Review rounds (1), and the header of change.md",
+        )
         self.assertIn(OPEN.strip(), above)
         self.assertNotIn("How it was checked", inside)
         self.assertLess(above.index("## Related"), above.index("## How it was checked"))

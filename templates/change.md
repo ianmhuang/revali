@@ -12,9 +12,9 @@ status: draft
      Delete the "status: draft" line only after the user approves; revali
      refuses a draft. After implementation: fill in What, Why and How it
      was checked. The PR description shows Impact on users, What, Why and
-     Related; the rest is collapsed there, How it was checked too unless it
-     contains the word "unverified". What is unverified and what users have
-     to do is never only in How it was checked.
+     Related; the rest is in collapsed blocks there, one per topic, How it
+     was checked too unless it contains the word "unverified". What is
+     unverified and what users have to do is never only in How it was checked.
      The first paragraph of What and of Why goes into the merge commit
      without the rest: write one that can be read on its own, and put a
      list below it (of a list that comes first, only its first item goes
@@ -27,6 +27,8 @@ status: draft
      has to know about (this change completes, corrects, replaces or
      depends on it): "- #207: fixes the low finding of its round 2", or
      "- owner/repo#207: ...". They go into the merge commit.
+     An AC holds one behaviour that can be checked; a second behaviour gets
+     an AC of its own.
      Each AC is "- AC-n: text", optionally with a note before the colon
      ("- AC-2 (PR #30 F1): text"); its continuation lines, indented or
      not, join its text up to a blank line, a "## " section heading, a
@@ -63,7 +65,7 @@ status: draft
 <what must be true when this is merged>
 
 ## Acceptance criteria
-- AC-1: <observable behaviour a test can check>
+- AC-1: <one observable behaviour a test can check>
 - AC-2: <another one; the reviewer maps every AC to a test, or records why it cannot be tested>
 
 ## Out of scope

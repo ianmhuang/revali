@@ -67,9 +67,17 @@ verbatim words stay local. No section's text is changed. From top to bottom:
    validation's result and the last round's findings by severity.
 2. Impact on users, What, Why and Related, those that are filled in.
 3. `How it was checked`, only when it contains the word `unverified`.
-4. One collapsed block with everything else: the other sections and the status table.
+4. Everything else in up to four collapsed blocks, each of which opens on its own. One with nothing in it is
+   left out.
 
 With none of the sections of 2 and 3 filled in, nothing is collapsed.
+
+| The block | What it holds |
+|---|---|
+| Goal and scope | Goal, Out of scope, Dependencies, and every section named nowhere else here |
+| Acceptance criteria (*number*) | that section |
+| How it was checked | that section, unless it is above (3) |
+| Review rounds (*number*), and the header of change.md | the front matter of change.md and the table of the rounds; before the first round `Header of change.md`, without the table |
 
 | The result | When |
 |---|---|
