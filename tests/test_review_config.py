@@ -225,7 +225,7 @@ class ReadmeAdditions(unittest.TestCase):
 
     def test_files_section(self):
         self.assertTrue(self.files_doc.startswith("# Files\n"))
-        files = self.files_doc.split("# Files\n", 1)[1].split("\n## ", 1)[0]
+        files = self.files_doc.split("# Files\n", 1)[1]
         self.assertIn("| Document | Written by | Read by | Default location | Config key |", files)
         for token in (
             "`change.md`",
@@ -244,7 +244,7 @@ class ReadmeAdditions(unittest.TestCase):
             self.assertIn(token, files, token)
 
     def test_model_paragraph_in_configuration(self):
-        conf = self.config_doc.split("# Configuration\n", 1)[1].split("\n## ", 1)[0]
+        conf = self.config_doc.split("# Configuration\n", 1)[1]
         self.assertIn('`model = "auto"`', conf)
         self.assertIn("one tier above", conf)
         self.assertIn("one tier below", conf)

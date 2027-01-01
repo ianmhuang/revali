@@ -437,7 +437,9 @@ class ReleaseSteps(unittest.TestCase):
         self.assertIn("A release that was not audited uses neither", audit)
         self.assertIn("tests/test_changelog.py", audit)
         page = unwrap(read("docs/releasing.md"))
-        self.assertTrue(page.startswith("# Releasing At every third release, every document"))
+        self.assertIn(
+            "## When the documents are checked At every third release, every document", page
+        )
         overview = read("docs/overview.md")
         self.assertIn("An audit of every document against the code every third release", overview)
         self.assertNotIn("against the code before a release", overview)

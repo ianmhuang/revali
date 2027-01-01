@@ -123,7 +123,7 @@ class Pages(unittest.TestCase):
         text = read("docs", "model-comparison.md")
         note = re.search(r"^> \[!NOTE\]\n((?:>.*\n)+)", text, re.M)
         self.assertIsNotNone(note)
-        self.assertLess(note.start(), text.index("\n## "))
+        self.assertLess(note.start(), text.index("\n## Suggestions\n"))
         words = " ".join(note.group(1).replace(">", " ").split())
         for part in (
             "2.2.0",

@@ -39,7 +39,7 @@ class Installing(unittest.TestCase):
             self.text.index("\n## Installing revali\n"), self.text.index("\n## Project setup\n")
         )
         # follow-up of round 1: the page's introduction points at it
-        intro = flat(self.text[: self.text.index("\n## ")])
+        intro = flat(self.text[: self.text.index("\n## Why separate sessions\n")])
         self.assertIn("To install revali first, see Installing revali below.", intro)
 
     def test_a_release_tag_not_main_and_why(self):

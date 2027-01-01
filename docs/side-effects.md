@@ -1,7 +1,42 @@
 # What revali does to your repository
 
+## In short
+
+| When | What changes |
+|---|---|
+| `revali run` | pushes your branch, opens a draft PR, commits the Reviewer's tests, comments on the PR |
+| the first run | tells git to ignore `.revali/` and commits that, if needed |
+| while the Reviewer works | undoes every change outside `test_dir`, yours too |
+| an unfinished review | deletes untracked test files in `test_dir` |
+| a failed validation | may open one GitHub issue per platform for a bug the base already had |
+| `revali merge` | merges the PR, deletes the branch, moves the review files to `~/.revali/archive/` |
+| `revali init` | writes missing setup files, adds its block to `AGENTS.md`; commits nothing |
+| `revali release` | makes and pushes a tag, publishes a GitHub Release |
+| `revali preflight` | fetches the base branch; commits and pushes nothing |
+
+It never merges on its own and refuses to review a repository you do not own.
+
+## On this page
+
+- [What this page covers](#what-this-page-covers)
+- [Before the review](#before-the-review)
+- [Pushing and the draft PR](#pushing-and-the-draft-pr)
+- [Title, labels and format](#title-labels-and-format)
+- [The Reviewer's test files](#the-reviewers-test-files)
+- [Comments on the PR](#comments-on-the-pr)
+- [Issues for bugs the base already had](#issues-for-bugs-the-base-already-had)
+- [Merging](#merging)
+- [Archiving](#archiving)
+- [Badges, setup and releases](#badges-setup-and-releases)
+- [Cleaning up after an unfinished review](#cleaning-up-after-an-unfinished-review)
+- [What it never does](#what-it-never-does)
+
+## What this page covers
+
 Read this before the first run. All of it is on the feature branch unless
 stated.
+
+## Before the review
 
 - appends the state directory (`.revali/`) to `.gitignore` and commits that,
   unless `git check-ignore` says the directory is already ignored by any
@@ -25,6 +60,9 @@ stated.
   (stat data only, no content changes); a `git add`, `commit` or `pull` you
   run in that checkout at the same moment can fail with `index.lock: File
   exists` and works when repeated
+
+## Pushing and the draft PR
+
 - `git push -u origin <branch>` and `gh pr create --draft`. With `[validate]
   parallel_baseline` (the default) this happens while the baseline is still
   running, so a branch whose existing suite fails can be left pushed with its
@@ -63,6 +101,9 @@ stated.
   repository's `.git`, then `git worktree remove --force` and `git worktree
   prune` when the session ends; a failed cleanup is logged and never stops
   the run
+
+## Title, labels and format
+
 - when a run reuses an open PR whose title differs from change.md's `title`,
   `gh pr edit <n> --title <title>`, since a squash merge takes the PR title as
   the commit subject on the base branch; a failure is a warning in the log and
@@ -99,6 +140,9 @@ stated.
   the files `git ls-files` lists sees them too; `git reset -q -- <files>`
   unmarks them afterwards, whatever lint returned.
   An empty `lint` line skips this and preflight prints a note saying so
+
+## The Reviewer's test files
+
 - commits the reviewer's test files into `test_dir`, with the trailers
   `Co-Authored-By: Claude <noreply@anthropic.com>`
   (the claude engine's; the codex engine's is `Codex <noreply@openai.com>`, and
@@ -159,6 +203,9 @@ stated.
   reviewer commit to lose); the next push is forced with lease. The mode
   is fixed once a branch has review rounds: a run with the other value
   stops with exit 2 before it pushes anything
+
+## Comments on the PR
+
 - posts review and validation results as PR comments; on a repository that
   is not private the comments are summaries (verdict, model, with
   `run --reviewer-model` or when `reviewer_top` limited what `auto` picked also the
@@ -183,6 +230,9 @@ stated.
   of change.md and the status table are in one collapsed block below them.
   A comment that cannot be posted, a `gh` that times out or
   cannot be started included, is a warning in the log and the run goes on
+
+## Issues for bugs the base already had
+
 - after a failed validation whose diagnosis marks a failure `cause: code`
   and `introduced_by: base` (with `[validate] issue_on`, the default): at
   most one `gh issue create` per failing platform as the author (a validation that fails
@@ -219,6 +269,9 @@ stated.
   A comment that fails, times out or cannot be started is a warning, and the
   rest of the merge goes on. Closing the issue is left
   to GitHub's handling of those keywords
+
+## Merging
+
 - before `revali merge` waits for CI (next item): `gh pr view <n> --json title`, and
   `gh pr edit <n> --title <title>` when the title differs from change.md's;
   when that edit fails nothing is merged (exit 1). A title that cannot be read,
@@ -286,6 +339,9 @@ stated.
   When `gh pr merge` exits non-zero but `gh pr view`
   reports the PR as MERGED, the merge counts as done and the local
   follow-up still runs
+
+## Archiving
+
 - on `revali archive [--branch <branch>]` (human-started, for a PR merged or
   closed without `revali merge`; refused while a run holds the branch or the
   working tree): `gh auth status` and `gh pr view <n> --json state`, nothing
@@ -305,6 +361,9 @@ stated.
   `merged_outside`), the same move of the state directory, and the local
   branch is left alone. The remote branch, the base branch and the issues a commit fixes
   are not touched
+
+## Badges, setup and releases
+
 - on `revali badges` (human-started) and, with `[badges] check = true`, in
   preflight and in the first `revali release` of a project: the reads
   `gh repo view` (the two commands), `gh api repos/{owner}/{repo}/license` and
@@ -319,7 +378,8 @@ stated.
   does not exist; appends
   the snippet block to an existing `AGENTS.md` or entry file that lacks its heading (not
   to a `CLAUDE.md` that already has an `@AGENTS.md` line); makes the state directory
-  ignored the way the first item above describes, without the commit. No
+  ignored the way [the first item above](#before-the-review)
+  describes, without the commit. No
   existing file is overwritten, nothing is committed or pushed, and gh is not called;
   the only git calls find the repository root and ask `git check-ignore`
 - on `revali release <version>` (human-started, on the base branch, or on `[project]
@@ -339,6 +399,9 @@ stated.
   already on origin on HEAD is neither made nor pushed, and an existing
   Release is left alone. A failed check, or `--dry-run`, creates and pushes nothing; no
   branch, commit or file is touched ([releasing.md](releasing.md))
+
+## Cleaning up after an unfinished review
+
 - after a review round that stops before its tests are committed (a failed
   or timed-out Reviewer session, unusable output, a smoke run that fails
   twice), deletes the untracked files matching `test_file_pattern` under
@@ -390,8 +453,11 @@ stated.
   This is the only deletion inside `test_dir` revali performs, so keep
   your own files off `test_file_pattern`
 
+## What it never does
+
 Outside `test_dir` and the state directory it changes only what this page
-lists, among them the ignore line of the first item, the revert of a reviewer's change above, the
+lists, among them the ignore line of
+[the first item](#before-the-review), the revert of a reviewer's change above, the
 index marks of the lint gate, the local runner's worktree, and what `merge`
 and `archive` do to branches and the checkout. It never
 commits a change to a test file the reviewer did not write,

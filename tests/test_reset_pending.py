@@ -268,7 +268,7 @@ class ReadmeDescribesIt(unittest.TestCase):
             os.path.join(os.path.dirname(HERE), "docs", "side-effects.md"), "r", encoding="utf-8"
         ) as fh:
             text = fh.read()
-        part = text.split("# What revali does to your repository", 1)[1].split("\n## ", 1)[0]
+        part = text.split("# What revali does to your repository", 1)[1]
         self.assertIn("`revali reset`", part)  # AC-6
         self.assertIn("cannot be deleted", part)
 
