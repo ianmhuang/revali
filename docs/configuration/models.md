@@ -10,7 +10,7 @@ The Reviewer's model, and what happens when it cannot serve:
 
 ```mermaid
 flowchart TB
-    Q{"Is a model named, in --reviewer-model or [review] model?"}
+    Q{"Do you name a model?"}
     Q -->|yes| N["that model"]
     Q -->|no, auto| A["one tier above the Developer's, at most reviewer_top"]
     N --> S["the session starts"]
@@ -24,6 +24,7 @@ flowchart TB
     K -->|no| X
 ```
 
+You name one in `[review] model`, or for a single run with [--reviewer-model](#--reviewer-model).
 `model = "auto"`, the default, goes by the ladder of the configured engine (`[engines.claude] tiers =
 ["haiku", "sonnet", "opus", "fable"]`) and the Developer's model (`author_model` in `change.md`):
 
