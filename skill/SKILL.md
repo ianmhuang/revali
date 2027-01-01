@@ -55,9 +55,8 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
    - `Goal`: what must be true when this is merged.
    - `Acceptance criteria` as `- AC-n: ...`, each an observable behaviour
      one test can check, except one marked `(real)` (below), which no test has to
-     check. An AC holds one behaviour; a second one gets an AC of its own. Derive
-     them from the request and from what you know of the code; list edge and
-     failure cases, not only the happy path.
+     check. Derive them from the request and from what you
+     know of the code; list edge and failure cases, not only the happy path.
      Write each as `- AC-n: text`; a note in parentheses before the colon
      (`- AC-2 (PR #30 F1): text`) is fine, and continuation lines, indented
      or not, join the AC's text up to a blank line, a `## ` section heading, a
@@ -78,6 +77,8 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      this AC; Phase 2 says how to record it. When tests in the repository can
      show the changed behaviour in full, write nothing about this, not even
      "not applicable".
+   - One AC holds one behaviour that can be checked; a second one gets an AC of its
+     own.
    - `Out of scope`, `Dependencies`.
    Leave `What` and `Why` for phase 2.
 3. Show the acceptance criteria to the user and wait. When you are writing
