@@ -350,7 +350,7 @@ class Docs(unittest.TestCase):
         self.assertIn("could not tell whether the branch was removed", text)
 
     def test_side_effects_md(self):
-        text = self.read("side-effects.md")
+        text = self.read("side-effects/merge.md")
         self.assertIn("then `git pull --prune`, tried twice", text)
         self.assertIn("not up to date", text)
 

@@ -66,13 +66,6 @@ SIDE_EFFECTS = (
     "Badges, setup and releases",
     "Cleaning up after an unfinished review",
 )
-SIDE_EFFECTS_MOVED = (
-    "Before the review",
-    "Pushing and the draft PR",
-    "Title, labels and format",
-    "The Reviewer's test files",
-    "Cleaning up after an unfinished review",
-)
 
 
 def defaults():
@@ -168,7 +161,7 @@ class Places(unittest.TestCase):
     def test_the_old_addresses_still_lead_somewhere(self):  # AC-4
         for name, sections, moved in (
             ("configuration", OLD_SECTIONS, MOVED),
-            ("side-effects", SIDE_EFFECTS, SIDE_EFFECTS_MOVED),
+            ("side-effects", SIDE_EFFECTS, SIDE_EFFECTS),
         ):
             text = read("docs/%s.md" % name)
             titles = [t for _, level, t in headings(text) if level == 2]

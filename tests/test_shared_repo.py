@@ -295,7 +295,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_side_effects(self):
-        text = self.read("docs", "side-effects.md")
+        text = self.read("docs", "side-effects", "comments-issues.md")
         self.assertIn("gh issue list", text)
         self.assertIn("opened outside this branch", text)
 

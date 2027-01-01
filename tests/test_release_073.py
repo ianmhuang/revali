@@ -110,7 +110,8 @@ class Changelog(unittest.TestCase):
         text = part("Documentation:")
         self.assertIn("`### <platform>: RESULT` block per platform (#128)", text)
         self.assertIn(
-            "`### <platform>: RESULT` block per platform", flat("docs", "side-effects.md")
+            "`### <platform>: RESULT` block per platform",
+            flat("docs", "side-effects", "comments-issues.md"),
         )
 
     def test_documentation_names_the_audit_fixes(self):  # review round 1 F1

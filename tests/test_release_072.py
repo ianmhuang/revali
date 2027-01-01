@@ -148,7 +148,7 @@ class AuditLows(unittest.TestCase):
         self.assertNotIn("the runner's cancel margins", text)
 
     def test_side_effects_summary_comments(self):
-        text = flat("docs", "side-effects.md")
+        text = flat("docs", "side-effects", "comments-issues.md")
         for needle in (
             "the number of questions",
             "finding ids with severity, kind and location",

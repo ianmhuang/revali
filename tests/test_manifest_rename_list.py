@@ -2,7 +2,8 @@
 the branch renames, whichever of its two names a manifest pattern matches, with both names
 (AC-1, AC-2); a file the review's diff leaves out stays off the line (AC-3). Checklist item 9
 lets the release change keep `skip-changelog` with the audit's fixes (AC-4), and
-docs/side-effects.md describes the per-platform blocks of the validation summary (AC-5).
+docs/side-effects/comments-issues.md describes the per-platform blocks of the validation summary
+(AC-5).
 
 The fixture's main has requirements.txt as its only manifest; `on_base` commits more there
 and merges main into feature/mul, so the rename is the branch's own change against a base
@@ -147,9 +148,9 @@ class Checklist(unittest.TestCase):
 class SideEffects(unittest.TestCase):
     def test_the_per_platform_blocks_are_described(self):
         """AC-5"""
-        text = flat(raw("docs", "side-effects.md"))
+        text = flat(raw("docs", "side-effects", "comments-issues.md"))
         self.assertIn(
-            "when several platforms are listed and the validation is not skipped as a whole, "
+            "When several platforms are listed and the validation is not skipped as a whole, "
             "the validation summary has one "
             "`### <platform>: RESULT` block per platform, with that platform's step exit "
             "codes and, on a FAIL, the lines above for that platform, or its skipped reason",

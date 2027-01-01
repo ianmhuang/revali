@@ -539,7 +539,7 @@ closed, the stage becomes `closed` and the branch stays. Either way the
 history row says so and the review files move to the archive as at
 `revali merge`, so `revali stats` stops counting the branch as ready to
 merge. `revali clean <branch>` deletes the review files instead
-([docs/side-effects.md](side-effects.md)).
+([docs/side-effects/merge.md](side-effects/merge.md#archiving)).
 
 [Back to top](#workflow)
 

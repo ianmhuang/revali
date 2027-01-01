@@ -39,7 +39,9 @@ class SideEffects(unittest.TestCase):
     """AC-2"""
 
     def setUp(self):
-        pages = ("side-effects.md", "side-effects/run.md", "side-effects/test-files.md")
+        pages = ["side-effects.md"] + [
+            "side-effects/%s.md" % n for n in ("run", "test-files", "merge")
+        ]
         self.doc = "\n".join(text("docs/" + p) for p in pages)
 
     def test_the_missing_side_effects_are_listed(self):

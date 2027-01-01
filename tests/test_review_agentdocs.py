@@ -69,9 +69,7 @@ class ReadmeAgents(unittest.TestCase):
         self.assertIn("detached HEAD", body)
 
     def test_merge_bullet_lists_the_worktree_side_effects(self):
-        body = unwrap(
-            read("docs/side-effects.md").split("# What revali does to your repository\n", 1)[1]
-        )
+        body = unwrap(read("docs/side-effects/merge.md").split("# What a merge does\n", 1)[1])
         bullet = body.split("on `revali merge`", 1)[1].split(" - ", 1)[0]
         for phrase in (
             "`gh pr merge --<method>` without `--delete-branch`",
