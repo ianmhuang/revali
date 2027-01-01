@@ -192,7 +192,8 @@ collapse_headings = ["Internal Changes"]   # release notes sections `revali rele
 
 [docs]
 check = true                     # preflight names text a change adds to a Markdown file that is too
-                                 # long to read, and the form to use (skill/writing-documents.md)
+                                 # long to read, and the form to use (skill/writing-documents.md),
+                                 # and a title or a What of change.md that is too long
 
 [badges]
 check = false                    # true = preflight names the README badges that do not match the

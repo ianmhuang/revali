@@ -148,9 +148,11 @@ class TokensAreCounted(Case):
         lines = out.splitlines()  # the run's log, in the foreground
         timing = [i for i, ln in enumerate(lines) if "run: timing" in ln][-1]
         self.assertIn("run: " + label, lines[timing - 1])
-        comment = self.comments()  # a private repository: review-1.md itself
+        comment = self.comments()  # a private repository: the full text
         self.assertIn("\ntokens: 1234\n", comment)  # the header
-        self.assertIn("APPROVE\n\n%s\n" % label, comment)  # and labelled, below the heading
+        model_line = "APPROVE\n\nmodel: claude-opus-5 (%s), cost: $0.50, %s\n"
+        reason = "auto: author model fixture is not on the ladder, using reviewer_top opus"
+        self.assertIn(model_line % (reason, label), comment)  # and labelled, below the heading
         self.assertIn("tokens: 1234\n", read_file(self.rdir(), "review-1.md"))
         self.assertEqual(self.history()[-1]["tokens"], 1234)
         code, stats = run_cli(["stats"])

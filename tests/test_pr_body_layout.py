@@ -69,8 +69,15 @@ class OnThePr(RepoCase):
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
-        for body in self.bodies("create") + self.bodies("edit"):
-            self.assertTrue(body.startswith(IMPACT + "## What\nAdded `mul(a, b)`"), body)
+        numbers = "1 review round; %s; last round: no findings**\n\n"
+        heads = (  # nothing above the sections at first, then exactly the result line
+            "",
+            "**Validation running. " + numbers % "not validated",
+            "**Ready to merge. " + numbers % "last validation passed",
+        )
+        sent = self.bodies("create") + self.bodies("edit")
+        for head, body in zip(heads, sent, strict=True):
+            self.assertTrue(body.startswith(head + IMPACT + "## What\nAdded `mul(a, b)`"), body)
             self.assertNotIn("## Request", body)
             self.assertLess(body.index("## Why"), body.index(FOLD_START))
             self.assertLess(body.index(FOLD_START), body.index("## Goal"))

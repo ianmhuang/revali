@@ -1,5 +1,5 @@
 ---
-title: <one line, becomes the PR title>
+title: <one main thing in at most 72 characters; becomes the PR title>
 kind: feature
 author_model: <model id of the session that writes the code>
 status: draft
@@ -10,11 +10,23 @@ status: draft
      Impact on users is optional: what someone who uses the project notices,
      and what they have to do, if anything.
      Delete the "status: draft" line only after the user approves; revali
-     refuses a draft. After implementation: fill in What and Why. The PR
-     description opens with Impact on users, What and Why. The first
-     paragraph of What and of Why goes into the merge commit: start each
-     with one that can be read on its own, and put a list below it (of a
-     list that comes first, only its first item goes there).
+     refuses a draft. After implementation: fill in What, Why and How it
+     was checked. The PR description shows Impact on users, What, Why and
+     Related; the rest is collapsed there, How it was checked too unless it
+     contains the word "unverified". What is unverified and what users have
+     to do is never only in How it was checked.
+     The first paragraph of What and of Why goes into the merge commit
+     without the rest: write one that can be read on its own, and put a
+     list below it (of a list that comes first, only its first item goes
+     there). What has at most 5 items and names no AC, except one marked
+     "(real)" with its result. A first paragraph of Why
+       bad:  Each of the three hid or lost a result.
+       good: A wait with a bad timeout, a base rerun without ssh and a
+             round of another version each hid or lost a result.
+     Related is optional, one item for each pull request or issue a reader
+     has to know about (this change completes, corrects, replaces or
+     depends on it): "- #207: fixes the low finding of its round 2", or
+     "- owner/repo#207: ...". They go into the merge commit.
      Each AC is "- AC-n: text", optionally with a note before the colon
      ("- AC-2 (PR #30 F1): text"); its continuation lines, indented or
      not, join its text up to a blank line, a "## " section heading, a
@@ -64,7 +76,13 @@ status: draft
 <optional: what a user of the project notices and has to do; delete the section when it adds nothing to What>
 
 ## What
-<what changed, in terms of files / modules / behaviour>
+<what changed: one paragraph that can be read on its own, then at most 5 items>
 
 ## Why
-<the problem this solves, when the request does not already say>
+<the problem this solves, when the request does not already say; the first paragraph can be read on its own>
+
+## Related
+<optional: "- #n: what this change has to do with it"; delete the section when there is none>
+
+## How it was checked
+<what was compared, which tests changed and why, which commands ran with what result>

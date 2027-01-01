@@ -22,8 +22,14 @@ REQUEST_BLOCK = "## Request\n" + REQUEST_LINE + "\n\n"
 # the fixture change.md with its Request section (heading, text, blank line) removed
 WITHOUT_REQUEST = CHANGE_MD.replace(REQUEST_BLOCK, "", 1)
 STATUS_HEADING = "\n## revali status\n"
-FOLD_START = "<details>\n<summary>The rest of change.md, and the review rounds</summary>\n\n"
+FOLD_START = (
+    "<details>\n<summary><b>Goal, acceptance criteria, scope, and the record of checks and review "
+    "rounds</b></summary>\n\n"
+)
 FOLD_END = "\n</details>\n"
+# the line a body opens with after the one APPROVE round, without findings or a question
+VALIDATING = "**Validation running. 1 review round; not validated; last round: no findings**\n\n"
+READY = "**Ready to merge. 1 review round; last validation passed; last round: no findings**\n\n"
 SUMMARIES_LINE = "public repository: PR comments will carry summaries only"
 FINDING_TEXT = "mul returns a float when both operands are large ints"
 
@@ -123,12 +129,13 @@ class PublicRepoBody(BodyCase):
     def test_every_edited_body_keeps_the_status_table_and_no_request(self):  # AC-1
         self.run_ok()
         edited = self.bodies("edit")
-        self.assertTrue(edited, self.fake_calls("gh"))
-        for body in edited:
+        self.assertEqual(len(edited), 2, self.fake_calls("gh"))
+        for result, body in zip((VALIDATING, READY), edited, strict=True):
             self.assert_no_request(body)
             self.assert_other_sections_verbatim(body)
-            # the sections, verbatim, then the status table
-            self.assertTrue(body.startswith(laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING), body)
+            # the result, the sections, verbatim, then the status table
+            head = result + laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING
+            self.assertTrue(body.startswith(head), body)
             self.assertIn("| round | verdict | model | cost |", body)
             self.assertIn("| 1 | APPROVE | claude-opus-5 | $0.50 |", body)
             self.assertIn("stage: `", body)
@@ -157,7 +164,8 @@ class PrivateRepoBody(BodyCase):
             self.assert_no_request(body)
             self.assert_other_sections_verbatim(body)
         self.assertTrue(
-            edited[-1].startswith(laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING), edited[-1]
+            edited[-1].startswith(READY + laid_out(WITHOUT_REQUEST, "") + STATUS_HEADING),
+            edited[-1],
         )
 
     def test_comments_keep_the_full_text(self):  # AC-1, AC-4
@@ -244,10 +252,10 @@ class HeadingRule(BodyCase):
         self.assert_no_request(on_disk)
         self.assertIn("## Goal\r\n`mul` multiplies two integers.\r\n", on_disk)
         self.assertNotIn("\n## Request", on_disk)
-        # revali's own two lines end in LF
+        # revali's own lines, the result and the block's first two, end in LF
         expected_head = laid_out(WITHOUT_REQUEST, "").replace("\n", "\r\n")
         expected_head = expected_head.replace(FOLD_START.replace("\n", "\r\n"), FOLD_START)
-        self.assertTrue(on_disk.startswith(expected_head + STATUS_HEADING), on_disk)
+        self.assertTrue(on_disk.startswith(READY + expected_head + STATUS_HEADING), on_disk)
         # the local change.md is still the CRLF file the author wrote (AC-3)
         self.assertEqual(self.read(".revali/feature__mul/change.md"), crlf)
 

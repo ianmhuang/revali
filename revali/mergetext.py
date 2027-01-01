@@ -12,6 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
 
+from revali.changedoc import COMMENT_RE, related_items
 from revali.config import Config, release_label
 from revali.state import State
 
@@ -20,7 +21,6 @@ NOT_STATED = "not stated"
 UNKNOWN = "unknown"
 SEVERITIES = ("high", "medium", "low")
 
-_COMMENT = re.compile(r"<!--.*?-->", re.S)
 _ITEM = re.compile(r"^([ \t]*)(?:[-*+]|\d+[.)])\s+(.*)$")
 # The items that end a paragraph without a blank line between, as in Markdown: a wrapped line
 # may well start with another number.
@@ -53,7 +53,7 @@ def first_block(section: str) -> str:
     """What a change.md section says first, as one line: its first paragraph, or, when it
     starts with a list, that list's first item and how many more there are; "" for an empty
     section. The whole list would be long: most What sections are one, 2 KB in the median."""
-    lines = _COMMENT.sub("", section).strip().splitlines()
+    lines = COMMENT_RE.sub("", section).strip().splitlines()
     first = _ITEM.match(lines[0]) if lines else None
     block = [first.group(2)] if first else lines[:1]
     for line in lines[1:]:
@@ -130,8 +130,18 @@ def uncredited(people: List[str], authors: List[Tuple[str, str]]) -> List[str]:
     return lines
 
 
-def _count(n: int, noun: str) -> str:
+def count(n: int, noun: str) -> str:
     return "%d %s%s" % (n, noun, "" if n == 1 else "s")
+
+
+def last_findings(state: State) -> str:
+    """The last round's findings by severity: "1 medium finding, 2 low findings"."""
+    found = Counter(
+        f.get("severity") for f in (state.rounds[-1].get("data") or {}).get("findings") or []
+    )
+    return ", ".join(count(found[s], s + " finding") for s in SEVERITIES if found[s]) or (
+        "no findings"
+    )
 
 
 def checked(doc, state: State) -> str:
@@ -147,13 +157,9 @@ def checked(doc, state: State) -> str:
             % (p.get("name") or UNKNOWN, "passed" if p.get("result") == "PASS" else "failed")
             for p in platforms
         ) or ("passed" if state.validations[-1].get("result") == "PASS" else "failed")
-    parts = [ran, _count(len(state.rounds), "review round")]
+    parts = [ran, count(len(state.rounds), "review round")]
     if state.rounds:
-        found = Counter(
-            f.get("severity") for f in (state.rounds[-1].get("data") or {}).get("findings") or []
-        )
-        counts = [_count(found[s], s + " finding") for s in SEVERITIES if found[s]]
-        parts.append("last round: " + (", ".join(counts) or "no findings"))
+        parts.append("last round: " + last_findings(state))
     return "; ".join(parts)
 
 
@@ -212,6 +218,9 @@ def compose(
     if _is_major(cfg, doc) and not any(_BREAKING.match(n) for n in notes):
         impact = first_block(doc.section("impact_on_users"))
         bullets.append(("Breaking", impact or "yes (release label major)"))
+    related = related_items(doc.section("related"))[0]
+    if related:
+        bullets.append(("Related", "; ".join("%s (%s)" % item for item in related)))
     bullets.append(("Checked", checked(doc, state)))
     plain = ["%s: %s" % bullet for bullet in bullets]
     wrapped = [_wrap(line) for line in plain]

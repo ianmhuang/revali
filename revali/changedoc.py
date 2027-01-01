@@ -69,6 +69,32 @@ def section_key(line: str) -> str:
     return SECTION_KEYS.get(name, name.replace(" ", "_"))
 
 
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+RELATED_FORM = '"- #n: text" or "- owner/repo#n: text"'
+_RELATED_RE = re.compile(r"^\s*[-*+]\s+((?:[\w.-]+/[\w.-]+)?#\d+)\s*[:：]\s*(\S.*?)\s*$")
+
+
+def related_items(section: str) -> Tuple[List[Tuple[str, str]], List[str]]:
+    """The items of a `## Related` section as (reference, text), and the lines that start
+    something else. The lines after an item join its text up to a blank line or another item."""
+    items: List[Tuple[str, str]] = []
+    other: List[str] = []
+    joins = None  # what the next plain line continues: "item", "other" or nothing
+    for line in COMMENT_RE.sub("", section).splitlines():
+        m = _RELATED_RE.match(line)
+        if m:
+            items.append((m.group(1), m.group(2)))
+            joins = "item"
+        elif not line.strip():
+            joins = None
+        elif joins == "item" and not LIST_ITEM_RE.match(line):
+            items[-1] = (items[-1][0], items[-1][1] + " " + line.strip())
+        elif joins is None or LIST_ITEM_RE.match(line):
+            other.append(line.strip())
+            joins = "other"
+    return items, other
+
+
 FRONT_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*?)\s*$")
 
 
@@ -136,7 +162,8 @@ def parse(text: str) -> ChangeDoc:
         buf[current].append(line)
         if current == "acceptance":
             acceptance.append((number, line))
-    doc.sections = {k: "\n".join(v).strip() for k, v in buf.items()}
+    # a list keeps the indent of its first item; section() gives the text without it
+    doc.sections = {k: "\n".join(v).strip("\n").rstrip() for k, v in buf.items()}
     _parse_acs(doc, acceptance)
     return doc
 

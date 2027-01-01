@@ -40,7 +40,8 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
 2. Write `.revali/<branch>/change.md` from `templates/change.md` in the
    revali repo. Branch `feature/x` maps to directory `feature__x`. Keep
    `status: draft`. Fill in:
-   - `title`: one line, becomes the PR title.
+   - `title`: becomes the PR title and the merge commit's: one main thing, at most
+     72 characters. Put the rest in `What`.
    - `kind`: feature | fix | docs.
    - `author_model`: your model id.
    - `release` (optional): the PR's release label when the kind's label
@@ -97,12 +98,30 @@ the existing suite in the sandbox as a baseline and stops with exit 1 if it
 is red; by default (`[validate] parallel_baseline`) it runs alongside the
 push, the draft PR and review round 1, so a red suite can leave the branch
 pushed with its draft PR open. Later runs do not repeat it before review.
-Fill in `What` (and `Why` if the request does not already
-say) in `change.md`, and `Impact on users` when a user of the project notices the
-change or has to do something. The PR description opens with these three, and the first
-paragraph of `What` and of `Why` goes into the merge commit: start each with one that can be
-read on its own, and put a list below it. Commit everything on the feature branch (with the
-user's go-ahead when their rules require one for commits).
+Commit everything on the feature branch (with the user's go-ahead when their rules
+require one for commits).
+
+Fill in the sections of `change.md` that people read on the PR:
+
+- `What`: one paragraph that can be read on its own, then at most 5 items. No AC ids:
+  who reads the merge commit does not have the criteria. Only an AC marked `(real)` is
+  named, with its result.
+- `Why`, if the request does not already say: the problem. The first paragraph of `What`
+  and of `Why` goes into the merge commit without the rest, so it may not lean on a list or
+  on another section.
+  - Bad: "Each of the three hid or lost a result."
+  - Good: "A `wait` with a bad timeout, a base rerun without `ssh` and a round of another
+    version each hid or lost a result."
+- `Impact on users`, when a user of the project notices the change or has to do something.
+- `Related`, when a reader has to know about another pull request or issue: one that this
+  change completes, corrects, replaces or depends on. One item each:
+  `- #207: fixes the low finding of its round 2` (or `owner/repo#207`). They go into the
+  merge commit.
+- `How it was checked`: what you compared, which tests changed and why, which commands ran
+  with what result. The PR shows it collapsed.
+
+What is unverified and what users have to do is never only in `How it was checked`: it goes
+into `What` or `Impact on users` too.
 
 Before you write or change a document people read, read `writing-documents.md` beside this
 file (skill/writing-documents.md): which content becomes a table, a list or a diagram, and
@@ -137,6 +156,8 @@ each kind:
   added or removed, and that you left as they were. Read each one, and update (and commit)
   a statement your change has made stale. The Reviewer gets the full list, with any past the
   10 and the related documents you did change.
+- A title, or a `What`, that makes the PR hard to read (`[docs] check`): shorten it. An item
+  of `Related` in another form: correct it, or the merge commit leaves it out.
 - New text in Markdown files that is too long to read (`[docs] check`). Give it the form the
   line suggests.
 - Lines of prose you left longer than the text around them. Rewrap those paragraphs and

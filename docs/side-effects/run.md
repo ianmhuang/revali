@@ -46,7 +46,7 @@ tree. Codex itself keeps its login, logs and caches in that home
 | preflight has passed | `git push -u origin <branch>` | the run ends with exit 1 |
 | after the push, when there is no open PR | `gh pr create --draft` | the run ends with exit 1 |
 | a round has committed the Reviewer's test files (not in [archive mode](test-files.md#in-archive-mode)) | `git push -u origin <branch>` again | the run ends with exit 1 |
-| after a NEEDS_INFO or CHANGES_REQUESTED round, when validation starts, after a failed validation and after a passing one | `gh pr edit <n> --body-file <file>`, the status table in the PR body | a warning |
+| when a review on an open PR or a validation starts, after a round that asks something of the author, after a validation, and when the run stops or fails after preflight | `gh pr edit <n> --body-file <file>`, [the result and the status table](comments-issues.md#the-text-of-the-pr) in the PR body | a warning |
 | a validation has passed | `gh pr ready <n>`, which takes the PR out of draft | a warning |
 
 The last two only report. A failure of either, a `gh` that times out or cannot be started included, is a

@@ -5,6 +5,7 @@ later milestones; until then `run` stops after preflight with a clear message.
 
 import argparse
 import copy
+import dataclasses
 import math
 import os
 import shutil
@@ -646,6 +647,33 @@ def _baseline_note(stop: Stop) -> str:
 
 
 def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) -> int:
+    """The run from here on; a stop or an error on the way is shown on the PR too."""
+    try:
+        return _review_and_validate(args, ctx, state, rdir, log, baseline)
+    except Exception as exc:
+        code = exc.exit_code if isinstance(exc, Stop) else EXIT_ERROR
+        _show_stop(ctx, state, rdir, log, STAGE_FOR_EXIT.get(code, "error"))
+        raise
+
+
+def _show_stop(ctx, state: State, rdir: str, log: RunLog, stage: str) -> None:
+    """Give the PR text the result of a run that ends at `stage`, which the state gets only
+    after this; not once the working tree has moved, when a run touches nothing more, and not
+    on a PR that is no longer open. Nothing that fails here may replace the reason the run
+    ended for."""
+    from revali import pr as prstage
+    from revali.preflight import tree_moved
+
+    if not state.rounds:
+        return
+    try:
+        if not tree_moved(ctx) and prstage.still_open(ctx.repo_root, ctx.branch, state.pr_number):
+            prstage.update_body(ctx, dataclasses.replace(state, stage=stage), rdir, log)
+    except Exception as exc:
+        log.detail("the PR text could not be updated: %s: %s" % (type(exc).__name__, exc))
+
+
+def _review_and_validate(args, ctx, state: State, rdir: str, log: RunLog, baseline) -> int:
     from revali import pr as prstage
     from revali import review
 
@@ -687,7 +715,7 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
         return EXIT_OK
 
     _stage(state, rdir, log, "pr", "pushing and opening the PR")
-    prstage.ensure_pr(ctx, state, rdir, log)
+    reused = prstage.ensure_pr(ctx, state, rdir, log)
     state.head_sha = ctx.head_sha
 
     if resume_round:
@@ -715,6 +743,8 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
 
     _move_selfcheck_out(rdir, ctx.repo_root, len(state.rounds) + 1, log)
     _stage(state, rdir, log, "review", "reviewer round %d" % (len(state.rounds) + 1))
+    if reused or state.rounds:  # its text still gives an earlier run's result
+        prstage.update_body(ctx, state, rdir, log)
     outcome = review.run_round(ctx, state, rdir, log, baseline=baseline)
     if outcome.commit_sha:
         check_tree_unmoved(ctx, tail="the test commit was not pushed")
@@ -725,19 +755,14 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
         if not res.ok:
             raise Stop(EXIT_ERROR, "git push of the test commit failed: %s" % res.text.strip())
         state.head_sha = outcome.commit_sha
-    comment = outcome.review_md
-    if prstage.is_public(ctx):
-        comment = review.render_review_summary(
-            outcome.data,
-            outcome.verdict,
-            outcome.round_no,
-            outcome.model_actual,
-            outcome.cost,
-            [a[0] for a in ctx.doc.acs],
-            ctx.cfg.paths.state_dir,
-            model_note=outcome.model_reason if ctx.reviewer_model or outcome.limited else "",
-            tokens=outcome.tokens,
-        )
+    comment = review.render_review_comment(
+        outcome,
+        ctx.doc.ac_ids,
+        ctx.doc.kind,
+        ctx.cfg.paths.state_dir,
+        model_note=outcome.model_reason if ctx.reviewer_model or outcome.limited else "",
+        full=not prstage.is_public(ctx),
+    )
     prstage.post_comment(ctx, state, rdir, "review-%d" % outcome.round_no, comment, log)
 
     counts = review.counts_label(outcome.data, outcome.review_path)
@@ -850,9 +875,9 @@ def _validate_and_finish(
     _stage(state, rdir, log, "validate", "review approved in round %d; validating" % round_no)
     prstage.update_body(ctx, state, rdir, log)
     vout = validate.run_validation(ctx, state, rdir, log)
-    section = vout.section_md
-    if prstage.is_public(ctx):
-        section = validate.render_section_summary(vout, ctx.cfg.paths.state_dir)
+    section = validate.render_comment(
+        vout, ctx.cfg.paths.state_dir, full=not prstage.is_public(ctx)
+    )
     prstage.post_comment(ctx, state, rdir, "validate-%d" % vout.number, section, log)
 
     if vout.result == validate.FAIL:
@@ -1282,6 +1307,7 @@ def cmd_stop(args) -> int:
                 "no live process; the run found dead at stage '%s' is now recorded as stopped"
                 % died_at
             )
+            _show_stopped(state, root, rdir, died_at)
             return EXIT_OK
         print("no run in progress")
         return EXIT_OK
@@ -1298,13 +1324,28 @@ def cmd_stop(args) -> int:
     except StateError as exc:
         print(state_error_line(exc))
         return EXIT_ERROR
-    if state is not None and not _close_stopped(
-        state,
-        rdir,
-        _noted("stopped by user at stage '%s'" % state.stage, _merge_note(state, root)),
-    ):
+    if state is None:
+        return EXIT_OK
+    was = state.stage
+    message = _noted("stopped by user at stage '%s'" % was, _merge_note(state, root))
+    if not _close_stopped(state, rdir, message):
         return EXIT_ERROR
+    _show_stopped(state, root, rdir, was)
     return EXIT_OK
+
+
+def _show_stopped(state: State, root: str, rdir: str, was: str) -> None:
+    """Give the PR text the result `stopped` when the run had begun on the PR; one stopped in
+    preflight leaves the result of the run before it. A failure is a warning: the run is
+    stopped either way."""
+    from revali import pr as prstage
+
+    if was not in ("pr", "review", "validate") or not state.pr_number or not state.rounds:
+        return
+    logs = os.path.join(rdir, paths_for(root).logs_dir)
+    problem = prstage.restate_body(root, state.branch, logs, state.pr_number, "stopped")
+    if problem:
+        print("warning: could not update the PR body: %s" % problem)
 
 
 def _close_stopped(state: State, rdir: str, message: str) -> bool:

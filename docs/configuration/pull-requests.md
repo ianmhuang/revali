@@ -140,4 +140,5 @@ with the reason and a line of Markdown to paste. It changes no file. What it sug
 
 `[docs] check` (default `true`): preflight names the text a change puts over the lengths in
 [skill/writing-documents.md](../../skill/writing-documents.md), with the form to use in its place. Old
-text that did not grow is left alone. `false` switches it off.
+text that did not grow is left alone. It also names what makes
+[the PR's text](../workflow/change.md#the-text-others-read) hard to read. `false` switches both off.

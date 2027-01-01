@@ -6,6 +6,7 @@ them in one pass instead of one per run.
 """
 
 import os
+import re
 from dataclasses import dataclass, field
 from typing import FrozenSet, List, Optional, Sequence, Tuple
 
@@ -623,6 +624,50 @@ def remind_related_docs(ctx: Context) -> None:
         )
 
 
+TITLE_MAX = 72  # characters; git and GitHub cut a longer commit subject
+WHAT_ITEMS_MAX = 5
+_AC_ID = re.compile(r"\bAC-\d+\b")
+_FENCED = re.compile(r"^[ \t]*(```|~~~).*?(?:^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
+
+
+def remind_pr_text(ctx: Context) -> None:
+    """Once every check has passed: what makes the PR and the merge commit hard to read. A
+    reminder only. `[docs] check = false` leaves out all but the items of `## Related` that
+    the merge commit would lose."""
+    doc = ctx.doc
+    other = changedoc.related_items(doc.section("related"))[1]
+    if other:
+        ctx.say(
+            "Related: not %s, so left out of the merge commit: %s"
+            % (changedoc.RELATED_FORM, "; ".join(other))
+        )
+    if not ctx.cfg.docs.check:
+        return
+    if len(doc.title) > TITLE_MAX:
+        ctx.say(
+            "PR text: the title has %d characters, over the limit of %d; name one main thing"
+            % (len(doc.title), TITLE_MAX)
+        )
+    what = _FENCED.sub("", changedoc.COMMENT_RE.sub("", doc.sections.get("what", "")))
+    indents = [
+        len(line) - len(line.lstrip())
+        for line in what.expandtabs(4).splitlines()
+        if changedoc.LIST_ITEM_RE.match(line)
+    ]
+    top = indents.count(min(indents, default=0))
+    if top > WHAT_ITEMS_MAX:
+        ctx.say(
+            "PR text: What has %d items, over the limit of %d; keep what a reader of the PR "
+            "needs" % (top, WHAT_ITEMS_MAX)
+        )
+    named = [i for i in dict.fromkeys(_AC_ID.findall(what)) if i not in doc.real_acs]
+    if named:
+        ctx.say(
+            "PR text: What names %s; say what changed, a reader of the merge commit does not "
+            "have the criteria" % ", ".join(named)
+        )
+
+
 DOC_LENGTH_MAX = 10  # entries the reminder lists
 
 
@@ -848,6 +893,7 @@ def preflight(
         baseline(ctx)
     for note in ctx.notes:
         ctx.say("note: " + note)
+    remind_pr_text(ctx)
     remind_doc_length(ctx)
     remind_long_lines(ctx)
     remind_related_docs(ctx)
@@ -871,11 +917,21 @@ def check_tree_unmoved(ctx: Context, tail: str = "nothing was committed or pushe
     """Stop when something else changed the checked-out branch or HEAD since the run last
     looked. Called before the reviewer is spawned, before its tests are committed, before
     every push and before validation; `ctx.head_sha` advances only with the run's own commits."""
+    moved = tree_moved(ctx)
+    if moved:
+        raise Stop(EXIT_ERROR, "the working tree moved under the run: %s; %s" % (moved, tail))
+
+
+def tree_moved(ctx: Context) -> str:
+    """How the checked-out branch and HEAD differ from what the run expects; "" when they do
+    not."""
     branch = gitops.current_branch(ctx.repo_root)
     head = gitops.rev_parse("HEAD", ctx.repo_root) or ""
-    if branch != ctx.branch or head != ctx.head_sha:
-        raise Stop(
-            EXIT_ERROR,
-            "the working tree moved under the run: expected branch %s at %s, "
-            "found %s at %s; %s" % (ctx.branch, ctx.head_sha[:10], branch, head[:10], tail),
-        )
+    if branch == ctx.branch and head == ctx.head_sha:
+        return ""
+    return "expected branch %s at %s, found %s at %s" % (
+        ctx.branch,
+        ctx.head_sha[:10],
+        branch,
+        head[:10],
+    )

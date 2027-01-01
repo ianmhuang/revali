@@ -10,15 +10,19 @@ from revali import EXIT_ERROR, changedoc, gitops
 from revali.config import release_label, release_problem
 from revali.preflight import Context, Stop, check_tree_unmoved
 from revali.procs import RETRY_WAIT_S, ProcError, one_line, resolve, run, run_retry
+from revali.prtext import restated, result_line
 from revali.secretscan import scan_text
 from revali.state import RunLog, State, round_cost, write_text
+
+STOP_GH_S = 30  # each of the two gh calls of `revali stop`, which the user waits for
 
 
 def _log(log: Optional[RunLog]):
     return log.detail if log else None
 
 
-def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> None:
+def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> bool:
+    """Push, and open the draft PR or find the open one; True for one that was there already."""
     root = ctx.repo_root
     entry = ctx.cfg.paths.state_dir + "/"
     check_tree_unmoved(ctx)
@@ -38,7 +42,7 @@ def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> N
     if ctx.dry_run:
         if log:
             log.stage("pr", "dry run: would push %s and open a draft PR" % ctx.branch)
-        return
+        return False
 
     check_tree_unmoved(ctx)
     state.pending_effect = "push"
@@ -86,6 +90,7 @@ def ensure_pr(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) -> N
     state.save(rdir)
     if number:
         sync_labels(root, number, current, ctx.cfg, ctx.doc, log, "pr")
+    return pr is not None
 
 
 def label_names(pr: dict) -> Optional[List[str]]:
@@ -290,41 +295,49 @@ def strip_request(text: str) -> str:
 
 
 # change.md's sections the PR body opens with, in this order; everything else is collapsed
-FIRST_SECTIONS = ("impact_on_users", "what", "why")
-FOLD_START = "<details>\n<summary>The rest of change.md, and the review rounds</summary>\n\n"
+FIRST_SECTIONS = ("impact_on_users", "what", "why", "related")
+# the record of the checks: collapsed too, unless it says that something was not checked
+CHECKS = "how_it_was_checked"
+UNVERIFIED = re.compile(r"\bunverified\b", re.I)
+FOLD_NAMES = "Goal, acceptance criteria, scope, and the record of checks and review rounds"
+FOLD_START = "<details>\n<summary><b>%s</b></summary>\n\n" % FOLD_NAMES
 FOLD_END = "</details>"
 
 
-def lay_out(text: str, status: str) -> str:
-    """The PR body for change.md `text` (without its Request) and the `status` table: what a
-    user notices first, the rest in one collapsed block. A section's text is not changed. With
-    none of FIRST_SECTIONS filled in, nothing is collapsed."""
+def lay_out(text: str, status: str, result: str = "") -> str:
+    """The PR body for change.md `text` (without its Request) and the `status` table: the line
+    `result`, what a user notices first, the rest in one collapsed block. A section's text is
+    not changed. With nothing to show first but the result, nothing is collapsed."""
     parts = {}
+    shown = FIRST_SECTIONS
+    if UNVERIFIED.search(changedoc.parse(text).section(CHECKS)):
+        shown += (CHECKS,)
+    head = result + "\n\n" if result else ""
     rest = []
     into = rest
     for line in text.splitlines(keepends=True):
         key = changedoc.section_key(line)
         if key:
-            into = parts.setdefault(key, []) if key in FIRST_SECTIONS else rest
+            into = parts.setdefault(key, []) if key in shown else rest
         into.append(line)
     # a section with nothing under its heading
     first = [
         "".join(parts[k])
-        for k in FIRST_SECTIONS
+        for k in shown
         if k in parts and any(ln.strip() and changedoc.section_key(ln) != k for ln in parts[k])
     ]
     if not first:
-        return text.strip() + "\n" + ("\n" + status + "\n" if status else "")
+        return head + text.strip() + "\n" + ("\n" + status + "\n" if status else "")
     eol = "\r\n" if "\r\n" in text else "\n"
     folded = "".join(rest).strip() + eol + ("\n" + status if status else "")
     top = "".join(part.strip() + eol + eol for part in first)
-    return top + FOLD_START + folded + "\n" + FOLD_END + "\n"
+    return head + top + FOLD_START + folded + "\n" + FOLD_END + "\n"
 
 
 def pr_body(ctx: Context, state: Optional[State]) -> str:
     """change.md minus the request (the user's verbatim words stay local, on every repository),
-    plus a status table once there are rounds, as `lay_out` orders them."""
-    status = ""
+    plus the result line and a status table once there are rounds, as `lay_out` orders them."""
+    status = result = ""
     if state and state.rounds:
         rows = [
             "## revali status",
@@ -346,7 +359,8 @@ def pr_body(ctx: Context, state: Optional[State]) -> str:
         rows.append("")
         rows.append("stage: `%s`" % state.stage)
         status = "\n".join(rows) + "\n"
-    return lay_out(strip_request(ctx.doc.raw), status)
+        result = result_line(ctx.doc, state)
+    return lay_out(strip_request(ctx.doc.raw), status, result)
 
 
 def _gh_problem(ctx: Context, args: List[str], log: Optional[RunLog]) -> str:
@@ -368,6 +382,41 @@ def update_body(ctx: Context, state: State, rdir: str, log: Optional[RunLog]) ->
     problem = _gh_problem(ctx, ["pr", "edit", str(state.pr_number), "--body-file", path], log)
     if problem and log:
         log.stage("pr", "warning: could not update the PR body: %s" % problem)
+
+
+def still_open(root: str, branch: str, number: int, **limits) -> bool:
+    """Whether PR `number` is the branch's open one. A run that ends asks before it touches the
+    text: a merged or closed PR keeps its own. Raises GhError or ProcError when gh fails."""
+    found = gitops.gh_pr_open(branch, root, **limits)
+    return bool(found) and found.get("number") == number
+
+
+def restate_body(root: str, branch: str, logs_dir: str, number: int, stage: str) -> str:
+    """The PR text that was sent last, again with the result and the stage of `stage`: for
+    `revali stop`, which has no checked change.md to build a text from. Returns why it could
+    not be sent, "" when it was, when there is no such text or the PR is no longer open."""
+    path = os.path.join(logs_dir, "pr-body.md")
+    try:
+        if not still_open(root, branch, number, timeout=STOP_GH_S, retries=0):
+            return ""
+    except (gitops.GhError, ProcError) as exc:
+        return str(exc)
+    try:
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            body = restated(fh.read(), stage)
+        if not body:
+            return ""
+        write_text(path, body)
+    except FileNotFoundError:
+        return ""
+    except OSError as exc:
+        return str(exc)
+    args = ["pr", "edit", str(number), "--body-file", path]
+    try:
+        res = run(resolve("gh") + args, cwd=root, timeout=STOP_GH_S)
+    except ProcError as exc:
+        return str(exc)
+    return "" if res.ok else (res.text.strip()[:200] or "gh exited %d" % res.returncode)
 
 
 def mark_ready(ctx: Context, state: State, log: Optional[RunLog]) -> None:

@@ -701,7 +701,8 @@ def gh_repo_info(cwd: str, log: Logger = None) -> RepoInfo:
     )
 
 
-def gh_pr_open(branch: str, cwd: str, log: Logger = None) -> Optional[dict]:
+def gh_pr_open(branch: str, cwd: str, log: Logger = None, **limits) -> Optional[dict]:
+    """The branch's open PR, None without one. `limits`: `timeout` and `retries` of `_gh`."""
     res = _gh(
         [
             "pr",
@@ -715,6 +716,7 @@ def gh_pr_open(branch: str, cwd: str, log: Logger = None) -> Optional[dict]:
         ],
         cwd,
         log,
+        **limits,
     )
     if not res.ok:
         raise GhError("gh pr list failed: %s" % res.text.strip())
