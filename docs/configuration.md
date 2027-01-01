@@ -718,7 +718,7 @@ as on agy), and one login of its own:
 
 `[engines.codex] tiers` (default `["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol",
 "gpt-6.3-astra"]`, weakest first) follows OpenAI's own order, and every tier runs at effort
-`high`. In revali's comparison ([docs/model-comparison.md](model-comparison.md))
+`high`. In revali's comparison ([docs/model-measurements.md](model-measurements.md#reviewer))
 `gpt-6.3-astra` caught 49 and `gpt-6.2-sol` 47 of 54 known bugs, as many as the Claude
 Reviewers, and graded 2.0 and 2.6 findings per review too high, against 0.1 to 0.2 for Claude.
 `auto` gives a Claude developer a `gpt-6.3-astra` Reviewer and a `gpt-6.2-sol` diagnosis.

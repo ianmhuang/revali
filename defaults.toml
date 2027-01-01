@@ -38,7 +38,7 @@ keep_env = []                    # environment variables to keep although their 
 # The Antigravity CLI (agy), Gemini models. Neon on top: it beats Carbon on public coding
 # benchmarks, and Carbon is the slower of the two. Helium at the bottom: Google names it the
 # successor of Hydrogen, which was there before. What revali measured of the three since is in
-# docs/model-comparison.md. An agy session needs a token budget ([review] / [validate]
+# docs/model-measurements.md. An agy session needs a token budget ([review] / [validate]
 # budget_tokens).
 [engines.agy]
 tiers = ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"]
@@ -52,7 +52,7 @@ tier_effort = { "gemini-4-carbon" = "medium" }   # Carbon takes low, medium and 
 keep_env = []
 
 # The Codex CLI (codex), GPT models on a ChatGPT login of revali's own (docs/configuration.md).
-# The order is OpenAI's; what revali measured is in docs/model-comparison.md. A codex session
+# The order is OpenAI's; what revali measured is in docs/model-measurements.md. A codex session
 # needs a token budget too, and is told about it only after it ended.
 [engines.codex]
 tiers = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"]

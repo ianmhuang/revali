@@ -58,6 +58,8 @@ def blocks(text):
 
     for no, line in enumerate(text.splitlines(), 1):
         bare = line.strip()
+        if line.startswith(("|", "```")):
+            listed = False
         if bare.startswith("```"):
             if fence is None:
                 close()
@@ -295,6 +297,9 @@ class TheMeasure(unittest.TestCase):
         sizes = [(b.kind, b.size) for b in blocks(text + "# e\n\n    code code\n")]
         self.assertEqual(sizes, item)
         self.assertEqual(self.over(text + "    %s\n" % words(200)), {"paragraph": [(7, 200)]})
+        for ends, kinds in (("| t |\n", ["cell"]), ("```\nx\n```\n", [])):
+            found = blocks("- a\n\n%s\n    code code\n" % ends)
+            self.assertEqual([b.kind for b in found], ["item"] + kinds)
 
     def test_a_page_counts_tables_and_no_code(self):
         rows = "| %s |\n" % words(30) * 51
