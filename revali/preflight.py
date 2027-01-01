@@ -14,6 +14,7 @@ from revali import (
     EXIT_ERROR,
     V1_KINDS,
     changedoc,
+    doclength,
     gitops,
     linewidth,
     models,
@@ -622,6 +623,70 @@ def remind_related_docs(ctx: Context) -> None:
         )
 
 
+DOC_LENGTH_MAX = 10  # entries the reminder lists
+
+
+def remind_doc_length(ctx: Context) -> None:
+    """Once every check has passed, unless `[docs] check` is false: the text this change adds to
+    Markdown files that is too long to read (revali/doclength.py), with the form to use in its
+    place. A reminder only: nothing here stops preflight."""
+    if not ctx.cfg.docs.check:
+        return
+    found: List[Tuple[str, doclength.Long]] = []
+    try:
+        was = {
+            names[-1]: names[0]
+            for status, names in gitops.name_status(ctx.base_ref, "HEAD", ctx.repo_root)
+            if status != "A"
+        }
+        base = ""
+        for path in ctx.changed_files:
+            full = os.path.join(ctx.repo_root, path)
+            if os.path.splitext(path)[1].lower() not in linewidth.MARKDOWN:
+                continue
+            if os.path.islink(full) or not os.path.isfile(full):
+                continue
+            try:
+                with open(full, "r", encoding="utf-8", errors="replace", newline="") as fh:
+                    text = fh.read()
+            except OSError:  # remind_long_lines names it
+                continue
+            page = doclength.has_page_limit(path)
+            if not doclength.grown(text, page=page):  # nothing over a limit: no need for git
+                continue
+            old = ""
+            if path in was:
+                if not base:
+                    args = ["merge-base", ctx.base_ref, "HEAD"]
+                    base = gitops.git_ok(args, ctx.repo_root).stdout.strip()
+                old = gitops.file_at(base, was[path], ctx.repo_root)
+            found += [(path, x) for x in doclength.grown(text, old, page)]
+    except (gitops.GitError, ProcError) as exc:  # a git call that failed or timed out
+        why = (str(exc).strip().splitlines() or ["git failed"])[0]
+        ctx.say("documents: length not checked this time: %s" % why)
+        return
+    if not found:
+        return
+    ctx.say("documents: what this change adds over the length limits; give it another form:")
+    for path, x in found[:DOC_LENGTH_MAX]:
+        ctx.say(
+            "  %s:%d: a %s of %s words, %s over the limit of %s: %s"
+            % (
+                path,
+                x.line,
+                doclength.NAMES[x.kind],
+                format(x.size, ","),
+                format(x.size - doclength.LIMITS[x.kind], ","),
+                format(doclength.LIMITS[x.kind], ","),
+                doclength.ADVICE[x.kind],
+            )
+        )
+    if len(found) > DOC_LENGTH_MAX:
+        ctx.say("  and %d more" % (len(found) - DOC_LENGTH_MAX))
+    if any(x.wide for _, x in found[:DOC_LENGTH_MAX]):
+        ctx.say("  (words; a Chinese, Japanese or Korean character counts as 0.6)")
+
+
 LONG_LINES_MAX = 10  # lines the reminder lists
 
 
@@ -783,6 +848,7 @@ def preflight(
         baseline(ctx)
     for note in ctx.notes:
         ctx.say("note: " + note)
+    remind_doc_length(ctx)
     remind_long_lines(ctx)
     remind_related_docs(ctx)
     remind_badges(ctx)

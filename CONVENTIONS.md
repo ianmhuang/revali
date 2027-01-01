@@ -76,6 +76,9 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
   [docs/side-effects.md](docs/side-effects.md).
 
 ## Writing documents
+These are the rules of [skill/writing-documents.md](skill/writing-documents.md), which every project
+that uses revali gets, with the limits of this repository.
+
 What a table, a list or a diagram can show is not written out as prose. Prose leads in with a
 sentence and gives what they cannot: a reason, an exception. What matters comes first.
 

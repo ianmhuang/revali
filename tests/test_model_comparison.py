@@ -8,8 +8,9 @@ import re
 import unittest
 
 from revali.config import load_defaults, parse_project_config
+from revali.doclength import blocks, page_words
 from tests.helpers import ROOT
-from tests.test_doc_style import RECORD, blocks, page_words
+from tests.test_doc_style import RECORD
 
 ROLES = ("Reviewer", "Diagnosis", "Writing the tests", "Developer", "The whole pipeline")
 PAGES = ("model-comparison.md", "model-measurements.md", "model-measurements-more.md")

@@ -104,6 +104,10 @@ paragraph of `What` and of `Why` goes into the merge commit: start each with one
 read on its own, and put a list below it. Commit everything on the feature branch (with the
 user's go-ahead when their rules require one for commits).
 
+Before you write or change a document people read, read `writing-documents.md` beside this
+file (skill/writing-documents.md): which content becomes a table, a list or a diagram, and
+how long text may get. The project's own rules win.
+
 When an AC asks for a try on the real thing, do it before the user asks for the
 review, and record in `What` what you used and what came out, compared with the
 result the AC expects: that it ran without an error is not enough. Try it again
@@ -126,17 +130,21 @@ round begins and comes back there for the archive (docs/files.md). Changes under
 
 Last, run `python "<revali dir>/revali.py" preflight`. It starts no review and
 commits and pushes nothing, so it is not running revali in the sense of the rule
-that the user asks for the review. When it passes it lists, at most 10, the
-documents of `[review] doc_roots` that link to a file you changed or name
-something you added or removed, and that you left as they were. Read each one:
-update a statement your change has made stale (and commit), leave the ones it has
-not. The Reviewer gets the full list: these, any past the 10, and the related
-documents you did change. Preflight also names, at most 10, the lines of
-prose you left longer than the text around them: rewrap those paragraphs and
-commit. With `[badges] check = true` it may also name README badges that do not
-match the project. Each is named once, so pass it on to the user, and change the
-README only when they want it. Run preflight again after you fix a round's
-findings, before the next `run`.
+that the user asks for the review. When it passes it may print reminders, at most 10 of
+each kind:
+
+- Documents of `[review] doc_roots` that link to a file you changed or name something you
+  added or removed, and that you left as they were. Read each one, and update (and commit)
+  a statement your change has made stale. The Reviewer gets the full list, with any past the
+  10 and the related documents you did change.
+- New text in Markdown files that is too long to read (`[docs] check`). Give it the form the
+  line suggests.
+- Lines of prose you left longer than the text around them. Rewrap those paragraphs and
+  commit.
+- With `[badges] check = true`, README badges that do not match the project. Each is named
+  once, so pass it on to the user, and change the README only when they want it.
+
+Run preflight again after you fix a round's findings, before the next `run`.
 
 ## Phase 3: the review, when the user asks for it or has authorized it
 

@@ -218,6 +218,11 @@ def name_status(base: str, head: str, cwd: str) -> List[Tuple[str, Tuple[str, ..
     return _entries(base, head, cwd)
 
 
+def file_at(ref: str, path: str, cwd: str) -> str:
+    """The text of `path` (relative to the repository root) in commit `ref`. Raises GitError."""
+    return git_ok(["show", "%s:%s" % (ref, path)], cwd).stdout
+
+
 def added_matching(base: str, head: str, cwd: str, patterns: List[str]) -> FrozenSet[str]:
     """The files `base...head` adds (status `A`; renames found with -M, so a file renamed from
     one on the base is not added) whose name matches a pattern by `matches_any`."""

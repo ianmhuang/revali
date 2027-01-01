@@ -22,6 +22,8 @@ history_path = ""
 # budget_usd = 1.0
 # [validate.linux]
 # distro = "Ubuntu-24.04"   # the WSL distro on this machine
+# [docs]
+# check = false             # no reminder about the length of text in Markdown files
 # [badges]
 # check = true              # preflight names the README badges that do not match a project
 # [engines.claude]

@@ -131,6 +131,10 @@ kind_labels = { feature = "minor", fix = "patch", docs = "docs" }   # change.md 
 collapse_headings = ["Internal Changes"]   # release notes sections `revali release`
                                   # publishes collapsed; [] = none
 
+[docs]
+check = true                      # preflight names new text in Markdown files that is too long to
+                                  # read, with the form to use in its place; false = off
+
 [badges]
 check = false                     # true = preflight names the README badges that do not match the
                                   # project, each once; `revali badges` lists them either way
