@@ -289,7 +289,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_workflow_says_where_the_build_appears(self):
-        text = self.read("workflow.md")
+        text = self.read("workflow/running.md")
         self.assertIn(", revali <build>", text)
         self.assertIn("revali_build", text)
 

@@ -281,9 +281,10 @@ class LiveRunStopIsUnchanged(StopDeadCase):
 class ReadmeSaysSo(unittest.TestCase):
     def test_the_dead_run_paragraph_mentions_stop(self):
         with open(
-            os.path.join(ROOT, "docs", "workflow.md"), "r", encoding="utf-8", newline=""
+            os.path.join(ROOT, "docs", "workflow", "results.md"), "r", encoding="utf-8", newline=""
         ) as fh:
             readme = fh.read()
+        readme = readme.split("\n## A run that stops without a result\n", 1)[1]
         self.assertIn("without a result", readme)
         after = readme.split("without a result", 1)[1][:1500]
         self.assertIn("revali stop", after)  # AC-6: stop is described there

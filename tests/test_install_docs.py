@@ -213,7 +213,7 @@ class BuildAtATag(unittest.TestCase):
     """AC-3"""
 
     def test_the_tag_alone(self):
-        running = flat(h2(raw("docs", "workflow.md"), "Running"))
+        running = flat(h2(raw("docs", "workflow", "running.md"), "Which run a line is about"))
         # a pattern, not the literal example: a literal version here would pin VERSION
         self.assertRegex(
             running,

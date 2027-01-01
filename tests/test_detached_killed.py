@@ -301,6 +301,6 @@ class SkillAndDocs(KilledCase):  # AC-5
         self.assertIn('revali.py" run --foreground', text)  # the skill's full command form
 
     def test_workflow_says_it(self):
-        text = self.read_doc("docs", "workflow.md")
+        text = self.read_doc("docs", "workflow", "running.md")
         self.assertIn(KILLED, text)
         self.assertIn("revali run --foreground", text)

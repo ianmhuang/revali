@@ -300,7 +300,7 @@ class Docs(unittest.TestCase):
         self.assertIn("opened outside this branch", text)
 
     def test_workflow(self):
-        text = self.read("docs", "workflow.md")
+        text = self.read("docs", "workflow", "running.md")
         self.assertIn("git fetch origin <base>", text)
         self.assertIn("tried once more", text)
 

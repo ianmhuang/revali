@@ -222,6 +222,8 @@ class Docs(RepoCase):
 
     def test_workflow_md(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, "docs", "workflow.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(root, "docs", "workflow", "running.md"), "r", encoding="utf-8"
+        ) as fh:
             text = " ".join(fh.read().split())
         self.assertIn("before it detaches", text)

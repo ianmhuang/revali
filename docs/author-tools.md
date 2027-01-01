@@ -46,7 +46,8 @@ asks before reading them, and a headless agy session refuses unless its settings
 ### agy on Windows
 
 On Windows agy ends every process a command started once the command returns, so the
-detached run of a plain `revali run` ends at once (see [Running](workflow.md#running));
+detached run of a plain `revali run` ends at once (see
+[docs/workflow/running.md](workflow/running.md#when-the-author-tool-ends-the-run));
 with agy as the author there, run `revali run --foreground` as a background command, as
 the skill says. This was seen on Windows only: in the one run made on Linux (a headless agy
 session, 2026-12-15) the detached run outlived its command, and `wait` followed it to the

@@ -24,7 +24,7 @@ again along with the engines: a value above 0 is a configuration error there.
 
 Past a usage limit a Claude Reviewer can also go on: with [the API key
 switch](api-key.md#the-api-key-switch), after the reset, or with `--reviewer-model`
-([docs/workflow.md](../workflow.md)).
+([docs/workflow/results.md](../workflow/results.md#usage-limits)).
 
 ## Its models
 

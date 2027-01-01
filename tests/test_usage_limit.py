@@ -243,14 +243,16 @@ class Docs(unittest.TestCase):
         self.assertIn("revali never lowers the Reviewer's tier on its own", conf)
         # AC-8
         self.assertIn("For the Reviewer `auto` means no fallback", conf)
-        self.assertIn("is overloaded", self.flat("docs", "workflow.md"))
+        self.assertIn("is overloaded", self.flat("docs", "workflow", "results.md"))
         # PR #99 round 7 F1: both stops in the bench's resume note and the diagnosis sentence
         self.assertIn(
             "stopped by the usage limit or an overloaded model keeps",
             self.flat("bench", "README.md"),
         )
-        self.assertIn("or whose model is overloaded, leaves the", self.flat("docs", "workflow.md"))
-        flow = self.flat("docs", "workflow.md")
+        self.assertIn(
+            "or whose model is overloaded, leaves the", self.flat("docs", "workflow", "results.md")
+        )
+        flow = self.flat("docs", "workflow", "results.md")
         self.assertIn("hit its usage limit", flow)
         self.assertIn("the stop itself uses no fix cycle", flow)
         self.assertIn("names the limit or the overload and `[validate] model`", flow)

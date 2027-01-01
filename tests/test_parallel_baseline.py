@@ -291,7 +291,7 @@ class Docs(unittest.TestCase):
         self.assertIn("draft PR", text)
 
     def test_workflow_and_files(self):
-        self.assertIn("parallel_baseline", self.read("docs/workflow.md"))
+        self.assertIn("parallel_baseline", self.read("docs/workflow/running.md"))
         files = " ".join(self.read("docs/files.md").split())
         self.assertIn("sandbox_s", files)
         self.assertIn("baseline", files)

@@ -253,7 +253,8 @@ class Docs(unittest.TestCase):
             "the merge goes on",
         ):
             self.assertIn(phrase, side)
-        self.assertNotIn("the PR comment cannot be posted", self.flat("workflow.md"))
+        for page in ("workflow.md", "workflow/running.md", "workflow/results.md"):
+            self.assertNotIn("the PR comment cannot be posted", self.flat(page), page)
 
 
 if __name__ == "__main__":
