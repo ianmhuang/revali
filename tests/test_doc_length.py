@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest import mock
 
-from revali import PROMPT_VERSION, gitops
+from revali import PROMPT_VERSION, doclength, gitops
 from revali.config import load_defaults, parse_project_config
 from revali.doclength import LIMITS, blocks, grown, size
 from revali.preflight import DOC_LENGTH_MAX, preflight
@@ -155,6 +155,22 @@ class Grown(unittest.TestCase):
         chinese = "".join(chr(0x4E00 + n) for n in range(400))
         new = "改%s\n\n%s\n" % (chinese[1:], chinese[100:250])
         self.assertEqual(named(new, chinese + "\n"), [(3, "paragraph", 90)])
+
+    def test_a_file_written_anew_is_not_searched_pair_by_pair(self):  # round 2 F1
+        def page(name):
+            common = words(30, "the")
+            return [words(60, "%s%d" % (name, n)) + " " + common for n in range(12)]
+
+        old, new = page("old"), page("new")
+        with mock.patch.object(doclength, "max", create=True, side_effect=max) as searched:
+            sizes = doclength._origins(blocks("\n\n".join(new)), blocks("\n\n".join(old)))
+            self.assertEqual(sizes, [0] * 12)
+            pairs = [c for c in searched.call_args_list if "key" in c.kwargs]
+            self.assertEqual(len(pairs), 0)
+            found = doclength._origins(blocks("\n\n".join(old[:3] + new)), blocks("\n\n".join(old)))
+            self.assertEqual(found, [90] * 3 + [0] * 12)
+            pairs = [c for c in searched.call_args_list if "key" in c.kwargs]
+            self.assertEqual(len(pairs), 3)  # one search for each text that has an origin
 
     def test_a_second_copy_of_a_long_paragraph_is_new(self):
         old = words(100) + "\n"

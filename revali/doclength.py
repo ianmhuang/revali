@@ -157,12 +157,14 @@ def _origins(new: List[Block], old: List[Block]) -> List[int]:
     mine = [_tokens(b.text) for b in new]
     left = [_tokens(b.text) for b in old]
     sizes = [0] * len(new)
+    need = [(m.total() + 1) // 2 for m in mine]  # half of its words make a text an old one
     shared = {(i, n): (m & t).total() for i, m in enumerate(mine) for n, t in enumerate(left)}
-    while shared:
+    while True:
+        # an overlap only falls as words are used up: what is too little now stays so
+        shared = {pair: count for pair, count in shared.items() if count >= max(1, need[pair[0]])}
+        if not shared:
+            break
         i, n = max(shared, key=lambda pair: (shared[pair], -pair[0]))
-        if 2 * shared[i, n] < mine[i].total():  # too little for this one, so look at the others
-            del shared[i, n]
-            continue
         sizes[i] = old[n].size
         left[n] = left[n] - mine[i]
         shared = {pair: count for pair, count in shared.items() if pair[0] != i}
