@@ -110,7 +110,7 @@ the run:
 2. the working tree is clean
 3. it stops while git tracks any file under the state directory
 4. GitHub: gh is logged in, and the repository is your own
-5. the branch against `origin/<base>`, after `git fetch origin <base>`
+5. the branch has everything of `origin/<base>`
 6. the sandbox of every listed platform can be reached
 7. the diff size
 8. the author's `selfcheck.md`
@@ -133,10 +133,10 @@ files (twenty, then a count) and says to run `git rm -r --cached .revali` and co
 
 ### When the fetch fails
 
-A fetch that fails is tried once more after a short pause: worktrees of one repository share `refs/remotes/`,
-and of two fetches of the same ref at the same moment one fails after the other has moved the ref. `revali merge`
-from a linked worktree retries its fetch of the base the same way, and from the primary tree its
-`git pull --prune`.
+Step 5 begins with `git fetch origin <base>`. A fetch that fails is tried once more after a short pause:
+worktrees of one repository share `refs/remotes/`, and of two fetches of the same ref at the same moment one
+fails after the other has moved the ref. `revali merge` from a linked worktree retries its fetch of the base the
+same way, and from the primary tree its `git pull --prune`.
 
 When both attempts fail, preflight prints a note with git's error and compares against the local `<base>`, which
 may be behind the remote.
