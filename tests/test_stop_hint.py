@@ -105,7 +105,9 @@ class ReadyHint(HintCase):
         self.assertNotIn("hint:", out)  # AC-3: a medium convention does not block
 
     def test_round_one_gets_no_hint(self):
-        self.claude(claude_entry(approve_response(findings=[finding("F1", 13)])))
+        # a low convention finding has a hint of its own there (test_convention_hint.py)
+        low = finding("F1", 13, kind="correctness")
+        self.claude(claude_entry(approve_response(findings=[low])))
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         self.assertNotIn("hint:", out)  # AC-3

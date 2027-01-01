@@ -904,6 +904,9 @@ def _validate_and_finish(
     message = "validation %d passed" % vout.number
     if lows:
         message += "; " + stophint.short(lows, ready=True)
+    conventions = stophint.convention_lows(state)
+    if conventions:
+        message += "; " + stophint.convention_short(conventions)
     state.validated_sha = state.head_sha  # saved by _stage
     _stage(state, rdir, log, "ready_to_merge", message, EXIT_OK)
     prstage.mark_ready(ctx, state, log)
@@ -921,6 +924,8 @@ def _validate_and_finish(
         tail += "".join("\n    - " + review.format_finding(f) for f in listed)
     if lows:
         tail += "\n  " + stophint.hint_line(lows, round_no, rdir, ready=True)
+    if conventions:
+        tail += "\n  " + stophint.convention_hint(conventions, rdir)
     print(
         "READY TO MERGE: %s (PR %s)\n  review rounds: %d, fix cycles: %d, validation: %s%s\n"
         "  %s: %s\n  cost: $%.2f, models: %s\n  %s%s\n  merge with: revali merge; "
