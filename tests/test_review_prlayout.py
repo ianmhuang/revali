@@ -38,6 +38,7 @@ WHY = "## Why\nThe calculator only had add and sub.\n\nUsers asked twice.\n\n"
 TEMPLATE_ORDER = FRONT + REQUEST + GOAL + ACS + SCOPE + DEPS + IMPACT + WHAT + WHY
 OTHER_ORDER = FRONT + REQUEST + WHY + GOAL + WHAT + ACS + SCOPE + DEPS + IMPACT
 ROUNDS = [{"round": 1, "verdict": "APPROVE", "model": "m", "cost_usd": 0.5}]
+RESULT = "**Ready to merge. 1 review round; not validated; last round: no findings**"
 TABLE_ROW = "| 1 | APPROVE | m | $0.50 |"
 
 
@@ -63,11 +64,11 @@ class Layout(unittest.TestCase):
                 self.assertEqual(body.count("<details"), 1, body)
                 self.assertEqual(body.count("</details>"), 1, body)
                 top, block = body.split("<details", 1)
-                # nothing but the three, whole, one blank line apart
+                # nothing but the result and the three, whole, one blank line apart
                 self.assertEqual(
-                    top.strip(), "\n\n".join(s.strip() for s in (IMPACT, WHAT, WHY)), body
+                    top.strip(), "\n\n".join(s.strip() for s in (RESULT, IMPACT, WHAT, WHY)), body
                 )
-                self.assertTrue(body.startswith("## Impact on users\n"), body)
+                self.assertTrue(body.startswith(RESULT + "\n\n## Impact on users\n"), body)
                 inside, after = block.split("</details>", 1)
                 self.assertEqual(after.strip(), "", body)
                 self.assertIn("<summary>", inside)
@@ -101,20 +102,25 @@ class Layout(unittest.TestCase):
         self.assertIn(GOAL.strip(), body.split("<details", 1)[1])
         # What and Impact on users are missing: Why alone
         body = body_of(FRONT + REQUEST + GOAL + ACS + WHY, ROUNDS)
-        self.assertEqual(top_of(body).strip(), WHY.strip(), body)
+        self.assertEqual(top_of(body).strip(), RESULT + "\n\n" + WHY.strip(), body)
         self.assertNotIn("## What", body)
         self.assertNotIn("## Impact on users", body)
-        # none of the three: change.md without its Request, then the table, nothing collapsed
+        # none of the three: change.md without its Request, then the table, nothing collapsed;
+        # after a round the result stands above it
         plain = FRONT + REQUEST + GOAL + ACS + SCOPE + DEPS
         kept = strip_request(plain).strip()
         self.assertEqual(body_of(plain), kept + "\n")
         with_table = body_of(plain, ROUNDS)
-        self.assertTrue(with_table.startswith(kept + "\n\n## revali status\n"), with_table)
+        self.assertTrue(
+            with_table.startswith(RESULT + "\n\n" + kept + "\n\n## revali status\n"), with_table
+        )
         self.assertIn(TABLE_ROW, with_table)
-        # to the last byte what revali sent before this change (round 1, F5)
+        # below the result, to the last byte what revali sent before this change (round 1, F5)
         self.assertEqual(
             with_table,
-            kept
+            RESULT
+            + "\n\n"
+            + kept
             + "\n\n## revali status\n\n| round | verdict | model | cost |\n|---|---|---|---|\n"
             + TABLE_ROW
             + "\n\nstage: `ready_to_merge`\n\n",

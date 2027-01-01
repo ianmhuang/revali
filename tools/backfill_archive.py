@@ -46,12 +46,18 @@ from revali.config import (  # noqa: E402
 )
 from revali.pr import FOLD_END, FOLD_START  # noqa: E402
 from revali.procs import ExeNotFound, resolve  # noqa: E402
+from revali.prtext import RESULT_LINE  # noqa: E402
 from revali.state import read_history, safe_branch  # noqa: E402
 
 PR_FIELDS = "number,title,headRefName,baseRefName,mergedAt,mergeCommit,url,body,comments,files"
 # gh lists newest first and stops at --limit; a listing that reaches it may have dropped the
 # oldest PRs, the ones a backfill is for, so the tool refuses rather than guesses.
 LIST_LIMIT = 500
+# the start of the collapsed block: today's, and that of the PRs from #188 on
+FOLD_STARTS = (
+    FOLD_START,
+    "<details>\n<summary>The rest of change.md, and the review rounds</summary>\n\n",
+)
 STATUS_MARKER = "\n## revali status\n"
 ROUND_LINE = re.compile(r"^round: (\d+)$", re.M)
 ROUND_HEAD = re.compile(r"^# Review round (\d+)\b", re.M)
@@ -123,17 +129,30 @@ def classify(comment):
     return None, "other"
 
 
+def halves(body):
+    """(what stands above the collapsed block, the block and what follows), without the result
+    line; ("", body) for a body that has no block."""
+    body = RESULT_LINE.sub("", lf(body))
+    for start in FOLD_STARTS:
+        if start in body:
+            return body.split(start, 1)
+    return "", body
+
+
 def split_body(body):
     """(change.md, status table) from a PR body. In the collapsed form the sections above the
     block go back below the rest, where change.md's template has them."""
-    body = lf(body)
-    if FOLD_START in body:
-        first, rest = body.split(FOLD_START, 1)
+    first, rest = halves(body)
+    if first:
         rest = rest.rstrip()
         if rest.endswith(FOLD_END):
             rest = rest[: -len(FOLD_END)].rstrip() + "\n"
-        change, status = split_body(rest)
+        change, status = split_status(rest)
         return change + "\n" + first.rstrip() + "\n", status
+    return split_status(rest)
+
+
+def split_status(body):
     if STATUS_MARKER in body:
         change, status = body.split(STATUS_MARKER, 1)
         return change.rstrip() + "\n", "## revali status\n" + status
@@ -141,10 +160,7 @@ def split_body(body):
 
 
 def is_revali_pr(body):
-    body = lf(body)
-    if FOLD_START in body:
-        body = body.split(FOLD_START, 1)[1]
-    return body.startswith("---\ntitle:")
+    return halves(body)[1].startswith("---\ntitle:")
 
 
 def plan_files(pr, repo, history):

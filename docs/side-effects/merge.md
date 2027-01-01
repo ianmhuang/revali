@@ -95,6 +95,7 @@ string together:
 |---|---|
 | Type, What and Why | of What and Why the first paragraph in change.md, or the first item of a list that comes first with the count of the others; `not stated` without either |
 | Breaking | when the release label is `major` and no commit has a `BREAKING CHANGE:` line |
+| Related | the items of change.md's section `Related`; left out without one |
 | Checked | each platform, the rounds, the last round's findings |
 | carried over from the branch's commits, equal lines once | closing references (`Fixes #1` and GitHub's other forms), `BREAKING CHANGE:`, `Co-Authored-By` and `Signed-off-by` |
 | `Co-Authored-By`, with `squash` | one for each author of the branch's commits who is not the PR's author and is not named yet (GitHub adds those only to its own text) |

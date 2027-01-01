@@ -21,7 +21,7 @@ nothing; of the first table they do only the fetch and the try of Codex's sandbo
 | after the push | opens a draft PR (`gh pr create --draft`) | - | [Pushing](side-effects/run.md#pushing-and-the-draft-pr) |
 | an open PR is used again | sets its title from change.md (`gh pr edit --title`) | - | [The PR's title](side-effects/run.md#the-prs-title) |
 | after the PR is opened or found | sets one release label (`gh pr edit --add-label`), creates a missing one (`gh label create`) | `[pr] release_labels = []` | [Its release label](side-effects/run.md#its-release-label) |
-| during the run | keeps the PR body up to date (`gh pr edit --body-file`), without the `Request` section | - | [The text of the PR](side-effects/comments-issues.md#the-text-of-the-pr) |
+| during the run | keeps the PR body up to date (`gh pr edit --body-file`), without the `Request` section; `revali stop` does it too | - | [The text of the PR](side-effects/comments-issues.md#the-text-of-the-pr) |
 | each round and validation | posts a PR comment (`gh pr comment`); a summary when the repository is not private | - | [Comments on the PR](side-effects/comments-issues.md#comments-on-the-pr) |
 | while the Reviewer works | moves `selfcheck.md` out of the repository | - | [The self-check file](side-effects/run.md#the-self-check-file) |
 | after the Reviewer's answer | undoes every change outside `test_dir`, yours too, and any to a test file that is not its own (`git checkout HEAD`); deletes new files outside `test_dir` | - | [Files the Reviewer may not change](side-effects/test-files.md#files-the-reviewer-may-not-change) |

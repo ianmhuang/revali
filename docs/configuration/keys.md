@@ -126,7 +126,7 @@ More in [Checks, labels, badges and document length](pull-requests.md).
 | `[pr] release_labels` | `["major", "minor", "patch", "docs", "internal", "skip-changelog"]` | the labels revali keeps in step on a PR; empty: off |
 | `[pr] kind_labels` | `{ feature = "minor", fix = "patch", docs = "docs" }` | the label each `kind` of change gets |
 | `[pr] collapse_headings` | `["Internal Changes"]` | sections of the release notes that are published folded |
-| `[docs] check` | `true` | name new text in Markdown files that is too long to read |
+| `[docs] check` | `true` | name new text in Markdown files that is too long to read, and a title or a `What` in change.md that makes the PR hard to read |
 | `[badges] check` | `false` | name README badges that do not match the project |
 | `[badges] skip` | `[]` | badges never to name |
 | `[badges] tools` | `[]` | AI tools to suggest a badge for |

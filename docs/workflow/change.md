@@ -13,15 +13,34 @@ Code, agy or Codex following [skill/SKILL.md](../../skill/SKILL.md), or you) goe
    the front matter.
 2. It shows the criteria to the user, who approves them.
 3. It implements the change, writes its own tests and runs the existing suite.
-4. It fills in `What` and, when users notice the change, `Impact on users`,
-   commits, runs `revali preflight`.
+4. It fills in [the text others read](#the-text-others-read), commits, runs `revali preflight`.
 5. It acts on preflight's reminders: updates any document the change has made stale, rewraps long lines, gives
-   long text another form, and commits again.
+   long text another form, shortens a long title or `What`, and commits again.
 6. The user asks for the review (types `/revali`, or says so in other words).
 
 Approval means deleting the `status: draft` line; preflight refuses a draft (`change.md: status is 'draft';
 review it and remove the status line`), so nothing runs on unapproved criteria. The reviewer's acceptance tests
 come on top of the author's tests, not instead of them.
+
+## The text others read
+
+The title and these sections are [the text of the PR](../side-effects/comments-issues.md#the-text-of-the-pr),
+and the first paragraph of `What` and of `Why` goes into the merge commit.
+
+| Part | What to write |
+|---|---|
+| `title` | one main thing, at most 72 characters |
+| `Impact on users` | optional: what a user notices and has to do |
+| `What` | one paragraph that can be read on its own, then at most 5 items; no AC ids, except a `(real)` one with its result |
+| `Why` | the problem; its first paragraph can be read on its own too |
+| `Related` | optional: the pull requests and issues a reader has to know about |
+| `How it was checked` | optional: what was compared, which tests changed, which commands ran |
+
+- `How it was checked` is collapsed on the PR, unless it contains the word `unverified`. What was not verified,
+  and what users have to do, is never only there.
+- `Related` has one item for each, `- #207: fixes the low finding of its round 2`, or `- owner/repo#207: ...`.
+  They go into the merge commit as `Related: #207 (fixes the low finding of its round 2)`. revali checks no
+  order between them and holds no merge back.
 
 ## Writing acceptance criteria
 
@@ -62,7 +81,7 @@ Preflight does not check any of this: it cannot tell whether a change depends on
 ### What the Reviewer does with it
 
 The Reviewer cannot repeat the try. It compares the result in `What` with the one the criterion expects, and
-lists the criterion as not testable, with the result as the reason.
+lists the criterion without a test, with the result as the reason.
 
 | `What` says | Then |
 |---|---|
@@ -77,12 +96,14 @@ placeholders for them ([docs/configuration/review.md](../configuration/review.md
 
 ## Preflight's reminders
 
-Four things preflight names and never stops for, nor do they change the exit code. `revali run` prints them too,
+Six things preflight names and never stops for, nor do they change the exit code. `revali run` prints them too,
 but goes on to the review, so run `revali preflight` before a later round as well.
 
 | Reminder | What it names |
 |---|---|
 | long lines | lines of prose the change added or edited that run more than 8 columns past the text around them, the usual trace of a sentence spliced into a wrapped paragraph |
+| the PR's text | a title over 72 characters; a `What` with more than 5 top-level items, or that names an AC id not marked `(real)`; `[docs] check = false` turns it off |
+| `Related` | an item in another form, which the merge commit leaves out |
 | long text | text the change makes too long to read ([docs/configuration/pull-requests.md](../configuration/pull-requests.md#document-length)) |
 | related documents | the documents related to the change that it leaves as they are, at most 10, so that you update any it has made stale ([docs/configuration/review.md](../configuration/review.md#doc_roots)) |
 | badges, with `[badges] check = true` | the README badges that do not match the project, each once; changing the README is up to you |
