@@ -120,6 +120,24 @@ class WhatWasThere(LengthCase):
         text = [t for path, _, t in self.entries(msgs) if path == "docs/old.md"][0]
         self.assertLessEqual({103, 80}, numbers(text), text)
 
+    def test_new_text_beside_an_edited_old_paragraph_is_told_from_it(self):
+        """Round 1 F1 and F2: the old text excuses itself, whole or cut in two, and nothing else."""
+        old = ["w%d" % n for n in range(300)]
+        half, other = (" ".join("%s%d" % (c, n) for n in range(90)) for c in "ab")
+        self.on_base({"docs/same.md": " ".join(old) + "\n", "docs/cut.md": half + " " + other})
+        fixed = " ".join(["fixed"] + old[1:])
+        added = " ".join(old[100:200])  # in the words of the old paragraph
+        self.change(
+            {
+                "docs/same.md": "# t\n\n%s\n\n%s\n" % (added, fixed),
+                "docs/cut.md": "%s\n\n%s\n\n%s\n" % (half, other, words(200)),
+                "docs/tab.md": "- a\n\n\t%s\n" % words(81),
+            }
+        )
+        msgs = self.said()
+        want = [("docs/cut.md", 5), ("docs/same.md", 3), ("docs/tab.md", 3)]
+        self.assertEqual(self.places(msgs), want, msgs)
+
 
 class WholePage(LengthCase):
     """AC-5"""
