@@ -45,7 +45,7 @@ them; `change.md` and `response-<n>.md` are the author's.
 |---|---|---|---|
 | `change.md` | the request, the goal and the ACs | Developer | `.revali/<branch>/` |
 | `response-<n>.md` | the answers to a round's findings | Developer | same |
-| `selfcheck.md` | the Developer's check of each AC | Developer | same; `~/.revali/held/<key>/` during a review |
+| `selfcheck.md` | the Developer's check of each AC ([its format](files/branch.md#the-self-check)) | Developer | same; `~/.revali/held/<key>/` during a review |
 | `review-<n>.md`, `.json` | a round's verdict and findings | revali | `.revali/<branch>/` |
 | `tests.md` | the test plan and every validation result | revali | same |
 | `diagnose-<n>.json` | why a validation failed | revali | same |
@@ -59,8 +59,10 @@ them; `change.md` and `response-<n>.md` are the author's.
 | checklists, prompts, schemas | [what the sessions are told](#checklists-prompts-and-documents) | revali, you, the project | revali, `~/.revali/`, the project |
 | `config.toml` | your settings for every project | you | `~/.revali/` |
 | `history.jsonl` | one row per outcome, for `revali stats` | revali | `~/.revali/` |
+| `history.jsonl.lock` | one writer of `history.jsonl` at a time | revali | beside it |
 | the archive | a branch's files after its merge | revali | `~/.revali/archive/` |
 | badge differences | so each is named once | preflight | `~/.revali/badges/` |
+| `codex/` | revali's own codex login | you, with `codex login` | `~/.revali/` |
 | sandbox clone | where the tests run | Validator | `sandbox_dir` |
 
 Branch `feature/x` maps to directory `feature__x`. `~/.revali/` itself
@@ -92,8 +94,9 @@ Who writes and reads each, and the key that moves it:
 | the entry file of each author tool | `revali init`, one block each; then you | that tool | the repository root | none |
 | `revali.toml` in the git directory: the API key switch of this repository, `api_key_env` ([docs/configuration/api-key.md](configuration/api-key.md#the-api-key-switch)) | you | `preflight`, `run`, `reset`, `merge`, `release`; the documentation audit and, in the revali checkout, the benchmark | `.git/revali.toml` of the main working tree, shared by its worktrees | none |
 
-`revali init` writes each file only when it is missing, and you edit and
-commit them.
+`revali init` writes `revali.toml`, `CONVENTIONS.md` and
+`.github/release.yml` only when they are missing. You edit and commit
+what it wrote.
 
 | Author tool | Entry file |
 |---|---|

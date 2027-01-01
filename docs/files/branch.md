@@ -164,7 +164,7 @@ stay:
 | In the repository | committed, and merged into `main` | never committed |
 | Kept in | `test_dir` | `.revali/<branch>/tests/<repository path>` |
 | For a review round | already there | copied into `test_dir` |
-| In the sandbox | part of the clone | sent in as extra files |
+| In the sandbox | part of the clone in the validation; sent in as extra files for the smoke run and the base rerun | sent in as extra files |
 | In a diagnosis | named to the diagnosis session by its path in `test_dir` | named to the diagnosis session by that path |
 | At merge | nothing more | moved to `archive_dir` with the branch directory |
 

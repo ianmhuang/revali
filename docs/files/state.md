@@ -44,9 +44,10 @@ status` prints the part you usually need. Who reads and writes it is in
 | `cost_usd` | the cost of the branch's Reviewer and diagnosis sessions |
 | `tokens` | the tokens an engine reported without a price |
 | `api_key_sessions`, `api_key_cost_usd` | the sessions that ran on the API key `[engines.claude] api_key_env` names, and their cost (in `cost_usd` too) |
-| `models_used`, `fallback` | the models that ran; whether any was the fallback |
+| `models_used` | the models that ran |
+| `fallback` | whether a Reviewer round ran on a fallback model; a diagnosis that did is marked in its `validations` entry |
 | `force_push` | true when the next push has to replace rewritten history |
-| `pending_effect` | the push, comment, issue or merge under way |
+| `pending_effect` | the step under way: the commit of the tests, a push, the PR's creation, a comment, an issue or the merge |
 | `no_tests` | nothing: no code sets or reads it |
 
 ### Rounds, validations and issues

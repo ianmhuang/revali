@@ -125,7 +125,7 @@ the code to write each line; an AC you cannot point at is one the review would
 send back. Preflight stops with exit 2 when an AC has no line. The file is for you
 and the record, not for the Reviewer: revali moves it out of the repository
 before the review starts, so it is gone from `.revali/<branch>/` once the first
-round begins and comes back there for the archive (docs/files.md). Changes under
+round begins and comes back there for the archive (docs/files/branch.md). Changes under
 `[review] selfcheck_min_lines` lines (300 by default) and `kind: docs` need none.
 
 Last, run `python "<revali dir>/revali.py" preflight`. It starts no review and

@@ -57,7 +57,8 @@ When `~/.revali/config.toml` cannot be used, the row goes to the default file.
 | `repo`, `branch`, `base`, `pr` | the branch and its PR | always |
 | `stage`, `exit` | the [stage](state.md#stages) and the exit code | always |
 | `rounds`, `fixes`, `last_verdict` | the rounds, the fix cycles used, the last result | always |
-| `cost_usd`, `models`, `fallback` | what the branch has cost so far, the models that ran, whether any was the fallback | always |
+| `cost_usd`, `models` | what the branch has cost so far, the models that ran | always |
+| `fallback` | whether a Reviewer round ran on a fallback model; a diagnosis that did is not counted | always |
 | `issues` | how many issues revali opened, without the open ones it reused | always |
 | `tokens` | the branch's tokens without a price | above 0 |
 | `stage_s`, `sandbox_s` | the seconds each stage and each sandbox session took, rounded to the millisecond | `run` |
