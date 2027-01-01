@@ -53,7 +53,9 @@ class ReadmeAgents(unittest.TestCase):
         )
 
     def test_several_agents_section_content(self):
-        body = unwrap(section(read("docs/workflow.md"), "Several agents on one repository"))
+        body = unwrap(
+            section(read("docs/workflow/worktrees.md"), "Several agents on one repository")
+        )
         for phrase in (
             "git worktree add ../<name> -b <branch>",  # one worktree per agent
             "tree.lock",  # a second run in one checkout is refused

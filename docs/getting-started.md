@@ -190,7 +190,8 @@ global instructions.
 
 Before each run the author writes `.revali/<branch>/change.md` from
 [templates/change.md](../templates/change.md) (branch `feature/x` maps to directory
-`feature__x`); see [Workflow](workflow.md#workflow-1).
+`feature__x`); see
+[docs/workflow/change.md](workflow/change.md#the-steps).
 
 ### A project set up by an earlier init
 

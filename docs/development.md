@@ -15,3 +15,32 @@ python tools/doc_audit.py --dry-run                 # the documentation audit; w
 
 Tests use a fake `gh` (via `REVALI_GH_CMD`) and real `git`, each test in its own copy of a fixture
 repository (built once per process), which is why the parallel runner exists.
+
+## revali's own CI
+
+revali's own CI ([.github/workflows/test.yml](../.github/workflows/test.yml)) runs lint and the suite on Linux,
+Windows and macOS on every push, and `revali merge` waits for it as it waits for any project's checks.
+
+Every leg runs as jobs in parallel, each one shard of the suite (`RUN_PARALLEL_SHARD=K/N`, the same as
+`tests/run_parallel.py --shard K/N`), which together run every test once on each:
+
+| System | Jobs | What is different there |
+|---|---|---|
+| Ubuntu | two for each Python version | lint runs on the first 3.x job only |
+| Windows | eight | the real `git.exe` is before Git for Windows' launcher on PATH, which saves a process on every git call |
+| macOS | three | GNU coreutils are installed first, since the sandbox runs each step under `timeout` |
+
+- The shards are balanced by the seconds per test class recorded in
+  [tests/durations.json](../tests/durations.json) (the runner's docstring says how to refresh it).
+- [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the same seconds add up to more than the
+  suite's budget.
+- revali's own `revali.toml` raises `checks_timeout_min` above the job's `timeout-minutes`; its comment has the
+  measured times.
+- A leg's time depends on the runner it lands on, so every leg prints the CPU model and the logical processor
+  count before the suite ([.github/runner_facts.py](../.github/runner_facts.py)).
+
+## Measuring the Reviewer
+
+How often the reviewer finds a bug it is known to have found before is measured by
+[tools/review_bench.py](../tools/review_bench.py), which replays archived review rounds as a first round;
+[bench/README.md](../bench/README.md) says how to run it and build a case.

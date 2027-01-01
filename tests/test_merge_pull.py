@@ -343,7 +343,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_workflow_md(self):
-        text = self.read("workflow.md")
+        text = self.read("workflow.md") + self.read("workflow/worktrees.md")
         self.assertNotIn("which is not retried", text)
         self.assertIn("and from the primary tree its `git pull --prune`", text)
         self.assertIn("both errors when the two attempts differ", text)

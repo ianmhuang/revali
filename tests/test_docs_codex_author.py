@@ -51,7 +51,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("Codex asked for approval five times, for four things", self.section)
 
     def test_the_checklist_is_not_loaded_by_itself(self):
-        workflow = flat(h2(raw("docs", "workflow.md"), "Workflow"))
+        workflow = flat(h2(raw("docs", "workflow", "change.md"), "What the author session reads"))
         self.assertIn("it does not load the checklist by itself", workflow)
 
     def test_setup_names_the_tool(self):

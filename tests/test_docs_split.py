@@ -157,7 +157,9 @@ class DocsHoldTheSections(unittest.TestCase):
         self.assertIn("nobody grades their own work", why)
         # the full paragraph; its last sentence names the engines since feature/agy-ladder-docs
         self.assertIn("the engine seam lets the Reviewer and the diagnosis run on", why)
-        self.assertIn("status: draft", h2_section(text, "Workflow"))
+        self.assertIn(
+            "status: draft", h2_section(read("docs", "workflow", "change.md"), "The steps")
+        )
         setup = h2_section(read("docs", "getting-started.md"), "Project setup")
         self.assertIn("templates/CLAUDE-snippet.md", setup)
         running = h2_section(text, "Running")
@@ -506,7 +508,9 @@ class WorktreeModeCondition(unittest.TestCase):
 
     def test_several_agents_states_when_worktree_mode_applies(self):
         body = " ".join(
-            h2_section(read("docs", "workflow.md"), "Several agents on one repository").split()
+            h2_section(
+                read("docs", "workflow", "worktrees.md"), "Several agents on one repository"
+            ).split()
         )
         self.assertIn("only when the base branch is checked out in another worktree", body)
         self.assertIn("merges like the primary tree, with `--delete-branch`", body)

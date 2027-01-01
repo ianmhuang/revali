@@ -135,7 +135,7 @@ class DocsHoldTheFormerSections(unittest.TestCase):
         self.assertIn("`run` takes `.revali/tree.lock`", whole)  # the tree lock
         self.assertIn("After exit code 2 the author fixes or answers", whole)  # exit 2
         self.assertIn("A run that stops without a result", whole)  # a dead run
-        self.assertIn("status: draft", h2(text, "Workflow"))
+        self.assertIn("status: draft", h2(read("docs", "workflow", "change.md"), "The steps"))
         self.assertIn(
             "[templates/revali.toml](../templates/revali.toml)",
             h2(read("docs", "getting-started.md"), "Project setup"),
@@ -198,9 +198,9 @@ class MovedTextIsVerbatim(unittest.TestCase):
     had them, must be in docs/ unchanged (unwrapped) and gone from the README."""
 
     SENTENCES = (
-        ("workflow.md", "The acceptance criteria come before the code."),
+        ("workflow/change.md", "The acceptance criteria come before the code."),
         (
-            "workflow.md",
+            "workflow/change.md",
             "Approval means deleting the `status: draft` line; preflight refuses a draft "
             "(`change.md: status is 'draft'; review it and remove the status line`), so nothing "
             "runs on unapproved criteria.",
@@ -212,7 +212,7 @@ class MovedTextIsVerbatim(unittest.TestCase):
             "with the running branch and pid.",
         ),
         (
-            "workflow.md",
+            "workflow/worktrees.md",
             "Two clones with the same branch checked out are not a supported layout: they would "
             "share the PR.",  # fix/sandbox-key-collision: the sandbox directory is keyed now
         ),
@@ -335,7 +335,9 @@ class WorktreeModeCondition(unittest.TestCase):
     """AC-10"""
 
     def test_several_agents_says_when_merge_uses_worktree_mode(self):
-        body = unwrap(h2(read("docs", "workflow.md"), "Several agents on one repository"))
+        body = unwrap(
+            h2(read("docs", "workflow", "worktrees.md"), "Several agents on one repository")
+        )
         self.assertIn("only when the base branch is checked out in another worktree", body)
         self.assertIn("merges like the primary tree, with `--delete-branch`", body)
 

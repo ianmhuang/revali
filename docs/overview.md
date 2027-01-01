@@ -29,7 +29,7 @@ Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either
 
 | Capability | Described in |
 |---|---|
-| Acceptance criteria before the code: change.md's `AC-n` lines are approved first, and preflight refuses a draft | [docs/workflow.md](workflow.md#workflow-1) |
+| Acceptance criteria before the code: change.md's `AC-n` lines are approved first, and preflight refuses a draft | [docs/workflow/change.md](workflow/change.md#the-steps) |
 | Checks before anything is pushed: a clean tree, your own repository, an up-to-date base, the diff size, secrets, the project's lint line | [docs/workflow.md](workflow.md#running) |
 | An independent review of the diff, the documents related to it and the earlier reviewer tests it changes, with acceptance tests written from the criteria | [docs/workflow.md](workflow.md#why-separate-sessions) |
 | Sandbox validation of the new tests and the existing suite through WSL, ssh or a local worktree, on each listed platform (`linux`, `windows`) | [docs/sandbox.md](sandbox.md) |
@@ -37,7 +37,7 @@ Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either
 | A draft PR whose title and release label follow change.md, with each round's review as a comment (a summary when the repository is not private) | [docs/side-effects/run.md](side-effects/run.md#title-labels-and-format), [docs/side-effects/comments-issues.md](side-effects/comments-issues.md) |
 | A merge only after READY TO MERGE: it waits for CI, merges by `[merge] method`, comments on the issues its validations opened or reused that a branch commit says it fixes, and archives the review files | [docs/side-effects/merge.md](side-effects/merge.md) |
 | Release notes grouped by the PRs' release labels | [docs/releasing.md](releasing.md#release-notes-for-a-project-that-uses-revali) |
-| Several agent sessions on one repository, one worktree each | [docs/workflow.md](workflow.md#several-agents-on-one-repository) |
+| Several agent sessions on one repository, one worktree each | [docs/workflow/worktrees.md](workflow/worktrees.md#several-agents-on-one-repository) |
 | Every round, validation and cost on record: `review-<n>.md`, `tests.md`, logs, a history row, `revali stats` | [docs/files.md](files.md) |
 | Configuration in three layers: revali's defaults, your user file, the project's `revali.toml` | [docs/configuration.md](configuration.md) |
 | Other engines: the Reviewer and the diagnosis can run on agy (Gemini models) or Codex (GPT models) instead of Claude, with a token budget and counted in tokens | [docs/configuration/agy.md](configuration/agy.md), [docs/configuration/codex.md](configuration/codex.md) |
@@ -108,4 +108,4 @@ A sandbox `setup` or `build` failure is exit 1 (environment), not a FAIL verdict
 | Reviewer | revali, on `/revali` | diff, `change.md`, the documents related to the diff, the earlier reviewer tests the change modifies, three-layer checklist, the previous round and `response-n.md` | tests in `test_dir` (formatted by the project's `format` line, committed once they pass the project's `lint` line and a smoke run; with `[review] tests = "archive"` kept under `.revali/<branch>/tests/` instead and never committed), and its answer, which revali turns into `review-n.md`, `tests.md`, and a PR comment (a summary when the repository is not private); does not run the tests | `auto`: one tier above the Developer, but none above `[engines.<name>] reviewer_top` (Opus on Claude) |
 | Validator | revali, after APPROVE | a sandbox clone of the branch; when the Reviewer's tests fail, one of the base tip with them copied in | logs; revali appends the result to `tests.md`; on FAIL only, the diagnosis session answers (with `introduced_by`: branch or base) and revali writes `diagnose-n.json` (`diagnose-n-<platform>.json` for each failing platform when several are listed; n is the validation's number, `Validation <n>` in tests.md, not the review round's), and opens a GitHub issue for a bug the base already had | the runner needs none; diagnosis `auto`: one tier below the Developer |
 
-Three user actions (approve the AC, `/revali`, `revali merge`) are the gates; everything between them is automatic. The user can give all three at once for a named item ([docs/workflow.md](workflow.md#workflow-1)).
+Three user actions (approve the AC, `/revali`, `revali merge`) are the gates; everything between them is automatic. The user can give all three at once for a named item ([docs/workflow/change.md](workflow/change.md#leaving-the-rest-to-the-session)).
