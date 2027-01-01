@@ -172,8 +172,11 @@ class Readme(unittest.TestCase):
         key = [r for r in rows if "api_key_env" in r]
         self.assertEqual(len(engine), 1, rows)
         self.assertEqual(len(key), 1, rows)
-        for row in engine + key:
-            self.assertTrue(row.rstrip().endswith("[docs/configuration.md](configuration.md) |"))
+        page = "configuration/api-key.md"
+        self.assertTrue(engine[0].rstrip().endswith("[docs/configuration.md](configuration.md) |"))
+        self.assertTrue(
+            key[0].rstrip().endswith("[docs/%s](%s#the-api-key-switch) |" % (page, page))
+        )
         self.assertIn("Gemini", engine[0])
         self.assertIn("tokens", engine[0])
         for words in ("claude engine only", "off by default", "Console organization"):

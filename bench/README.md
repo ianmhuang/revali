@@ -60,7 +60,8 @@ not take the level is not run, and neither are the cases after it (`--effort <le
 the <engine> engine of case <name> takes ...`). Each case's line and its entry in `results.json` (`effort`) give
 the effort its session ran at, `--dry-run` included.
 `--user-context` / `--no-user-context` and `--cache-ttl 5m|default` do the same for
-`[review] user_context` and `[review] cache_ttl` ([configuration.md](../docs/configuration.md)):
+`[review] user_context` and `[review] cache_ttl`
+([docs/configuration/models.md](../docs/configuration/models.md#what-revalis-sessions-load)):
 `--user-context --cache-ttl default` runs the sessions as revali did before both keys
 existed, so the two can be measured on one set. `results.json` records them (`user_context`
 is `null` and `cache_ttl` empty when the case configuration chose).
@@ -73,7 +74,7 @@ is charged (0 included), and `--resume` after the reset, or later, runs them. Wi
 `[engines.claude] api_key_env` in this checkout's `.git/revali.toml` naming a variable that
 holds an API key, a usage limit does not stop the bench: the session runs again on the key,
 a line says so, and the later cases start on the key
-([docs/configuration.md](../docs/configuration.md)). When revali does not accept that file
+([docs/configuration/api-key.md](../docs/configuration/api-key.md#the-api-key-switch)). When revali does not accept that file
 (it cannot be read, holds anything else, or its value is not a variable's name), the case and
 every later one are `not-run` with the file's problem as the message, nothing is charged, and
 `--resume` runs them once it is fixed. Each case's line is printed and `results.json`
@@ -85,7 +86,7 @@ shuts down) leaves the case `started`. No case found (a mistyped `--cases`) is e
 is a case named twice on the command line.
 
 Before a case's session the tool runs the checks `revali run` runs on the sessions' scope
-([configuration.md](../docs/configuration.md)), with the case's configuration after
+([docs/configuration/models.md](../docs/configuration/models.md#what-is-checked-first)), with the case's configuration after
 `--user-context`: a user checklist that is not a file, or user Claude Code settings a
 session would lose. A problem makes that case and every later one `not-run` with the same
 message, charges nothing and starts no session; `--resume` runs them once it is fixed, and

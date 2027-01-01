@@ -145,7 +145,7 @@ class Pages(unittest.TestCase):
 
     def test_the_rule_is_told_where_it_was(self):  # AC-8
         for page in (
-            ("docs", "configuration.md"),
+            ("docs", "configuration", "models.md"),
             ("docs", "overview.md"),
             ("docs", "workflow.md"),
             ("templates", "revali.toml"),

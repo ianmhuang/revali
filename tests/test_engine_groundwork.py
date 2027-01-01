@@ -129,7 +129,7 @@ class TokenBudgetKeys(Case):
         for path in (("defaults.toml",), ("templates", "revali.toml")):
             with self.subTest(path=path):
                 self.assertEqual(read_file(ROOT, *path).count("budget_tokens = 0"), 2)
-        self.assertIn("budget_tokens", read_file(ROOT, "docs", "configuration.md"))
+        self.assertIn("budget_tokens", read_file(ROOT, "docs", "configuration", "models.md"))
 
 
 class TokensAreCounted(Case):

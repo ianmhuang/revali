@@ -536,7 +536,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_configuration(self):
-        conf = self.flat("docs", "configuration.md")
+        conf = self.flat("docs", "configuration", "api-key.md")
         self.assertIn("`[engines.claude] api_key_env`", conf)
         self.assertIn("the name of an environment variable, not the key", conf)
         self.assertIn("Console organization", conf)

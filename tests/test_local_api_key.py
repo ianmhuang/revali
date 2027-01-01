@@ -327,6 +327,7 @@ class Docs(unittest.TestCase):
         for parts in (
             ("docs", "overview.md"),
             ("docs", "configuration.md"),
+            ("docs", "configuration", "api-key.md"),
             ("docs", "workflow.md"),
             ("docs", "files.md"),
             ("docs", "releasing.md"),
@@ -351,7 +352,9 @@ class Docs(unittest.TestCase):
         self.assertNotIn("api_key_env", self.text("templates", "user-config.toml"))
 
     def test_the_examples_in_the_configuration_page_load(self):
-        blocks = re.findall(r"```toml\n(.*?)```", self.text("docs", "configuration.md"), re.S)
+        blocks = re.findall(
+            r"```toml\n(.*?)```", self.text("docs", "configuration", "api-key.md"), re.S
+        )
         names = []
         for block in blocks:
             if "api_key_env" in block:

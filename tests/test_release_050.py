@@ -201,7 +201,7 @@ class OtherDocuments(unittest.TestCase):
         self.assertIn(
             "(above, the same tier as, below; or `<model> is not on the ladder`, `author "
             "model not given`, or `author <model> is not on the ladder`)",
-            flat("docs", "configuration.md"),
+            flat("docs", "configuration", "models.md"),
         )
 
     def test_files_md_sandbox_logs(self):

@@ -229,7 +229,7 @@ class MovedTextIsVerbatim(unittest.TestCase):
         ),
         ("configuration.md", "Unknown keys are errors in every layer."),
         (
-            "configuration.md",
+            "configuration/models.md",
             '`fallback_model = "auto"` is the tiers below the chosen one, strongest first.',
         ),
         (

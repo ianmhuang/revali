@@ -388,7 +388,7 @@ def _check_layer(sections: dict, label: str, problems: list) -> List[str]:
             # the value is not repeated: it may be the key itself
             problems.append(
                 "%s: engines.%s.%s is not read from this file: an API key is switched on per "
-                "project, with [engines.%s] %s in the project's %s (docs/configuration.md)"
+                "project, with [engines.%s] %s in the project's %s (docs/configuration/api-key.md)"
                 % (label, ename, LOCAL_KEY, LOCAL_ENGINE, LOCAL_KEY, LOCAL_LABEL)
             )
             table = {k: v for k, v in table.items() if k != LOCAL_KEY}

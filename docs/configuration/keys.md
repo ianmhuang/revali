@@ -28,7 +28,7 @@ More in [Keys for the whole project](../configuration.md#keys-for-the-whole-proj
 
 More in [What the Reviewer sees](review.md#what-the-reviewer-sees),
 [Where the review files go](review.md#where-the-review-files-go) and
-[Models](../configuration.md#models).
+[Models](models.md).
 
 | Key | Default | What it does |
 |---|---|---|
@@ -143,7 +143,7 @@ More in [Checks, labels, badges and document length](pull-requests.md).
 
 ## `[engines.<name>]`
 
-One table per engine. More in [Models](../configuration.md#models),
+One table per engine. More in [Models](models.md), [Credentials and the API key switch](api-key.md),
 [The agy engine](../configuration.md#the-agy-engine) and
 [The codex engine](../configuration.md#the-codex-engine).
 

@@ -202,7 +202,7 @@ Acting on the result:
   the user what it quotes (the reset time for a limit) and the ways on (run
   again later, or `revali run --reviewer-model <model>` for this run; after a
   usage limit also an API key, which is billed: `api_key_env` in the
-  project's `.git/revali.toml`, see docs/configuration.md), and ask which;
+  project's `.git/revali.toml`, see docs/configuration/api-key.md), and ask which;
   run with `--reviewer-model` only when the user names the model, and switch
   the API key on only when the user chooses it.
 - `3` (NEEDS A HUMAN): summarise both sides' reasons to the user and stop.
