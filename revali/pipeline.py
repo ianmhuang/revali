@@ -3,7 +3,9 @@ status, reset, clean, stop. Review / validate / merge stages plug in here in
 later milestones; until then `run` stops after preflight with a clear message.
 """
 
+import argparse
 import copy
+import math
 import os
 import shutil
 import sys
@@ -970,6 +972,18 @@ def parse_duration(text: str) -> float:
     if text.endswith("s"):
         return float(text[:-1])
     return float(text)
+
+
+def wait_time(text: str) -> str:
+    """The argparse type of `wait --timeout`: `text` as given when it is a time `wait` can count
+    down, a usage error otherwise. `nan` and `inf` are floats, and no deadline ever passes them."""
+    try:
+        seconds = parse_duration(text)
+    except ValueError:
+        seconds = math.nan
+    if not math.isfinite(seconds) or seconds < 0:
+        raise argparse.ArgumentTypeError("%r is not a time such as 30s, 9m or 1h" % text)
+    return text
 
 
 def cmd_wait(args) -> int:

@@ -13,6 +13,7 @@ from revali.engines import EngineRequest
 from revali.engines.base import ModelUnavailable, take_api_key_spend
 from revali.issues import IssueRef, maybe_open
 from revali.preflight import Context, Stop, planned_session
+from revali.procs import ProcError
 from revali.review import TRAILER, under_test_dir
 from revali.runners import (
     RunnerError,
@@ -612,8 +613,9 @@ def rerun_on_base(
     working tree, or from the archive in archive mode, so they exist on base too) with
     `setup`, `build`, `new_test` on the base tip preflight resolved, under the label
     `base-r<round>` (`base-r<round>-<platform>` when several platforms are listed, `tag`).
-    Evidence for the diagnosis: whatever goes wrong here is a reason on the result, never a
-    Stop."""
+    Evidence for the diagnosis: a session that cannot run there, whether the runner says so or
+    git, ssh or scp times out or is missing, or the disk is full, is a reason on the result,
+    never the end of the run. A bug in revali still is."""
     out = BaseRerun(sha=ctx.base_sha)
     if failed.name != "new_test":
         out.reason = SUITE_FAILED_REASON
@@ -668,7 +670,7 @@ def rerun_on_base(
             scope=safe_branch(ctx.branch),
             key=sandbox_key(ctx.repo_root, ctx.branch),
         )
-    except RunnerError as exc:
+    except (RunnerError, ProcError, OSError) as exc:
         out.reason = "sandbox error: %s" % exc
     took = time.monotonic() - started
     if log:

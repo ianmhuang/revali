@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Collection, Dict, List, Optional, Sequence, Tuple
 
-from revali import EXIT_ERROR, engines, gitops, models
+from revali import EXIT_ERROR, PROMPT_VERSION, engines, gitops, models
 from revali.engines import EngineRequest
 from revali.engines.base import ModelUnavailable, run_advice, take_api_key_spend
 from revali.preflight import (
@@ -1800,7 +1800,7 @@ def _run_round(
         "model_reason": rr.model_reason or "explicit",
         "model_actual": rr.model_actual,
         "fallback": rr.fallback,
-        "prompt_version": state.prompt_version,
+        "prompt_version": PROMPT_VERSION,  # the one this round ran with
         "cost_usd": "%.4f" % total_cost,
         **({"tokens": total_tokens} if total_tokens else {}),
         "duration_s": rr.duration_ms // 1000,

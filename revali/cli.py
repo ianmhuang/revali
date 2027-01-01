@@ -70,7 +70,12 @@ def build_parser() -> argparse.ArgumentParser:
         "wait for the running pipeline (returns its exit code, or 4 if still running)",
         pipeline.cmd_wait,
     )
-    p_wait.add_argument("--timeout", default="9m", help="e.g. 30s, 9m, 1h (default 9m)")
+    p_wait.add_argument(
+        "--timeout",
+        default="9m",
+        type=pipeline.wait_time,
+        help="e.g. 30s, 9m, 1h (default 9m); a number alone is seconds",
+    )
     p_wait.add_argument(
         "--branch", default="", help="wait for that branch's run instead of the checked-out one"
     )

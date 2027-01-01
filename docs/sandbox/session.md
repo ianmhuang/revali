@@ -90,7 +90,8 @@ as unavailable.
 | another error | all | a full disk, say | nothing | see the error, run again |
 
 - `sandbox failed` or `sandbox failed during baseline` stands before the message. For the last three rows it can
-  be `the run stopped with` or `the baseline crashed:`, and such an error ends the run from a base rerun too.
+  be `the run stopped with` or `the baseline crashed:`.
+- In a base rerun only an error in revali itself ends the run.
 - "Nothing" holds when the [cleanup](#cleaning-up) works.
 - `revali stop` or a crash ends a session without a message and without a cleanup.
 
