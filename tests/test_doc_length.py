@@ -70,10 +70,16 @@ class Blocks(unittest.TestCase):
             "[1]: https://example.com/a 'b c'\n",
             "# a heading here\n",
             "***\n",
+            "\ufeff---\na: b c\n---\n",
+            "+++\ntitle = 'a b'\n+++\n",
             "    code after nothing\n",
         ):
             with self.subTest(text=text):
                 self.assertEqual(kinds(text), [])
+
+    def test_a_paragraph_of_an_item_indented_with_a_tab(self):  # round 1 F2
+        self.assertEqual(kinds("- a\n\n\tb c\n"), [("item", 1), ("paragraph", 2)])
+        self.assertEqual(kinds("a\n\n\tcode here\n"), [("paragraph", 1)])
 
     def test_a_table_without_outer_pipes(self):
         self.assertEqual(
@@ -136,6 +142,19 @@ class Grown(unittest.TestCase):
         old = "%s %s\n" % (words(90, "alpha"), words(90, "beta"))
         new = "%s\n\n%s\n\n%s\n" % (words(90, "alpha"), words(90, "beta"), words(200, "gamma"))
         self.assertEqual(named(new, old), [(5, "paragraph", 200)])
+
+    def test_new_text_in_the_words_of_an_old_paragraph_is_new(self):  # round 1 F1
+        old = [words(3, "w%d" % n) for n in range(100)]  # 300 words
+        fixed = ["fixed"] + old[1:]
+        for added in (old[:34], old[40:60] + ["new%d" % n for n in range(40)]):
+            for texts in ([fixed, added], [added, fixed]):
+                new = "\n\n".join(" ".join(x) for x in texts) + "\n"
+                line = 1 + 2 * texts.index(added)
+                size_ = len(" ".join(added).split())
+                self.assertEqual(named(new, " ".join(old) + "\n"), [(line, "paragraph", size_)])
+        chinese = "".join(chr(0x4E00 + n) for n in range(400))
+        new = "改%s\n\n%s\n" % (chinese[1:], chinese[100:250])
+        self.assertEqual(named(new, chinese + "\n"), [(3, "paragraph", 90)])
 
     def test_a_second_copy_of_a_long_paragraph_is_new(self):
         old = words(100) + "\n"

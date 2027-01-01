@@ -1,9 +1,10 @@
 """Text in Markdown that is too long to read: preflight's reminder (`[docs] check`).
 
-Length is counted in words. A Chinese, Japanese or Korean character counts as 0.6 of one: these
-scripts do not put a space after each word as English does, and on 1,136 paragraphs of the Vue
-documentation and its Chinese translation one character stood for 0.57 English words. Which form
-suits which content is in skill/writing-documents.md.
+Length is counted in words. A Chinese, Japanese or Korean character counts as 0.6 of one. Chinese
+and Japanese put no space between words, and a Korean word holds several English ones. On 1,136
+paragraphs of the Vue documentation and its Chinese translation one character stood for 0.57
+English words; Japanese and Korean were not measured. Which form suits which content is in
+skill/writing-documents.md.
 """
 
 from __future__ import annotations
@@ -64,7 +65,7 @@ def size(text: str) -> int:
 def blocks(text: str) -> List[Block]:
     """The paragraphs, list items, table cells and diagrams of a page. Left out are front matter,
     headings, code, HTML that shows no text, and the marker of an item or a quotation."""
-    lines = [x.rstrip() for x in text.replace("\r\n", "\n").split("\n")]
+    lines = [x.rstrip() for x in text.lstrip("\ufeff").replace("\r\n", "\n").split("\n")]
     found: List[Block] = []
     held: List[str] = []
     kind, start, section = "", 0, 0
@@ -82,8 +83,8 @@ def blocks(text: str) -> List[Block]:
         kind = ""
 
     first = 0
-    if lines[0] == "---" and "---" in lines[1:]:
-        first = lines.index("---", 1) + 1
+    if lines[0] in ("---", "+++") and lines[0] in lines[1:]:  # YAML or TOML
+        first = lines.index(lines[0], 1) + 1
     for at in range(first, len(lines)):
         line, no = lines[at], at + 1
         quote = _QUOTE.match(line.lstrip())
@@ -132,7 +133,7 @@ def blocks(text: str) -> List[Block]:
             close()
             kind, start, listed = "item", no, True
         elif not kind:
-            listed = listed and line.startswith(" ")
+            listed = listed and line.startswith((" ", "\t"))
             if line.startswith(("    ", "\t")) and not listed:
                 continue  # indented code
             kind, start = "paragraph", no
@@ -149,15 +150,24 @@ def _tokens(text: str) -> Counter:
     return Counter(_CJK.findall(text) + re.findall(r"\w+", _CJK.sub(" ", text)))
 
 
-def _before(block: Block, old: List[Block]) -> int:
-    """The size of the text in `old` that `block` mostly consists of; 0 when it is new."""
-    mine = _tokens(block.text)
-    best, was = 0, 0
-    for b in old:
-        shared = sum((mine & _tokens(b.text)).values())
-        if shared > best:
-            best, was = shared, b.size
-    return was if 2 * best >= sum(mine.values()) else 0
+def _origins(new: List[Block], old: List[Block]) -> List[int]:
+    """For each of `new` the size of the text in `old` that it mostly consists of; 0 for new
+    text. The closest pairs first, and a word of `old` counts once: a paragraph cut in two is
+    the origin of both parts, and not of text added beside them in the same words."""
+    mine = [_tokens(b.text) for b in new]
+    left = [_tokens(b.text) for b in old]
+    sizes = [0] * len(new)
+    shared = {(i, n): (m & t).total() for i, m in enumerate(mine) for n, t in enumerate(left)}
+    while shared:
+        i, n = max(shared, key=lambda pair: (shared[pair], -pair[0]))
+        if 2 * shared[i, n] < mine[i].total():  # too little for this one, so look at the others
+            del shared[i, n]
+            continue
+        sizes[i] = old[n].size
+        left[n] = left[n] - mine[i]
+        shared = {pair: count for pair, count in shared.items() if pair[0] != i}
+        shared.update({(j, k): (mine[j] & left[n]).total() for j, k in shared if k == n})
+    return sizes
 
 
 def grown(new: str, old: str = "", page: bool = True) -> List[Long]:
@@ -177,11 +187,11 @@ def grown(new: str, old: str = "", page: bool = True) -> List[Long]:
         for b in mine:
             if same[b.text]:
                 same[b.text] -= 1
-            else:
+            elif b.size > limit:
                 fresh.append(b)
-        rest = [b for b in others if same[b.text]]
-        for b in fresh:
-            if b.size > limit and b.size > _before(b, rest):
+        rest = [b for b in others if b.size > limit and same[b.text]]
+        for b, origin in zip(fresh, _origins(fresh, rest), strict=True):
+            if b.size > origin:
                 out.append(Long(b.line, kind, b.size, bool(_CJK.search(b.text))))
     total = page_words(now)
     if page and total > LIMITS["page"] >= page_words(then):

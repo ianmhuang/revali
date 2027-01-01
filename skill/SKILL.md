@@ -134,9 +134,9 @@ that the user asks for the review. When it passes it may print reminders, at mos
 each kind:
 
 - Documents of `[review] doc_roots` that link to a file you changed or name something you
-  added or removed, and that you left as they were. Read each one: update a statement your
-  change has made stale (and commit), leave the ones it has not. The Reviewer gets the full
-  list: these, any past the 10, and the related documents you did change.
+  added or removed, and that you left as they were. Read each one, and update (and commit)
+  a statement your change has made stale. The Reviewer gets the full list, with any past the
+  10 and the related documents you did change.
 - New text in Markdown files that is too long to read (`[docs] check`). Give it the form the
   line suggests.
 - Lines of prose you left longer than the text around them. Rewrap those paragraphs and

@@ -33,7 +33,7 @@ RECORD = {
     "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1322, "section": 390},
     "docs/sandbox.md": {"paragraph": 1317, "page": 1138, "section": 20},
     "docs/side-effects.md": {"paragraph": 36, "item": 3021, "page": 3309, "section": 1630},
-    "docs/workflow.md": {"paragraph": 3141, "item": 7, "page": 5330, "section": 369},
+    "docs/workflow.md": {"paragraph": 3060, "item": 7, "page": 5331, "section": 369},
 }
 
 
