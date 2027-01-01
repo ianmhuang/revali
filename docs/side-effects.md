@@ -37,12 +37,12 @@ nothing; of the first table they do only the fetch and the try of Codex's sandbo
 
 | When | What it does | To turn it off | Details |
 |---|---|---|---|
-| before the merge | sets the PR's title and release label once more (`gh pr edit`) | as above | [Before the wait for CI](side-effects/merge.md#before-the-wait-for-ci) |
-| `revali merge` | merges the PR and deletes the branch (`gh pr merge --<method> --delete-branch`) | - | [Merging](side-effects/merge.md#merging) |
+| before the merge | sets the PR's title and release label once more (`gh pr edit`) | the label: `[pr] release_labels = []` | [Before the wait for CI](side-effects/merge.md#before-the-wait-for-ci) |
+| `revali merge` | merges the PR and deletes the branch (`gh pr merge --<method> --delete-branch`; in some worktrees `git push origin --delete <branch>`) | - | [Merging](side-effects/merge.md#merging) |
 | after the merge | updates the local tree (`git pull --prune`; in some worktrees `git fetch`, `git checkout --detach`), deletes the local branch (`git branch -D`) | - | [The local tree](side-effects/merge.md#the-merge-and-the-local-tree) |
-| after the merge | comments on the issues of its validations that a commit says it fixes (`gh issue comment`) | - | [The comment after the merge](side-effects/comments-issues.md#the-comment-after-the-merge) |
+| after the merge | comments on the issues of its validations that a commit says it fixes (`gh issue comment`) | `[validate] issue_on = false`, so that there are none | [The comment after the merge](side-effects/comments-issues.md#the-comment-after-the-merge) |
 | after the merge | moves the review files to `~/.revali/archive/` | an empty `[paths] archive_dir` deletes them | [The review files](side-effects/merge.md#the-review-files) |
-| `revali archive`, for a PR merged or closed elsewhere | moves the review files; deletes a merged local branch (`git branch -D`) | - | [Archiving](side-effects/merge.md#archiving) |
+| `revali archive`, for a PR merged or closed elsewhere | moves the review files; deletes a merged local branch (`git branch -D`) | an empty `[paths] archive_dir` deletes the files | [Archiving](side-effects/merge.md#archiving) |
 
 ### Other commands
 

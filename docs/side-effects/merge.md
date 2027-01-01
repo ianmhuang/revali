@@ -1,6 +1,7 @@
 # What a merge does
 
-`revali merge` merges the PR, updates your local tree and archives the review files. `revali archive` only
+`revali merge` merges the PR, comments on the issues it fixes, updates your local tree and archives the review
+files. `revali archive` only
 records a PR that was merged or closed another way. You start both; no run does.
 
 ## Merging
@@ -21,7 +22,7 @@ flowchart TB
     ci -- "still pending<br>at the time limit" --> one
     ci -- "passed, or none" --> merge[gh pr merge]
     merge -- "the PR is not merged" --> one
-    merge -- "merged" --> after[Update the local tree,<br>archive the review files]
+    merge -- "merged" --> after[Comment on fixed issues,<br>update the local tree,<br>archive the review files]
     after --> zero[exit 0, also when a step<br>after the merge failed]
 ```
 
@@ -74,6 +75,9 @@ A git that fails, times out or cannot be started after the merge does not change
 When `gh pr merge` exits non-zero but `gh pr view` reports the PR as MERGED, the merge counts as done and the
 local follow-up still runs.
 
+The issues of this branch's validations that a commit says it fixes get
+[a comment](comments-issues.md#the-comment-after-the-merge) right after the merge, before the local follow-up.
+
 ### The review files
 
 Last, the branch's state directory is moved to `[paths] archive_dir`
@@ -123,5 +127,7 @@ The local branch of a merged PR is kept, and named in the output with the reason
 - a working tree has it checked out
 - its tip is neither the head revali last saw nor an ancestor of it or of `origin/<branch>`: a commit made
   after the last run, or a new branch of that name
-- the recorded head is one of the reviewer's test commits, and `origin/<branch>` is known and does not hold it
-  (its push did not go through): that head does not count as seen
+
+A recorded head that is one of the reviewer's test commits does not count as the head revali last saw when
+`origin/<branch>` is known and does not hold it (its push did not go through). The branch is then kept unless its
+tip is in `origin/<branch>`.
