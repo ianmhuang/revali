@@ -152,8 +152,10 @@ round begins and comes back there for the archive (docs/files/branch.md). Change
 Last, run `python "<revali dir>/revali.py" preflight`. It starts no review and
 commits and pushes nothing, so it is not running revali in the sense of the rule
 that the user asks for the review. When it passes it may print reminders, at most 10 of
-each kind:
+each kind except the first:
 
+- `edits to an earlier Reviewer's test files`, every such file with `no approval needed` or
+  `ask the user`. "Acting on the result" below says what to do with each.
 - Documents of `[review] doc_roots` that link to a file you changed or name something you
   added or removed, and that you left as they were. Read each one, and update (and commit)
   a statement your change has made stale. The Reviewer gets the full list, with any past the
@@ -231,6 +233,8 @@ Acting on the result:
 - `3` (NEEDS A HUMAN): summarise both sides' reasons to the user and stop.
 - `0`: report "ready to merge" with the summary (tests landing or archived, rounds, cost)
   from the end of `.revali/<branch>/logs/run.log`, or from `revali status`.
+  Pass on what only run.log has: the acceptance criteria no test covers, the skips and lint
+  suppressions the branch adds, and the CI and lint configuration files it changes.
   With a `hint:` line about conventions, see "Convention findings that stay" below.
   With one about the last fix (for an authorized item, stop 5 of the next section comes first),
   answer the low findings it counts in `response-<n>.md` as wontfix
@@ -249,8 +253,13 @@ Acting on the result:
   `git pull` in the tree the merge output's `worktree:` line names. When no
   other tree has the base, the worktree ends on the updated base branch.
 
-Do not edit files under `test_dir` that the reviewer wrote unless a finding
-asks for it, and say so in `response-<n>.md`.
+Do not edit files under `test_dir` that the reviewer wrote unless a finding or
+the change itself asks for it, and say so in `response-<n>.md`. Commit the edit and run
+`revali preflight`, which names each such file:
+
+- `no approval needed`: the edit leaves what the test checks alone. Go on without asking.
+- `ask the user`: get the user's approval before the next review, and give them the reason
+  preflight printed.
 
 ### Convention findings that stay
 
@@ -304,10 +313,10 @@ line. At the one about the last fix, stop (5). At the one about conventions, ans
 the findings as "Convention findings that stay" says and merge without asking, when the
 conditions above hold.
 
-When a finding leads to a test file that the reviewer wrote and the user has
-not approved for editing, you may change comments without asking, and name that
-in the report after the merge. A change to what the test checks (an assertion,
-its data, a skip) needs the user's approval first.
+When the work leads to a test file that the reviewer wrote and the user has not
+approved for editing, `revali preflight` decides: make an edit it marks `no approval
+needed` without asking, and name it in the report after the merge. One it marks `ask
+the user` needs the user's approval first.
 
 Stop and ask the user when:
 

@@ -40,6 +40,8 @@ To install revali first, see Installing revali below.
 | [docs/workflow/running.md](workflow/running.md) | starting a run, what the commands print, the stages, the order of a run, one run per working tree |
 | [docs/workflow/results.md](workflow/results.md) | every result with its exit code and what to do, usage limits, a run that stops without a result |
 | [docs/workflow/fix-cycles.md](workflow/fix-cycles.md) | what counts as a fix cycle, the last one, low findings in the last fix or about conventions |
+| [docs/workflow/test-edits.md](workflow/test-edits.md) | which edits to an earlier Reviewer's tests need the user's approval |
+| [docs/workflow/ready.md](workflow/ready.md) | what READY TO MERGE says the tests and checks did not cover |
 | [docs/workflow/worktrees.md](workflow/worktrees.md) | several agents on one repository, merging from a worktree, a PR merged or closed elsewhere |
 
 ## Why separate sessions
