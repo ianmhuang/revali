@@ -42,6 +42,7 @@ a result after `checks_timeout_min`:
 | names other checks, and all of them passed | the merge goes on; its output names the check after `not verified, no machine:` |
 
 - A check that runs at the time limit holds the merge like any pending one.
+- Two checks of one name in different workflows are judged each for itself.
 - When gh cannot say whether the job ran a step, or cannot start it again, the check counts as failed (exit 2) and
   the output says why.
 - A job that ran and failed because another got no machine, such as one that stands for the others, is a failure.

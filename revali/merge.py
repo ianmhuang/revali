@@ -227,40 +227,37 @@ def _ask_checks(
     return items, ""
 
 
+def _by_bucket(checks: List[dict]) -> Dict[str, List[str]]:
+    buckets: Dict[str, List[str]] = {}
+    for c in checks:
+        buckets.setdefault(str(c.get("bucket", "")).lower(), []).append(str(c.get("name", "?")))
+    return buckets
+
+
 def _waiting_for(
-    buckets: Dict[str, List[str]], required: List[str], jobs: cijobs.NoMachine
+    buckets: Dict[str, List[str]], required: List[str], idle: Dict[str, str]
 ) -> List[str]:
-    """What the merge still waits for: the pending checks, those no machine took and, with
-    `required`, each of those names that is not reported as passed, every entry then followed
-    by its state."""
-    pending, idle = buckets.get("pending", []), buckets.get("idle", [])
-    idle_labels = {n: "%s (%s)" % (n, jobs.label(n)) for n in idle}
+    """What the merge still waits for: the pending checks, those without a result (`idle`, with
+    what to say about each) and, with `required`, each of those names that is not reported as
+    passed, every entry then followed by its state."""
+    pending = buckets.get("pending", [])
+    labels = {name: "%s (%s)" % (name, said) for name, said in idle.items()}
     if not required:
-        return pending + list(idle_labels.values())
+        return pending + list(labels.values())
     waiting = []
     for name in dict.fromkeys(required):
         # two workflows may report one name, and then both must have passed
         states = [bucket for bucket, names in buckets.items() if name in names]
-        if not states:
+        if name in labels:
+            waiting.append(labels[name])
+        elif not states:
             waiting.append("%s (not reported)" % name)
-        elif name in idle_labels:
-            waiting.append(idle_labels[name])
         elif "pending" in states:
             waiting.append("%s (pending)" % name)
         elif states != ["pass"]:
             waiting.append("%s (skipped)" % name)  # failed and cancelled ended the merge
-    waiting += [label for n, label in idle_labels.items() if n not in required]
+    waiting += [label for name, label in labels.items() if name not in required]
     return waiting + ["%s (pending)" % n for n in pending if n not in required]
-
-
-def _unverified(checks: List[dict], buckets: Dict[str, List[str]], jobs: cijobs.NoMachine):
-    """The checks no machine has taken by now: without a result, or started again and queued."""
-    queued = [
-        str(c.get("name", "?"))
-        for c in checks
-        if str(c.get("state", "")).upper() == "QUEUED" and str(c.get("name", "?")) in jobs.again
-    ]
-    return list(dict.fromkeys(buckets.get("idle", []) + queued))
 
 
 def wait_for_checks(
@@ -279,39 +276,41 @@ def wait_for_checks(
     jobs = cijobs.NoMachine(cwd, log, logs_dir)
     while True:
         checks = pr_checks(pr_number, cwd, log)
-        if not checks and not required:
+        if not checks and not required and not jobs.again:
             if log:
                 log.stage("merge", "no CI checks on the PR")
             return
-        buckets: Dict[str, List[str]] = {}
-        for c in checks:
-            buckets.setdefault(str(c.get("bucket", "")).lower(), []).append(str(c.get("name", "?")))
-        if buckets.pop("fail", []) + buckets.pop("cancel", []):
-            failed, idle = jobs.sort(
-                [c for c in checks if str(c.get("bucket", "")).lower() in ("fail", "cancel")]
+        failed = [c for c in checks if str(c.get("bucket", "")).lower() in ("fail", "cancel")]
+        bad, idle = jobs.sort(failed)
+        if bad:
+            raise Stop(
+                EXIT_ACTION,
+                "CI checks failed: %s" % ", ".join(str(c.get("name", "?")) for c in bad),
             )
-            if failed:
-                raise Stop(EXIT_ACTION, "CI checks failed: %s" % ", ".join(failed))
-            buckets["idle"] = idle
-        waiting = _waiting_for(buckets, required, jobs)
+        rest = [c for c in checks if c not in failed]
+        idle += jobs.lost(checks)
+        waiting = _waiting_for(
+            _by_bucket(rest), required, {str(c.get("name", "?")): jobs.label(c) for c in idle}
+        )
         late = time.monotonic() >= deadline
-        unverified = _unverified(checks, buckets, jobs) if late and required else []
-        if unverified:
-            others = {b: [n for n in names if n not in unverified] for b, names in buckets.items()}
-            if not _waiting_for(others, required, jobs):
-                waiting, buckets = [], others
+        unverified: List[dict] = []
+        if late and required:
+            # no machine by now: without a result, or started again and still queued
+            queued = [c for c in rest if c.get("state") == "QUEUED" and jobs.count(c)]
+            taken = [c for c in rest if c not in queued]
+            named = any(c.get("name") in required for c in idle + queued)
+            if not named and not _waiting_for(_by_bucket(taken), required, {}):
+                waiting, rest, unverified = [], taken, idle + queued
         if not waiting:
             if log:
-                log.stage("merge", "CI checks green: %s" % ", ".join(sum(buckets.values(), [])))
-                if unverified:
-                    log.stage(
-                        "merge",
-                        "not verified, no machine: %s"
-                        % ", ".join(
-                            "%s (started again %s)" % (n, cijobs.times(jobs.again.get(n, 0)))
-                            for n in unverified
-                        ),
-                    )
+                names = sum(_by_bucket(rest).values(), [])
+                log.stage("merge", "CI checks green: %s" % ", ".join(names))
+            if log and unverified:
+                said = [
+                    "%s (started again %s)" % (c["name"], cijobs.times(jobs.count(c)))
+                    for c in unverified
+                ]
+                log.stage("merge", "not verified, no machine: %s" % ", ".join(said))
             return
         if late:
             if required:

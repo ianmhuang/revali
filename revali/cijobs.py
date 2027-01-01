@@ -14,11 +14,23 @@ from revali.state import RunLog
 RECORD = "ci-no-machine.jsonl"  # in the branch's logs: one line per attempt without a machine
 AGAIN_WAIT_S = 60  # between two reruns of one workflow run, doubled each time
 AGAIN_WAIT_MAX_S = 900
+LOST = "lost"  # the bucket of a check that was started again and is not listed
 _LINK = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
 _FIELDS = {
-    "jobs": "{status, conclusion, created_at, completed_at, steps: (.steps // [] | length)}",
+    # steps stays null when the answer has none: that is not the same as no step
+    "jobs": "{status, created_at, completed_at, steps: (.steps | if . then length else . end)}",
     "runs": "{status, run_attempt}",
 }
+
+
+def _name(check: dict) -> str:
+    return str(check.get("name", "?"))
+
+
+def _ids(check: dict) -> Tuple[str, str]:
+    """(workflow run, job) from a check's link; ("", "") for another CI than GitHub Actions."""
+    m = _LINK.search(str(check.get("link") or ""))
+    return (m.group(1), m.group(2)) if m else ("", "")
 
 
 def times(count: int) -> str:
@@ -58,13 +70,15 @@ def _start_again(number: str, cwd: str, log: Optional[RunLog]) -> str:
 
 
 class NoMachine:
-    """What one `revali merge` knows about the checks that got no machine."""
+    """What one `revali merge` knows about the checks that got no machine. A check is told by
+    its workflow run and its name: two workflows may use one name."""
 
     def __init__(self, cwd: str, log: Optional[RunLog], logs_dir: str):
         self.cwd, self.log, self.logs_dir = cwd, log, logs_dir
-        self.again: Dict[str, int] = {}  # check name -> how often it was started again
+        # (workflow run, check name) -> how often that run was started again
+        self.again: Dict[Tuple[str, str], int] = {}
         self._jobs: Dict[str, bool] = {}  # job id -> whether it ended without a step
-        # workflow run -> (the attempt that was started again, when, how often so far)
+        # workflow run -> (the attempt that was started again, when, how often by this merge)
         self._runs: Dict[str, Tuple[int, float, int]] = {}
 
     def _say(self, text: str) -> None:
@@ -76,46 +90,62 @@ class NoMachine:
         """Seconds between rerun `count` and the next one."""
         return min(AGAIN_WAIT_S * 2 ** (count - 1), AGAIN_WAIT_MAX_S) if count else 0
 
-    def label(self, name: str) -> str:
-        count = self.again.get(name, 0)
-        return "no machine" + (", started again %s" % times(count) if count else "")
+    def count(self, check: dict) -> int:
+        return self.again.get((_ids(check)[0], _name(check)), 0)
 
-    def sort(self, failed: List[dict]) -> Tuple[List[str], List[str]]:
-        """(the names that failed, the names without a result) of the checks gh lists as failed
-        or cancelled. When all of them are without a result, their runs are started again."""
+    def label(self, check: dict) -> str:
+        """What is said about a check without a result, in the brackets after its name."""
+        state = "not reported" if check.get("bucket") == LOST else "no machine"
+        count = self.count(check)
+        return state + (", started again %s" % times(count) if count else "")
+
+    def lost(self, checks: List[dict]) -> List[dict]:
+        """The checks that were started again and that `checks` does not list."""
+        listed = {(_ids(c)[0], _name(c)) for c in checks}
+        return [
+            {"name": name, "bucket": LOST, "link": "/actions/runs/%s/job/0" % run}
+            for run, name in self.again
+            if (run, name) not in listed
+        ]
+
+    def sort(self, failed: List[dict]) -> Tuple[List[dict], List[dict]]:
+        """(those that failed, those without a result) of the checks gh lists as failed or
+        cancelled. When all of them are without a result, their runs are started again."""
         idle = [c for c in failed if self._no_step(c)]
         bad = [c for c in failed if c not in idle]
         if not bad:
             bad = self._requeue(idle)
-        names = [[str(c.get("name", "?")) for c in group] for group in (bad, idle)]
-        return names[0], [n for n in names[1] if n not in names[0]]
+        return bad, [c for c in idle if c not in bad]
 
     def _no_step(self, check: dict) -> bool:
-        m = _LINK.search(str(check.get("link") or ""))
-        if not m:
-            return False  # another CI than GitHub Actions
-        number = m.group(2)
+        run, number = _ids(check)
+        if not number:
+            return False
         if number not in self._jobs:
             job, why = _ask("jobs", number, self.cwd, self.log)
+            if job is not None and not isinstance(job.get("steps"), int):
+                job, why = None, "no steps in GitHub's answer"
             if job is None:
-                name = check.get("name", "?")
-                self._say("could not tell whether %s got a machine: %s" % (name, why))
+                self._say("could not tell whether %s got a machine: %s" % (_name(check), why))
                 return False
-            self._jobs[number] = job.get("status") == "completed" and job.get("steps") == 0
+            self._jobs[number] = job.get("status") == "completed" and job["steps"] == 0
             if self._jobs[number]:
-                self._record(check, m.group(1), number, job)
+                self._record(check, run, number, job)
         return self._jobs[number]
 
     def _record(self, check: dict, run: str, number: str, job: dict) -> None:
+        """One line per job, also when a second `revali merge` meets it again."""
         if not self.logs_dir:
             return
-        row = {"check": check.get("name", "?"), "run": run, "job": number}
+        row = {"check": _name(check), "run": run, "job": number}
         row.update({k: job.get(k) for k in ("created_at", "completed_at")})
+        path = os.path.join(self.logs_dir, RECORD)
         try:
             os.makedirs(self.logs_dir, exist_ok=True)
-            path = os.path.join(self.logs_dir, RECORD)
-            with open(path, "a", encoding="utf-8", newline="\n") as fh:
-                fh.write(json.dumps(row) + "\n")
+            with open(path, "a+", encoding="utf-8", newline="\n") as fh:
+                fh.seek(0)
+                if '"job": "%s"' % number not in fh.read():
+                    fh.write(json.dumps(row) + "\n")
         except OSError as exc:
             self._say("warning: could not write %s: %s" % (RECORD, exc))
 
@@ -124,34 +154,36 @@ class NoMachine:
         which that did not work."""
         by_run: Dict[str, List[dict]] = {}
         for c in idle:
-            by_run.setdefault(_LINK.search(c["link"]).group(1), []).append(c)
+            by_run.setdefault(_ids(c)[0], []).append(c)
         bad = []
-        for number, checks in by_run.items():
-            why = self._requeue_run(number, [str(c.get("name", "?")) for c in checks])
+        for run, checks in by_run.items():
+            names = [_name(c) for c in checks]
+            why = self._requeue_run(run, names)
             if why:
-                names = ", ".join(str(c.get("name", "?")) for c in checks)
-                self._say("could not start %s again: %s" % (names, why))
+                self._say("could not start %s again: %s" % (", ".join(names), why))
                 bad += checks
         return bad
 
-    def _requeue_run(self, number: str, names: List[str]) -> str:
-        found, why = _ask("runs", number, self.cwd, self.log)
+    def _requeue_run(self, run: str, names: List[str]) -> str:
+        found, why = _ask("runs", run, self.cwd, self.log)
         if found is None:
             return why
         attempt = found.get("run_attempt")
-        last, when, count = self._runs.get(number, (None, 0.0, 0))
+        if not isinstance(attempt, int):
+            return "no run_attempt in GitHub's answer"
+        last, when, count = self._runs.get(run, (0, 0.0, 0))
         if found.get("status") != "completed" or attempt == last:
             return ""  # its other jobs still run, or the rerun does not show yet
         if time.monotonic() - when < self.pause(count):
             return ""
-        why = _start_again(number, self.cwd, self.log)
+        why = _start_again(run, self.cwd, self.log)
         if why:
             # a first try that timed out may have worked all the same
-            now, _ = _ask("runs", number, self.cwd, self.log)
+            now, _ = _ask("runs", run, self.cwd, self.log)
             if not now or now.get("run_attempt") == attempt:
                 return why
-        self._runs[number] = (attempt, time.monotonic(), count + 1)
+        self._runs[run] = (attempt, time.monotonic(), count + 1)
         for name in names:
-            self.again[name] = self.again.get(name, 0) + 1
-        self._say("no machine took %s; started again (time %d)" % (", ".join(names), count + 1))
+            self.again[(run, name)] = attempt  # attempt n is the run started again n - 1 times
+        self._say("no machine took %s; started again (time %d)" % (", ".join(names), attempt))
         return ""

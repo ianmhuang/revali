@@ -18,8 +18,8 @@ flowchart TB
     text -- "it may hold<br>a credential" --> two
     text --> ci{The CI checks}
     ci -- "failed or cancelled,<br>but not for want of a machine" --> two
-    ci -- "still without a result<br>at the time limit" --> one
-    ci -- "passed, or none" --> merge[gh pr merge]
+    ci -- "a check that must pass has<br>no result at the time limit" --> one
+    ci -- "passed, none, or only checks<br>that need not pass are left" --> merge[gh pr merge]
     merge -- "the PR is not merged" --> one
     merge -- "merged" --> after[Comment on fixed issues,<br>update the local tree,<br>archive the review files]
     after --> zero[exit 0, also when a step<br>after the merge failed]

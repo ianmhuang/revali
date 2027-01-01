@@ -103,7 +103,8 @@ class Waiting(unittest.TestCase):
         idle = [check("mac 1", "cancel", job=11), check("mac 2", "cancel", job=12)]
         # GitHub can show the old answer for a while after the rerun
         with mock.patch.object(cijobs, "AGAIN_WAIT_S", 60):
-            self.wait(idle, idle, idle, [check("mac 1", "pass"), check("mac 2", "pass")])
+            passed = [check("mac 1", "pass", job=13), check("mac 2", "pass", job=14)]
+            self.wait(idle, idle, idle, passed)
         self.assertEqual(self.started, [1])
 
     def test_it_waits_for_the_rest_of_the_run_first(self):
@@ -169,6 +170,54 @@ class Waiting(unittest.TestCase):
         )
         self.assertEqual(code, EXIT_ERROR)
         self.assertIn("mac (pending)", text)
+
+    def test_two_checks_of_one_name_are_told_apart(self):
+        """review-1 F1: what one of them lacks does not excuse the other."""
+        self.jobs = {11: job()}
+        self.runs[2] = {"status": "completed", "run_attempt": 1}
+        linux, idle = check("linux", "pass", job=10), check("mac", "cancel", run=1, job=11)
+        for state in ("IN_PROGRESS", "QUEUED"):  # of another workflow, never started again
+            other = check("mac", "pending", run=2, job=21, state=state)
+            with self.subTest(state=state):
+                code, text = self.stopped([linux, idle, other], minutes=0.002, required=["linux"])
+                self.assertEqual(code, EXIT_ERROR)
+                self.assertIn("mac (pending)", text)
+
+    def test_a_started_check_that_is_not_listed_is_waited_for(self):
+        """review-1 F3"""
+        self.jobs = {11: job()}
+        linux = check("linux", "pass", job=10)
+        first = [linux, check("mac", "cancel", job=11)]
+        code, text = self.stopped(first, [linux], minutes=0.002)
+        self.assertEqual(code, EXIT_ERROR)
+        self.assertIn("mac (not reported, started again 1 time)", text)
+        code, _ = self.stopped([check("mac", "cancel", job=11)], [], minutes=0.002)
+        self.assertEqual(code, EXIT_ERROR)
+        self.log.lines.clear()
+        self.runs[1]["run_attempt"] = 1
+        self.wait(first, [linux], [linux, check("mac", "pass", job=12)])
+        self.assertIn("CI checks green: linux, mac", self.said())
+
+    def test_a_second_merge_goes_on_counting(self):
+        """review-1 F4: no second line for the same job, and the count is the run's."""
+        self.jobs = {11: job(), 12: job()}
+        self.stopped([check("mac", "cancel", job=11)], minutes=0)
+        self.runs[1]["run_attempt"] = 1  # the rerun does not show yet
+        self.stopped([check("mac", "cancel", job=11)], minutes=0)
+        self.runs[1]["run_attempt"] = 2
+        _, text = self.stopped([check("mac", "cancel", job=12)], minutes=0)
+        self.assertIn("mac (no machine, started again 2 times)", text)
+        with open(os.path.join(self.logs, cijobs.RECORD), encoding="utf-8") as fh:
+            self.assertEqual([json.loads(line)["job"] for line in fh], ["11", "12"])
+
+    def test_an_answer_without_steps_is_no_answer(self):
+        """review-1 F5"""
+        self.jobs = {11: job(steps=None)}
+        self.assertEqual(
+            self.stopped([check("mac", "cancel", job=11)]), (EXIT_ACTION, "CI checks failed: mac")
+        )
+        self.assertIn("could not tell whether mac got a machine: no steps", self.said())
+        self.assertEqual(self.started, [])
 
     def test_gh_cannot_tell_or_cannot_start_it(self):
         answer = [check("mac", "cancel", job=11)]
@@ -237,7 +286,8 @@ class Texts(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_pages_and_skill(self):
-        self.assertIn("gh run rerun <id> --failed", self.read("docs", "side-effects", "merge.md"))
+        for page in (("side-effects", "merge.md"), ("side-effects.md",)):  # review-1 F2
+            self.assertIn("gh run rerun <id> --failed", self.read("docs", *page))
         self.assertIn("no machine", self.read("docs", "configuration", "pull-requests.md"))
         self.assertIn(cijobs.RECORD, self.read("docs", "files", "branch.md"))
         skill = self.read("skill", "SKILL.md")
