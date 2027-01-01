@@ -168,7 +168,7 @@ class OtherDocuments(unittest.TestCase):
         )
 
     def test_configuration_ok_line(self):
-        text = flat("docs", "configuration.md")
+        text = flat("docs", "configuration", "pull-requests.md")
         self.assertIn("`ok: <title> (<kind>, <n> AC: <ids>; label <name>)`", text)
         self.assertNotIn("`ok:` line ends with `; label <name>`", text)
 

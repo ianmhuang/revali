@@ -203,7 +203,7 @@ class WhatItDoes(unittest.TestCase):
         pages = ["README.md", "CONVENTIONS.md", "AGENTS.md", "CLAUDE.md", "bench/README.md"]
         pages += sorted(
             os.path.relpath(p, ROOT).replace(os.sep, "/")
-            for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))
+            for p in glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True)
         )
         broken = []
         for page in pages:
@@ -401,7 +401,7 @@ class OtherDocs(unittest.TestCase):
         self.assertIn("while git tracks any file under the state directory", flat)
 
     def test_configuration_has_the_label_table(self):
-        text = read("docs", "configuration.md")
+        text = read("docs", "configuration", "pull-requests.md")
         for row in (
             "| `kind: feature` | `minor` | Minor Changes |",
             "| `kind: fix` | `patch` | Patch Changes |",

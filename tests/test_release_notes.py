@@ -345,7 +345,7 @@ class Files(unittest.TestCase):
         self.assertIn("Internal Changes", releasing)
         self.assertIn("collapse_headings", releasing)
         self.assertIn("still listed", releasing)
-        config = flat("docs", "configuration.md")
+        config = flat("docs", "configuration", "pull-requests.md")
         self.assertIn("| `release: internal` | `internal` |", config)
         self.assertIn("collapse_headings", config)
         self.assertIn("the exact title of a release.yml category", config)  # round 1 F3

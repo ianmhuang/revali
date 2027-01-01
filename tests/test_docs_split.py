@@ -119,9 +119,12 @@ class ReadmeFrontPage(unittest.TestCase):
 
     def test_documentation_index_links_every_docs_file(self):
         index = h2_section(self.text, "Documentation")
-        for name in sorted(os.listdir(os.path.join(ROOT, "docs"))):
+        # docs/configuration-keys AC-5: a directory's pages are listed on the page of its name
+        # (tests/test_configuration_pages.py)
+        names = [n for n in os.listdir(os.path.join(ROOT, "docs")) if n.endswith(".md")]
+        for name in sorted(names):
             self.assertIn("[docs/%s](docs/%s)" % (name, name), index, name)
-        self.assertEqual(set(os.listdir(os.path.join(ROOT, "docs"))), set(DOCS))
+        self.assertEqual(set(names), set(DOCS))
 
     def test_moved_sections_are_gone_from_the_readme(self):
         for heading in (

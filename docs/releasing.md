@@ -289,7 +289,7 @@ Every PR revali opens carries one release label (`major`, `minor`, `patch`, `doc
 `internal` or `skip-changelog` by default) taken from its change.md: the `release:` field
 when it has one, else the label `[pr] kind_labels` gives its kind (`minor`, `patch` or
 `docs`); `major`, `internal` and `skip-changelog` come from `release:` only
-([docs/configuration.md](configuration.md)). `internal` is for a change no user of the
+([docs/configuration/pull-requests.md](configuration/pull-requests.md#release-labels)). `internal` is for a change no user of the
 project can notice (tests, CI, internal tooling): it is still listed, under Internal
 Changes, which `revali release` publishes collapsed, so a label put on the wrong change
 hides nothing. `skip-changelog` leaves a PR out of the notes; keep it for what needs no line

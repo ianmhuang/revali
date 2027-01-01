@@ -80,7 +80,9 @@ class ReadmeIsAFrontPage(unittest.TestCase):
 
     def test_documentation_index_links_every_file_under_docs(self):
         index = h2(self.text, "Documentation")
-        names = sorted(os.listdir(os.path.join(ROOT, "docs")))
+        # docs/configuration-keys AC-5: the pages of a directory under docs/ are listed on the
+        # page of its name instead (tests/test_configuration_pages.py)
+        names = sorted(n for n in os.listdir(os.path.join(ROOT, "docs")) if n.endswith(".md"))
         self.assertEqual(names, sorted(DOCS), "docs/ holds files the index does not know")
         for name in names:
             self.assertIn("[docs/%s](docs/%s)" % (name, name), index, name)
@@ -291,7 +293,13 @@ class CrossReferencesFollowTheMove(unittest.TestCase):
 
     def test_no_shipped_file_points_at_a_readme_section_that_moved(self):
         files = ["CLAUDE.md", "CONVENTIONS.md", "defaults.toml", os.path.join("skill", "SKILL.md")]
-        for pattern in ("templates/*", "checklists/*.md", "prompts/*.md", "docs/*.md"):
+        for pattern in (
+            "templates/*",
+            "checklists/*.md",
+            "prompts/*.md",
+            "docs/*.md",
+            "docs/*/*.md",
+        ):
             files.extend(os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT, pattern)))
         titles = "|".join(re.escape(t) for t in self.MOVED)
         stale = re.compile(r"README[^\n]*[\"'“](%s)[\"'”]" % titles)

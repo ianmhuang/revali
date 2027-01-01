@@ -385,7 +385,9 @@ class ReviewRound1(LabelCase):
         )
 
     def flat_doc(self):
-        with open(os.path.join(ROOT, "docs", "configuration.md"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "configuration", "pull-requests.md"), encoding="utf-8"
+        ) as fh:
             return " ".join(fh.read().split())
 
     def test_release_in_another_case_gets_the_lists_spelling(self):  # F3
@@ -433,7 +435,7 @@ class Files(LabelCase):
         self.assertEqual(self.text(".github", "release.yml"), self.text("templates", "release.yml"))
 
     def test_the_documents(self):
-        config = self.flat("docs", "configuration.md")
+        config = self.flat("docs", "configuration", "pull-requests.md")
         self.assertIn("release_labels", config)
         self.assertIn("kind_labels", config)
         template = self.text("templates", "revali.toml")

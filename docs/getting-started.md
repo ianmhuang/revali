@@ -1,6 +1,6 @@
 # Getting started
 
-From nothing to the first review, with Claude Code. agy and Codex differ in steps 3, 4 and 5.
+From nothing to the first review, with Claude Code. agy and Codex differ in steps 3 to 7.
 `<revali dir>` is the directory you clone revali into, as an absolute path. Where Python 3 is only
 `python3`, type `python3` for `python`.
 
@@ -52,15 +52,16 @@ From nothing to the first review, with Claude Code. agy and Codex differ in step
    git push
    ```
 
-6. Start Claude Code there and ask for a change. It writes the acceptance criteria first; approve
-   them, and it implements and commits:
+6. Start Claude Code there (`agy` or `codex` for the others) and ask for a change. It writes
+   the acceptance criteria first; approve them, and it implements and commits:
 
    ```
    claude
    ```
 
 7. In that session, ask for the review. It pushes your branch, opens a PR and comments on
-   it: read [what revali does to your repository](side-effects.md) first.
+   it: read [what revali does to your repository](side-effects.md) first. In Codex type
+   `$revali` (with the link of step 3) or ask in words.
 
    ```
    /revali

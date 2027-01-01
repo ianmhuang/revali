@@ -381,7 +381,8 @@ class Repository(unittest.TestCase):
 
     def test_every_stage_is_named_in_docs(self):
         docs = [
-            read(os.path.relpath(p, ROOT)) for p in glob.glob(os.path.join(ROOT, "docs", "*.md"))
+            read(os.path.relpath(p, ROOT))
+            for p in glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True)
         ]
         self.assertEqual(docgraph.missing_names(list(STAGES), docs, exact=True), [])  # AC-6
 
