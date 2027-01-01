@@ -108,10 +108,9 @@ the run:
 
 1. the configuration, the engines and change.md
 2. the working tree is clean
-3. the state directory: it stops with exit 2 while git tracks any file under the state directory, and nothing is
-   fetched, pushed or sent to GitHub before this
+3. it stops while git tracks any file under the state directory
 4. GitHub: gh is logged in, and the repository is your own
-5. the base: it runs `git fetch origin <base>` and compares the branch against `origin/<base>`
+5. the branch against `origin/<base>`, after `git fetch origin <base>`
 6. the sandbox of every listed platform can be reached
 7. the diff size
 8. the author's `selfcheck.md`
@@ -119,8 +118,8 @@ the run:
 10. the project's `format` and `lint` lines
 11. on the first pass of a branch, the baseline
 
-`revali preflight` and `run --dry-run` leave out the sandbox and the baseline, and print the `lint` line without
-running it.
+Nothing is fetched, pushed or sent to GitHub before step 4. `revali preflight` and `run --dry-run` leave out the
+sandbox and the baseline, and print the `lint` line without running it.
 
 ### When git tracks the state directory
 
