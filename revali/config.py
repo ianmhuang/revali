@@ -24,7 +24,8 @@ TOOL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS_FILE = os.path.join(TOOL_ROOT, "defaults.toml")
 PROJECT_FILE = "revali.toml"
 USER_DIR_ENV = "REVALI_HOME"
-SECTIONS = ("project", "review", "validate", "merge", "paths", "pr", "engines")
+SECTIONS = ("project", "review", "validate", "merge", "paths", "pr", "badges", "engines")
+BADGE_KINDS = ("license", "test", "release", "python")  # what `[badges] skip` names, beside tools
 # the one key of the repository's local file, and the engine it belongs to
 LOCAL_ENGINE, LOCAL_KEY = "claude", "api_key_env"
 LOCAL_LABEL = ".git/revali.toml"
@@ -199,6 +200,13 @@ class PrCfg:
 
 
 @dataclass
+class BadgesCfg:
+    check: bool = False  # preflight and the first release name the badges that do not match
+    skip: List[str] = field(default_factory=list)  # BADGE_KINDS or tools, in any case
+    tools: List[str] = field(default_factory=list)  # AI tools the project wants a badge for
+
+
+@dataclass
 class Config:
     project: ProjectCfg
     review: ReviewCfg
@@ -207,6 +215,7 @@ class Config:
     paths: PathsCfg
     engines: Dict[str, EngineCfg]
     pr: PrCfg = field(default_factory=PrCfg)
+    badges: BadgesCfg = field(default_factory=BadgesCfg)
     path: str = ""
     warnings: List[str] = field(default_factory=list)
 
@@ -359,6 +368,7 @@ def _check_layer(sections: dict, label: str, problems: list) -> List[str]:
     _fill(MergeCfg, sections.get("merge", {}), "%s: merge" % label, problems, bad)
     _fill(PathsCfg, sections.get("paths", {}), "%s: paths" % label, problems, bad)
     _fill(PrCfg, sections.get("pr", {}), "%s: pr" % label, problems, bad)
+    _fill(BadgesCfg, sections.get("badges", {}), "%s: badges" % label, problems, bad)
     scalars, tables = _split_validate(sections.get("validate", {}))
     _fill(ValidateCfg, scalars, "%s: validate" % label, problems, bad)
     for pname, table in tables.items():
@@ -393,6 +403,7 @@ def merge_layers(*layers: dict) -> dict:
         "merge": {},
         "paths": {},
         "pr": {},
+        "badges": {},
         "engines": {},
         "_platforms": {},
     }
@@ -401,7 +412,7 @@ def merge_layers(*layers: dict) -> dict:
     for layer in layers:
         if not layer:
             continue
-        for name in ("project", "review", "merge", "paths", "pr"):
+        for name in ("project", "review", "merge", "paths", "pr", "badges"):
             merged[name].update(layer.get(name, {}))
         scalars, tables = _split_validate(layer.get("validate", {}))
         merged["validate"].update(scalars)
@@ -454,6 +465,34 @@ def _repo_path(value) -> str:
 
 def _single_component(value: str) -> bool:
     return bool(value) and value not in (".", "..") and "/" not in value and "\\" not in value
+
+
+def _badges_problems(badges: BadgesCfg) -> List[str]:
+    """`[badges]`: tools whose name can stand in a badge, `skip` only what there is to skip."""
+    problems = []
+    tools = []
+    for tool in badges.tools:
+        if (
+            not isinstance(tool, str)
+            or not tool.strip()
+            or tool != tool.strip()
+            or re.search(r"[\[\]|\x00-\x1f]", tool)
+            or tool.lower() in BADGE_KINDS
+        ):
+            problems.append(
+                "badges.tools must list names of tools as a badge shows them, without brackets, "
+                "'|' or surrounding spaces, and none of %s (got %r)"
+                % (", ".join(BADGE_KINDS), tool)
+            )
+        else:
+            tools.append(tool.lower())
+    for name in badges.skip:
+        if not isinstance(name, str) or name.lower() not in BADGE_KINDS + tuple(tools):
+            problems.append(
+                "badges.skip names %s, which is not one of %s or a tool in badges.tools"
+                % (name, ", ".join(BADGE_KINDS))
+            )
+    return problems
 
 
 def _pr_problems(pr: PrCfg) -> List[str]:
@@ -587,6 +626,7 @@ def parse_project_config(
     merge = _fill(MergeCfg, merged["merge"], "merge", quiet)
     paths = _fill(PathsCfg, merged["paths"], "paths", quiet)
     pr = _fill(PrCfg, merged["pr"], "pr", quiet)
+    badges = _fill(BadgesCfg, merged["badges"], "badges", quiet)
     validate = _fill(ValidateCfg, merged["validate"], "validate", quiet)
     for pname, table in merged["_platforms"].items():
         validate.platforms[pname] = _fill(
@@ -794,6 +834,7 @@ def parse_project_config(
             "paths.history_file must be a single file name (got %r)" % paths.history_file
         )
     problems.extend(_pr_problems(pr))
+    problems.extend(_badges_problems(badges))
     if "history_file" in data.get("paths", {}):
         problems.append(
             "paths.history_file is a user-level key (~/.revali/config.toml), not a project one"
@@ -820,6 +861,7 @@ def parse_project_config(
         paths=paths,
         engines=engines,
         pr=pr,
+        badges=badges,
         path=path,
         warnings=warnings,
     )
@@ -904,6 +946,20 @@ def load_project_config(
         raise ConfigError(problems)
     cfg.engines[LOCAL_ENGINE].api_key_env = key_env
     return cfg
+
+
+def load_badges_config(repo_root: str) -> BadgesCfg:
+    """`[badges]` for a repository, also for one without a revali.toml: the user's and
+    revali's own values then."""
+    user = load_user_config()
+    if os.path.isfile(os.path.join(repo_root, PROJECT_FILE)):
+        return load_project_config(repo_root, user, local=False).badges
+    merged = merge_layers(load_defaults(), user.sections)
+    badges = _fill(BadgesCfg, merged["badges"], "badges", [])
+    problems = _badges_problems(badges)
+    if problems:
+        raise ConfigError(problems)
+    return badges
 
 
 def load_user_config() -> UserConfig:

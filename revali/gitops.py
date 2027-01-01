@@ -644,6 +644,39 @@ def gh_login(cwd: str, log: Logger = None) -> str:
     return res.stdout.strip()
 
 
+def _gh_found(path: str, cwd: str, log: Logger = None) -> dict:
+    """The JSON object of a GET, {} when GitHub has none (404). For what is nice to know: it
+    asks once and does not wait long."""
+    try:
+        res = _gh(["api", path], cwd, log, timeout=20, retries=0)
+    except ProcError as exc:
+        raise GhError("gh api failed: %s" % exc) from exc
+    if not res.ok:
+        if "HTTP 404" in res.text:
+            return {}
+        raise GhError("gh api failed: %s" % first_line(res.text.strip()))
+    try:
+        data = json.loads(res.stdout)
+    except ValueError as exc:
+        raise GhError("gh api returned invalid JSON: %s" % exc) from exc
+    return data if isinstance(data, dict) else {}
+
+
+def gh_license(cwd: str, log: Logger = None) -> Tuple[str, str, str]:
+    """(path, git object id, SPDX id) of the license file GitHub found on the default branch,
+    each "" when there is none; the id is NOASSERTION for a text it does not recognise."""
+    data = _gh_found("repos/{owner}/{repo}/license", cwd, log)
+    known = data.get("license")
+    spdx = known.get("spdx_id") if isinstance(known, dict) else ""
+    return str(data.get("path") or ""), str(data.get("sha") or ""), str(spdx or "")
+
+
+def gh_latest_release(cwd: str, log: Logger = None) -> str:
+    """The tag of the latest published Release, "" when there is none (drafts and prereleases
+    do not count)."""
+    return str(_gh_found("repos/{owner}/{repo}/releases/latest", cwd, log).get("tag_name") or "")
+
+
 def gh_repo_info(cwd: str, log: Logger = None) -> RepoInfo:
     res = _gh(["repo", "view", "--json", "owner,name,visibility,defaultBranchRef,url"], cwd, log)
     if not res.ok:

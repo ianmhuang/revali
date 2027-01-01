@@ -305,6 +305,13 @@ stated.
   `merged_outside`), the same move of the state directory, and the local
   branch is left alone. The remote branch, the base branch and the issues a commit fixes
   are not touched
+- on `revali badges` (human-started) and, with `[badges] check = true`, in
+  preflight and in the first `revali release` of a project: the reads
+  `gh repo view` (the two commands), `gh api repos/{owner}/{repo}/license` and
+  `gh api repos/{owner}/{repo}/releases/latest`. Nothing in the repository or
+  on GitHub changes. Preflight, in `revali preflight` and `revali run` alike,
+  keeps what it has named in `~/.revali/badges/<owner>__<repo>.json`, outside
+  the repository
 - on `revali init` (human-started, once per project), in the working tree it runs in:
   writes `revali.toml`, `CONVENTIONS.md`, `.github/release.yml`, `AGENTS.md` and the entry
   file of each author tool (`CLAUDE.md` by default, `GEMINI.md` with `--author agy`, none

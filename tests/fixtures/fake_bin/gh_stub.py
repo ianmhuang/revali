@@ -67,6 +67,12 @@ DEFAULT = {
     "generated_notes": None,
     "generate_notes_exit": 0,
     "generate_notes_raw": None,
+    "repo_view_exit": 0,
+    # `api repos/{owner}/{repo}/license` ({"path", "sha", "license": {"spdx_id"}}) and
+    # `.../releases/latest` (a tag); None: 404
+    "license": None,
+    "latest_release": None,
+    "badge_api_exit": 0,  # a failure of either, other than 404
 }
 
 
@@ -119,6 +125,17 @@ def main(argv):
             return 1
         print(json.dumps({"name": name}))
         return 0
+    if argv[:1] == ["api"] and len(argv) > 1 and argv[1].endswith(("/license", "/releases/latest")):
+        if int(sc["badge_api_exit"]):
+            print("gh_stub: %s failed (HTTP 502)" % argv[1], file=sys.stderr)
+            return int(sc["badge_api_exit"])
+        tag = sc["latest_release"]
+        data = sc["license"] if argv[1].endswith("/license") else tag and {"tag_name": tag}
+        if not data:
+            print("gh: Not Found (HTTP 404)", file=sys.stderr)
+            return 1
+        print(json.dumps(data))
+        return 0
     if argv[:1] == ["api"] and any("releases/generate-notes" in a for a in argv):
         if int(sc["generate_notes_exit"]):
             print("gh_stub: generate-notes failed (HTTP 502)", file=sys.stderr)
@@ -161,6 +178,9 @@ def main(argv):
         print("%s/releases/tag/%s" % (sc["url"], argv[2]))
         return 0
     if argv[:2] == ["repo", "view"]:
+        if int(sc["repo_view_exit"]):
+            print("gh_stub: repo view failed (HTTP 502)", file=sys.stderr)
+            return int(sc["repo_view_exit"])
         print(
             json.dumps(
                 {
