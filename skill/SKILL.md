@@ -109,9 +109,9 @@ Fill in the sections of `change.md` that people read on the PR:
 - `Why`, if the request does not already say: the problem. The first paragraph of `What`
   and of `Why` goes into the merge commit without the rest, so it may not lean on a list or
   on another section.
-  Bad: "Each of the three hid or lost a result."
-  Good: "A `wait` with a bad timeout, a base rerun without `ssh` and a round of another
-  version each hid or lost a result."
+  - Bad: "Each of the three hid or lost a result."
+  - Good: "A `wait` with a bad timeout, a base rerun without `ssh` and a round of another
+    version each hid or lost a result."
 - `Impact on users`, when a user of the project notices the change or has to do something.
 - `Related`, when a reader has to know about another pull request or issue: one that this
   change completes, corrects, replaces or depends on. One item each:
