@@ -1,5 +1,35 @@
 # Which model for which role
 
+## In short
+
+| Your situation | Reviewer | Known bugs caught, of 54 | Price of a review | Time |
+|---|---|---|---|---|
+| Nothing special: keep the default of 2.2.0 | `claude-opus-5-6` | 50 | $1.16 | 2.1 min |
+| It has to be cheap | `claude-sonnet-5-6` | 46 | $0.62 | 2.5 min |
+| A missed bug would be costly | the default, then one more run with `--reviewer-model fable` | 46, Fable alone | $3.83 more | 8.3 min more |
+| Claude is not available | `gemini-4-neon` at effort `xhigh` | 45 | $2.92 | 9.3 min |
+
+- For the diagnosis keep the default, `claude-sonnet-5-6` for an Opus Developer.
+- To develop, `claude-opus-5-6` and `gemini-4-carbon` did best; `claude-sonnet-5-6` was the
+  cheapest without a loss.
+- Differences of one or two bugs are within chance.
+- The cases and the prompts favour Claude.
+
+## On this page
+
+- [The default from 2.2.0 on](#the-default-from-220-on)
+- [Suggestions](#suggestions)
+- [When to use Fable](#when-to-use-fable)
+- [What limits these numbers](#what-limits-these-numbers)
+- [Reviewer](#reviewer)
+- [Diagnosis](#diagnosis)
+- [Writing the tests](#writing-the-tests)
+- [Developer](#developer)
+- [The whole pipeline](#the-whole-pipeline)
+- [How it was measured](#how-it-was-measured)
+
+## The default from 2.2.0 on
+
 revali can run its roles on Claude, Gemini (agy) and GPT (Codex) models. This page says which model
 suits which role, then shows the measurements behind it. They were made from 2026-12-29 to
 2027-01-01. These are suggestions, and a project sets what it wants

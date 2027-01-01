@@ -1,5 +1,28 @@
 # Releasing
 
+## In short
+
+1. Decide that a release is due: a milestone is done, or about five changes a user can notice.
+2. At every third release, check the documents first with
+   [tools/doc_audit.py](../tools/doc_audit.py).
+3. Pick the number: major when users have to change something, minor for something new, patch for
+   fixes only.
+4. Merge one change that sets the version and writes the changelog section.
+5. Run `revali release <version>`: it checks, tags and publishes the GitHub Release.
+
+A project that uses revali needs steps 3 and 5 only; its notes are sorted by
+[release labels](#release-notes-for-a-project-that-uses-revali).
+
+## On this page
+
+- [When the documents are checked](#when-the-documents-are-checked)
+- [The documentation audit](#the-documentation-audit)
+- [Making a release](#making-a-release)
+- [Releasing from another branch](#releasing-from-another-branch)
+- [Release notes for a project that uses revali](#release-notes-for-a-project-that-uses-revali)
+
+## When the documents are checked
+
 At every third release, every document a reader can reach is checked against the code.
 Review covers the documents a change touches, those that link to a file it changes, and those
 whose code spans name a file it changes or a word on a line it adds or removes (see
@@ -28,6 +51,8 @@ severity:
 - medium: a statement about behaviour that is wrong or stale
 - low: wording, a missing detail, or a statement that is stale but harmless
 
+### Running the audit
+
 Run it from the repository root:
 
 ```
@@ -51,6 +76,8 @@ revali.toml), so give `--doc-usd` whenever the budget is small.
 | `--out DIR` | output directory; default a new temporary directory, printed at the start; a DIR that already holds a run is refused (continue it with `--resume`), one written by `--dry-run` is not |
 | `--resume DIR` | run again the documents in DIR that are not done, with DIR's selection, model and cap; DIR's earlier spending counts against `--budget-usd`; a `--doc-usd` given here replaces the recorded cap, a `--model` other than the recorded one is refused; refused for a DIR a dry run wrote, another repository, or when the document list has changed; cannot be combined with `--dry-run`, `--out` or `--only` |
 | `--dry-run` | write the prompts, start no session; the settings check below still runs |
+
+### What the audit leaves
 
 The output directory holds `results.json` (per document: status `done`, `error`,
 `not-run` or `started`, or `ready` after a dry run; the model, cost, duration and
@@ -116,6 +143,9 @@ written.
    - patch: fixes only.
 
    Each number counts on its own: `1.0.9` is followed by `1.0.10`.
+
+### The release change
+
 4. One change, through revali like any other, that:
    - sets `VERSION` in [revali/__init__.py](../revali/__init__.py)
    - adds the section `## <version> - <YYYY-MM-DD>` at the top of
@@ -139,6 +169,9 @@ written.
    - carries `release: skip-changelog` in its change.md, also when it fixes the audit's
      findings in the documents: the release's changelog section records those fixes, so
      the generated notes need no line for the change itself.
+
+### The tag and the Release
+
 5. After the merge, and only on the maintainer's word: an annotated tag on the merge commit,
    pushed to origin, and the GitHub Release for it. The section's heading carries the tag's
    date; when the tag is made on another day than step 4 planned, a change that corrects the
@@ -225,6 +258,8 @@ generated notes and the GitHub Release all use that merge commit, and a rerun fi
 release that stopped half-way as it does on one branch. `--dry-run` prints the release branch
 and the base it checked against.
 
+### A checkout of one branch
+
 A checkout cloned with a single branch (`git clone --single-branch`, or a CI checkout of
 `main` only) fetches only that branch, so `origin/develop` never appears and `revali
 release` refuses with a message saying so. Run
@@ -248,6 +283,9 @@ Changes, which `revali release` publishes collapsed, so a label put on the wrong
 hides nothing. `skip-changelog` leaves a PR out of the notes; keep it for what needs no line
 at all, such as a release's own version bump. The Reviewer checks the label against the
 diff ([checklists/default.md](../checklists/default.md)).
+
+### A project's own release.yml
+
 `revali init` writes `.github/release.yml` from [templates/release.yml](../templates/release.yml)
 when the project has none; a project set up without `init` copies it there by hand. With
 it, `gh release create v<version> --verify-tag --generate-notes --notes "<lead line>"` after

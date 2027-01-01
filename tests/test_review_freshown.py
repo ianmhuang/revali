@@ -225,7 +225,7 @@ class ReadmeStatesTheOwnershipRule(unittest.TestCase):
         ) as fh:
             text = fh.read()
         self.assertIn("# What revali does to your repository", text)
-        part = text.split("# What revali does to your repository", 1)[1].split("\n## ", 1)[0]
+        part = text.split("# What revali does to your repository", 1)[1]
         self.assertIn("Revali-Round", part)  # AC-6: the rule
         self.assertIn("rebase", part)
         self.assertIn("squash", part.lower())  # AC-6: dropping it

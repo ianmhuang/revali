@@ -1,5 +1,36 @@
 # Sandbox
 
+## In short
+
+| Your machine | Use | Isolation |
+|---|---|---|
+| Windows with WSL | `runner = "wsl"`, the default | its own Linux system |
+| another machine reached by ssh | `runner = "ssh"` | another machine |
+| Linux or macOS without one, or a first look | `runner = "local"` | none: the tests run on your machine |
+
+- The sandbox gets a fresh copy of the branch every time and is deleted afterwards.
+- It runs `setup`, `build`, the existing suite and the Reviewer's tests, each with a time limit.
+- When the Reviewer's tests fail, they run once more on the base, to tell whether the branch broke
+  them.
+- A session cut off half-way is an error, never a pass.
+
+## On this page
+
+- [The three runners](#the-three-runners)
+- [The wsl runner](#the-wsl-runner)
+- [Which tests run](#which-tests-run)
+- [The rerun on the base](#the-rerun-on-the-base)
+- [Times, and what the distro needs](#times-and-what-the-distro-needs)
+- [When WSL does not answer](#when-wsl-does-not-answer)
+- [A session that ends early](#a-session-that-ends-early)
+- [Limits on processes and file size](#limits-on-processes-and-file-size)
+- [The local runner](#the-local-runner)
+- [The ssh runner](#the-ssh-runner)
+- [Cleaning up](#cleaning-up)
+- [Verification record](#verification-record)
+
+## The three runners
+
 Where the Validator runs the existing suite and the Reviewer's tests, and
 what the three runners need.
 
@@ -11,6 +42,8 @@ A project validates on `linux`, `windows` or both (`[project] platforms`), and
 | `runner = "wsl"` (default) | a clone inside a WSL distro (Ubuntu) on a Windows host | its own Linux system | `linux` | yes, 2026-08-30 and 2026-09-04 |
 | `runner = "ssh"` | a clone on a machine reached by key-based ssh, with git, bash and coreutils installed (a Mac: Homebrew's coreutils, its `gnubin` on the PATH of the non-interactive ssh shell; not verified end to end) | another machine | `linux`; `windows` when bash is its ssh shell | `linux` yes, 2026-08-30; `windows` not yet |
 | `runner = "local"` | a git worktree on the host itself: a host that is its own sandbox, or a first look before setting one up | no isolation | `linux`; `windows` on a Windows host | no record |
+
+## The wsl runner
 
 `[validate.linux] runner = "wsl"` clones the branch into the WSL distro's own
 filesystem, as `repo/` in the session's directory, which is
@@ -37,7 +70,11 @@ into the host's logs directory, through its `/mnt` path; nothing is copied
 back (only the ssh runner copies logs back). The clone is made from the repository's common git directory,
 with the commit resolved on the host first, so a linked worktree added on
 Windows (whose `.git` file names a Windows path that git inside WSL cannot
-read) validates like the primary tree. A
+read) validates like the primary tree.
+
+## Which tests run
+
+A
 `new_test` command may contain `{files}`: it is replaced by the reviewer's
 test files (paths relative to the repository root, space separated, quoted
 when they contain whitespace): in the smoke run the reviewer's files under
@@ -53,6 +90,9 @@ round, an author commit or a rewritten history brings the full suite back.
 Test files of the suite that check the test files themselves, listed in `[validate]
 guard_tests`, are added to validation's `{files}` after the reviewer's files, so they run
 next to the new tests in either case ([configuration.md](configuration.md)).
+
+## The rerun on the base
+
 When validation fails in `new_test`, the reviewer's test files are run once
 more on the base tip (the commit preflight compared the branch against),
 copied into a sandbox clone of that commit, with `setup` and `build` first,
@@ -66,6 +106,9 @@ PASS / FAIL result; when it cannot produce a result (`setup` or `build`
 failing on base, a sandbox error, a timeout) `tests.md` records it as
 unavailable and the run goes on. It does not happen when the existing
 suite (`test`) is what failed, or when the reviewer wrote no test file.
+
+## Times, and what the distro needs
+
 The wall time of a sandbox session that returned a result appears in the log line that
 reports the result and, with the per-stage times, in the run's final
 `run: timing` line; a validation that stopped at `setup` or `build` has it in
@@ -73,6 +116,9 @@ reports the result and, with the per-stage times, in the run's final
 base rerun. The distro needs git, bash, coreutils `timeout` and
 whatever `setup` installs; on
 Ubuntu 24.04 that means `python3-venv` and `python3-pip` for a Python project.
+
+## When WSL does not answer
+
 The WSL service itself sometimes fails a call for a while
 (`Wsl/Service/WSAETIMEDOUT`, in windows of about 30 seconds that can recur).
 Every `wsl.exe` call the runner makes (the preflight probe, `wslpath`, the
@@ -88,6 +134,9 @@ run stops with exit 1 as before, and the message adds "the WSL service did not
 answer; `wsl --shutdown` restarts WSL, which stops every running distro, then run revali
 again" (other projects' distros included); revali never runs it. With `wsl_retries = 0` there is one attempt and the
 same message.
+
+## A session that ends early
+
 A wsl or ssh sandbox session counts only when its results file has a row
 for every step it was given, in order, up to the last one or up to the
 first that failed (the script stops there). A session that ended before
@@ -102,7 +151,11 @@ adds that a script unable to write under its logs directory ends the same
 way. A base rerun
 records it as unavailable. Rows that do not match the session's steps (an
 unknown, repeated or out-of-order step) and a row cut off while being
-written are refused the same way. On the ssh runner, when the ssh call
+written are refused the same way.
+
+### A lost ssh connection
+
+On the ssh runner, when the ssh call
 that runs the script ends with exit 255 (the connection went away) and
 no results came back or they stop early (a row cut off while being
 written included), the message adds that the script may
@@ -125,6 +178,9 @@ the script inside the distro too. A results row cut off while being
 written counts as a session stopped from outside only when it is the last
 row; a broken row with rows after it means the results file is damaged,
 and the run stops with exit 1 saying so.
+
+## Limits on processes and file size
+
 A wsl or ssh sandbox caps the size of a file a step writes (`ulimit -f
 4000000`, in 1024-byte blocks) and the number of processes (`ulimit -u`,
 `[validate.<platform>] max_procs`, default 4096; 0 sets no process limit).
@@ -151,6 +207,9 @@ processes already fill the limit. A host whose hard limit is below
 the process limit to root (or to a user with `CAP_SYS_RESOURCE`), so
 `max_procs` has no effect when the sandbox runs as root. The local runner
 sets neither limit.
+
+## The local runner
+
 `runner = "local"` uses a git worktree on the host with no isolation.
 The local runner records a step's standard output and standard error as one stream, in
 the order the step wrote them, as the wsl and ssh step logs do, so the end of a step's
@@ -160,6 +219,8 @@ The order is that of the writes reaching the pipe: a program that buffers one st
 lines when its buffer is written, as in the wsl and ssh logs. A step that times out under
 the local runner leaves none of its output in the log, which then has the command and
 `(exit -1, timed out)` only; the wsl and ssh logs keep what it had printed.
+
+## The ssh runner
 
 `runner = "ssh"` with `host = "<destination>"` does the same as `wsl` on a Linux
 host reached over ssh (a Windows host only with bash as its ssh shell; see
@@ -181,6 +242,8 @@ verified against sshd inside WSL (`ListenAddress 127.0.0.1`, a non-default
 port, key-only login); on Ubuntu 24.04 `Port` in `sshd_config` is ignored
 while `ssh.socket` is active, so disable the socket and enable `ssh.service`
 if the port does not change.
+
+## Cleaning up
 
 Every runner cleans up after its session: the local runner's worktree and
 temp directory, the `<label>-extra` directory and the ssh runner's

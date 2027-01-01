@@ -75,6 +75,44 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
 - Every git or GitHub side effect the tool performs is listed in
   [docs/side-effects.md](docs/side-effects.md).
 
+## Writing documents
+What a table, a list or a diagram can show is not written out as prose. Prose leads in with a
+sentence and gives what they cannot: a reason, an exception. What matters comes first.
+
+| What you write | Form |
+|---|---|
+| things with several properties: keys, commands, error codes, options compared | table |
+| steps in order | numbered list |
+| conditions, limits, notes | list |
+| a flow with branches; how parts or files connect | Mermaid flowchart, top to bottom |
+| who does what in which order | sequence diagram |
+| the states something can be in | state diagram |
+| one reason or argument | short paragraph |
+
+- Tables and lists are the usual choice. A diagram is for what the reader would otherwise have to
+  picture: branches, several parties, connections. At most one in a section.
+- A diagram answers one question, under a line that says what it shows. Arrows point one way, with
+  a label where the meaning is not plain, and nothing is told by colour alone.
+- What a reader searches for or copies (commands, keys, error codes) is not only in a diagram.
+- A change that makes a diagram wrong corrects or removes it.
+- A new feature gets a row, an item or a section of its own, not one more sentence in an existing
+  paragraph.
+
+[tests/test_doc_style.py](tests/test_doc_style.py) checks the length, in words:
+
+| What | At most |
+|---|---|
+| paragraph | 80 |
+| list item | 60 |
+| table cell | 40 |
+| prose in one section (tables, diagrams and code not counted) | 300 |
+| diagram | 25 lines |
+| page under `docs/` (diagrams and code not counted) | 1,500; split it by topic |
+
+Pages that were longer when the limits came are on record there, and a record only goes down.
+Raising one needs the user's approval. Until such a page is split it starts with `In short`, at
+most 150 words, and `On this page`, the links to its sections, and no section is over 1,000 words.
+
 ## Portability
 - Runs on the Windows host (PowerShell / Git Bash) and inside WSL or Linux:
   no absolute paths, no user names, and a platform-only tool in `revali/` only

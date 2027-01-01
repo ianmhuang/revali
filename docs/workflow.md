@@ -1,5 +1,30 @@
 # Workflow
 
+## In short
+
+1. You and the author session agree on the acceptance criteria, in `change.md`.
+2. The author writes the code and its tests, and commits.
+3. You ask for the review. revali pushes, opens a draft PR and starts a Reviewer in a session of
+   its own, which judges the change and writes acceptance tests.
+4. revali runs the existing suite and the new tests in a sandbox.
+5. Something to fix: the author fixes it and runs again, at most two fix cycles, then you decide.
+6. READY TO MERGE: you run `revali merge`.
+
+New here? Start with [installing revali](#installing-revali), then set up
+[a project](#project-setup).
+
+## On this page
+
+- [What this page covers](#what-this-page-covers)
+- [Why separate sessions](#why-separate-sessions)
+- [Workflow](#workflow-1)
+- [Several agents on one repository](#several-agents-on-one-repository)
+- [Running](#running)
+- [Installing revali](#installing-revali)
+- [Project setup](#project-setup)
+
+## What this page covers
+
 How a change moves from a request to a merged PR, what the three sessions
 see, and how several agent sessions share one repository. The commands
 are in [docs/commands.md](commands.md), the configuration keys in
@@ -33,6 +58,8 @@ models share, which is why `revali stats` tracks the first-try pass rate (branch
 reached `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last
 recorded stop: `ready_to_merge` or `merged`.
 
+### The first-try pass rate
+
 `revali stats --by month` (or `--by version`, the revali version) shows whether that rate
 moves: one row per group, oldest first, with a branch in the group of its first history row.
 Two more columns say how the first rounds ended, each as a count out of the branches whose
@@ -64,6 +91,8 @@ documents shows the change has made stale and rewraps the long lines it names
 for the review (types `/revali`, or says so in other words). The reviewer's
 acceptance tests come on top of the author's tests, not instead of them.
 
+### Long lines and badges
+
 The long lines are lines of prose the change added or edited that run more than 8 columns
 past the text around them, the usual trace of a sentence spliced into a wrapped paragraph.
 Preflight looks at paragraphs and list items of Markdown, Python docstrings, whole-line
@@ -81,6 +110,8 @@ With `[badges] check = true` preflight also names the README badges that do not 
 project, each once. Whether to change the README is up to you
 ([configuration.md](configuration.md), README badges).
 
+### Writing acceptance criteria
+
 Each acceptance criterion is one bullet, `- AC-n: text`, with at least one
 such line and at least eight characters of text in each. A note may stand in
 parentheses before the colon (`- AC-2 (PR #30 F1): text`), and the text goes
@@ -94,6 +125,8 @@ list item or an `AC-n:` line does, so `-AC-2 text` right under an AC joins it); 
 that merely begins with an AC id, without a bullet or a colon, is prose.
 Preflight's `ok:` line lists the ids it parsed, so a criterion that was not
 read is visible before anything is pushed.
+
+### Criteria tried on the real thing
 
 The Reviewer sees the repository and the sandbox runs its tests, so neither notices when a
 fake or a hand-made sample differs from the real thing. When the changed behaviour depends on
@@ -118,6 +151,8 @@ result that contradicts the criterion blocks the merge, and so does a missing on
 only that it ran, or less tried than the criterion asks. "Unverified" does not block; the
 review's summary says what was not tried.
 
+### What the author session reads
+
 To make an authoring session do this without being asked each time, paste
 [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md) into the project's `AGENTS.md`,
 and the entry block of each author tool into that tool's file:
@@ -130,6 +165,8 @@ reads it because the `AGENTS.md` block says so.
 `revali init` does that (Project setup below). The `AGENTS.md` block is short: it sends the
 session to [skill/SKILL.md](../skill/SKILL.md), the one place that holds the whole flow, and
 keeps three rules that hold even before the session has read it.
+
+### Leaving the rest to the session
 
 The user can authorize the rest of an item while approving its acceptance criteria, in words
 that name the item and the actions: commit, push, the revali runs and the merge. The session
@@ -154,6 +191,9 @@ path and the exact branch name (earlier revali versions used
 `<repo>/<branch>/<label>`), so validations of different branches, and of
 different repositories whose directories share a name, never share a
 directory.
+
+### Merging from a worktree
+
 `merge` from a linked worktree merges the PR, deletes the remote branch,
 detaches the worktree at the merged base and drops the local branch; the
 worktree itself stays until you run `git worktree remove <path>` from the
@@ -220,6 +260,8 @@ ends each run's log. When any of them ran on an engine that reports tokens but n
 `status`, READY TO MERGE, the `merge` summary and a `run:` line before the timing line
 also print `tokens without a price: <n>`.
 
+### When the author tool ends the run
+
 Some author tools end every process a command started once the command returns (agy on
 Windows does; see Installing revali), the detached run with them. `run` has returned by
 then and cannot tell. The branch lock it reserved names a pid that is gone, and the state
@@ -229,6 +271,8 @@ the stale locks and returns 1, instead of `no revali run recorded for this branc
 earlier run's result as this run's; `status` prints the same as a `running: no` line. With
 such a tool, run `revali run --foreground` (as a background command where the tool has
 them) and read its output in place of `wait`'s.
+
+### Stages
 
 The stage in `state.json` moves like this; `wait` returns the exit code of the
 stage a run ended in, `status` prints the stage, and [docs/files.md](files.md) says
@@ -272,6 +316,8 @@ stopped in before its `pr` stage (`error`, `stopped`, `needs_action`, or
 `preflight` after `run --dry-run`) while HEAD is still the commit the last
 validation passed on ([docs/files.md](files.md)).
 
+### The order of a run
+
 A run goes preflight, PR, review, validate. Preflight runs `git fetch
 origin <base>` and compares the branch against `origin/<base>`; a fetch
 that fails is tried once more after a short pause, since worktrees of one
@@ -290,7 +336,11 @@ too, since the push would still carry the files). Nothing is fetched, pushed
 or sent to GitHub before that check. When the files came from the base, that
 commit removes them from the base at merge, and the next `git pull` in other
 checkouts deletes the tracked files of those old state directories (untracked
-files beside them stay). On the first pass of a branch
+files beside them stay).
+
+### The baseline
+
+On the first pass of a branch
 (no review round yet, not a dry run, not `kind: docs`) preflight ends with
 the baseline: the existing suite on the commit preflight checked, in the
 sandbox. With `[validate] parallel_baseline` (the default) the baseline only
@@ -305,6 +355,8 @@ baseline runs waits for it before exiting, so no sandbox session is left
 behind. `parallel_baseline = false` runs the baseline inside preflight,
 before anything is pushed or paid for.
 
+### One run per working tree
+
 A working tree runs one pipeline at a time: `run` takes `.revali/tree.lock`
 next to the branch lock, and a second `run` in the same checkout, on any
 branch, is refused with the running branch and pid. `wait --branch <b>`
@@ -315,6 +367,8 @@ While it works, a run checks before spawning the reviewer, before committing
 its tests, before every push and before validation that the checked-out
 branch and HEAD are still its own; when another session moved them it stops
 with exit 1 (stage `error`) and commits and pushes nothing from that point.
+
+### Fix cycles
 
 After exit code 2 the author fixes or answers in
 `.revali/<branch>/response-<n>.md` (`- F1: fixed` / `- F1: wontfix: <reason>`),
@@ -346,6 +400,8 @@ non-blocking counts and that path, and the findings are read there: a `low` or `
 unanswered comes back as unresolved in the next round. READY TO MERGE lists the
 approving round's non-blocking findings too.
 
+### Low findings in the last fix
+
 From round 2 on, a round whose findings are all `low`, with none of the previous round's
 findings left `unresolved`, and every one of them at a line inside, or within 3 lines of,
 what the author changed since the previous round (from the reviewer's test commit of that
@@ -366,6 +422,8 @@ validation, a finding at line 0 or in a file the fix did not touch, and a previo
 is no longer an ancestor of the head give no hint; the last case, which revali.log names,
 comes from a rebase in archive mode or after a round that committed no tests (in commit
 mode a rebase that drops the reviewer's test commit starts the review over at round 1).
+
+### Usage limits
 
 A Reviewer session that stops because its model's usage limit is reached ends
 the run with exit 1 (stage `error`) and one line: `reviewer model <m> hit its
@@ -400,6 +458,8 @@ that fails stops as described above, and its line adds `(the session ran on the 
 <NAME>)`. An overloaded model, or any other failure, never switches to the key
 ([docs/configuration.md](configuration.md)).
 
+### A run that stops without a result
+
 A run that stops without a result (the process was killed, the machine went
 down, an unexpected error) is reported as such: an unexpected error is
 recorded as stage `error` with exit 1 and the traceback in `logs/run.log`;
@@ -425,6 +485,8 @@ the run skips the reviewer and goes to validation, so the review is not paid
 twice. The rule keys on that commit: amend or rebase it and the next run is a
 normal new round.
 
+### revali's own CI
+
 revali's own CI ([.github/workflows/test.yml](../.github/workflows/test.yml)) runs lint and the
 suite on Linux, Windows and macOS on every push, and `revali merge` waits for it as it waits
 for any project's checks. Every leg runs as jobs in parallel, each one shard of the suite
@@ -446,6 +508,8 @@ prints the CPU model and the logical processor count before the suite
 How often the reviewer finds a bug it is known to have found before is measured by
 [tools/review_bench.py](../tools/review_bench.py), which replays archived review rounds as a first round;
 [bench/README.md](../bench/README.md) says how to run it and build a case.
+
+### A PR merged or closed elsewhere
 
 A PR merged without `revali merge` (the web UI, a plain `gh pr merge`, a
 `revali merge` interrupted after its merge) or closed without merging is
@@ -504,6 +568,8 @@ mkdir -p ~/.claude/skills
 ln -s "<revali dir>/skill" ~/.claude/skills/revali
 ```
 
+### agy as the author
+
 For agy as the author, agy needs the same directory: on Linux linked as
 `~/.gemini/config/skills/revali`, on Windows named in a file (below).
 
@@ -533,6 +599,8 @@ agy expands `/revali` without reading the file, but the skill sends it to files 
 asks before reading them, and a headless agy session refuses unless its settings allow
 `read_file(<revali dir>)`.
 
+### agy on Windows
+
 On Windows agy ends every process a command started once the command returns, so the
 detached run of a plain `revali run` ends at once (see Running); with agy as the author
 there, run `revali run --foreground` as a background command, as the skill says. This was
@@ -545,6 +613,8 @@ or the network failed there, and agy ran it again outside the sandbox, so a firs
 that ends in `Permission denied` or `Could not resolve host` is not revali's error.
 Allowing the commands that start with `... revali.py run` did not cover
 `... revali.py run --foreground`: expect agy to ask once for each form of a command.
+
+### Codex as the author
 
 Codex as the author works without a link: the project's `AGENTS.md` sends it to
 `<revali dir>/skill/SKILL.md`. The link adds the skill to Codex's own list, so that
@@ -581,6 +651,8 @@ outside took `run` and `wait` to the end (2026-12-28 and 29). Where Codex does e
 detached run (`wait` says it "ended before it recorded anything"), use
 `revali run --foreground`.
 
+### What was tried with Codex
+
 What was tried, all on Windows with Codex 0.179.0 and `gpt-6.3-astra` (2026-12-29):
 
 - Five new headless sessions at effort `medium`, inside the sandbox and without personal
@@ -598,6 +670,8 @@ What was tried, all on Windows with Codex 0.179.0 and `gpt-6.3-astra` (2026-12-2
 
 The sessions wrote `gpt-6` as their `author_model`, not the full name, which `auto` treats
 alike. Not tried: Linux and macOS, other models, and the link in the home directory.
+
+### Updating
 
 The project's `AGENTS.md` names that checkout as `<revali dir>` (see Project setup
 below): write the path in, or name it once in your own global instructions.
@@ -627,6 +701,8 @@ An unknown name stops init with exit 1 before anything is written. The `next:` t
 prints names the author tools it set up; to add one later, run init again with its
 `--author`, which writes only what is missing.
 
+### Choosing the author tools
+
 Without `--author`, init run in a terminal asks which author tools the project uses
 before it writes anything: type one or more names separated by spaces or commas, or press
 Enter for `claude`. An unknown name asks again; end of input or Ctrl-C stops init with
@@ -634,6 +710,8 @@ exit 1 and nothing written. When standard input is not a terminal (an AI agent, 
 or CI runs init), it does not ask and sets up `claude`. So an AI agent that sets a project
 up for someone must first ask the user which author tools they use, and pass each with
 `--author`; init does not detect the tools.
+
+### The same by hand
 
 What init does, which is also how to do it by hand:
 copy [templates/revali.toml](../templates/revali.toml) to the repo root and edit the commands; copy
@@ -652,6 +730,8 @@ Before each run the author writes
 `.revali/<branch>/change.md` from [templates/change.md](../templates/change.md) (branch `feature/x`
 maps to directory `feature__x`); see Workflow above.
 
+### A project set up by an earlier init
+
 A project set up by an earlier init has the whole workflow in `CLAUDE.md` under that
 heading, and no `@AGENTS.md` line. init keeps that file as it is, reports it as `kept
 CLAUDE.md (old block)`, and its `next:` text gives the block to put in its place: until
@@ -666,6 +746,8 @@ An `AGENTS.md` whose block still spells out the whole flow is kept as well, and 
 it as a plain `kept AGENTS.md`. Replace that block by hand with the one in
 [templates/AGENTS-snippet.md](../templates/AGENTS-snippet.md): the long one does not know
 the authorization up to the merge, and falls behind when the skill changes.
+
+### Options for your machine
 
 User-level options live in `~/.revali/config.toml` (see
 `templates/user-config.toml`); `REVALI_HOME` overrides the directory.

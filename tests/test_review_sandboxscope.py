@@ -263,7 +263,7 @@ class ReadmeLayoutTests(unittest.TestCase):
 
     def section(self, text, heading):
         start = text.index(heading)
-        end = text.find("\n## ", start + 1)
+        end = text.find("\n## Verification record\n", start + 1)
         return text[start : end if end >= 0 else len(text)]
 
     def test_files_table_and_sandbox_section_show_the_branch_level(self):

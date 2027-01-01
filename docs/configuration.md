@@ -1,5 +1,46 @@
 # Configuration
 
+## In short
+
+Three files hold the settings; the most specific one wins:
+
+1. `revali.toml` in the project: how to build and test it. Most projects change only this one.
+2. `~/.revali/config.toml`: your machine, for every project.
+3. revali's own `defaults.toml`: every key with its default.
+
+| To | Set |
+|---|---|
+| tell revali how to test | `[validate.linux]`, `[validate.windows]` |
+| choose the Reviewer's model or engine | `[review] model`, `engine` |
+| cap what a review may cost | `[review] budget_usd` |
+| keep a large change out of the review | `[review] max_diff_lines` |
+| leave files out of the review | `[review] exclude` |
+| go on with an API key at the usage limit | `[engines.claude] api_key_env`, in `.git/revali.toml` |
+| merge only after a certain CI check | `[merge] required_checks` |
+| change the release labels of a PR | `[pr] release_labels`, `kind_labels` |
+
+## On this page
+
+- [The three files](#the-three-files)
+- [Keys for the whole project](#keys-for-the-whole-project)
+- [Validation](#validation)
+- [Lint and format](#lint-and-format)
+- [Where the review files go](#where-the-review-files-go)
+- [What the Reviewer sees](#what-the-reviewer-sees)
+- [Models](#models)
+- [Credentials in the environment](#credentials-in-the-environment)
+- [The API key switch](#the-api-key-switch)
+- [The agy engine](#the-agy-engine)
+- [The codex engine](#the-codex-engine)
+- [What revali's sessions load](#what-revalis-sessions-load)
+- [Required CI checks](#required-ci-checks)
+- [Release labels](#release-labels)
+- [README badges](#readme-badges)
+- [Reserved keys](#reserved-keys)
+- [Switching revali off](#switching-revali-off)
+
+## The three files
+
 Three layers, the most specific wins. A key may appear in any of them,
 except the user-level ones: `checklist` and `history_path` at the top level
 and `[paths] history_file` belong in `~/.revali/config.toml`, and revali.toml
@@ -19,6 +60,8 @@ its own, `.git/revali.toml` ("The API key switch" below).
    platforms, anything project-specific. [templates/revali.toml](../templates/revali.toml) is a
    starting point; a key left out inherits from the layers above.
 
+### A file that cannot be read
+
 The three files are read as UTF-8; a BOM at the start, which some Windows editors write, is
 ignored. One that is not UTF-8, or is not valid TOML, is a configuration error naming the
 file (for a file that is not UTF-8, also the line of the first bad byte): `preflight`,
@@ -29,18 +72,26 @@ not know stops `preflight` and `run`; `init` still completes, taking `[paths]` f
 `defaults.toml` that does not load stops every command that reads it (all but `version`,
 and `stats` when the user's file sets `history_path`) with an ERROR line naming the file.
 
+## Keys for the whole project
+
 Unknown keys are errors in every layer. `[review] engine` and
 `[validate] engine` name the CLI that runs the session (`claude`, `agy` or `codex`; the old
 `prompt | hybrid` meaning moved to `strategy`). Keys that name a file
 (`prompt`, `schema`, `checklist_builtin`) are relative to the project
 root; empty means the file revali ships with. `[validate.platform]` in
 any layer sets the defaults for every `[validate.<name>]` table.
+
+### `release_branch`
+
 `[project] release_branch` names the branch `revali release` tags; empty, the default, means
 the base branch. A project that reviews on one branch and releases from another through a
 merge-commit release pull request sets it, and `revali release` then checks that the tagged
 merge commit merged a side already on `origin/<base>` and has that side's tree
 ([releasing.md](releasing.md#releasing-from-another-branch)). Nothing but `revali release`
 reads it.
+
+### `platforms` and `test_dir`
+
 `[project] platforms` lists `linux`, `windows` or both, each with its own
 `[validate.<name>]` table; any other name, or a name listed twice, is a
 configuration error. `[project] test_dir` is a directory inside the
@@ -54,7 +105,11 @@ so a Windows machine over ssh needs bash as sshd's default shell (Git Bash,
 say) with git and coreutils `timeout` on its PATH, which is what
 preflight's probe checks; revali does not check the remote system itself,
 and has not been run against such a host. A `linux` table takes any
-runner, `local` on a Windows host included. The preflight of `revali run` probes
+runner, `local` on a Windows host included.
+
+### Several platforms in one run
+
+The preflight of `revali run` probes
 the runner of every listed platform in list order (`revali preflight` and
 `run --dry-run` probe none) and stops at
 the first that cannot start, naming it (`validate.<name>: ...`) when more
@@ -80,6 +135,9 @@ project's own `[validate] prompt` gets the diagnosis prompt's placeholders
 leaves that text out. With more than one platform listed, the sandbox
 labels, logs and diagnosis files carry the platform's name
 ([docs/files.md](files.md)).
+
+## Validation
+
 For `runner = "wsl"`, a `wsl.exe` call whose output carries one of
 `wsl_transient_errors` (default `["Wsl/Service/WSAETIMEDOUT"]`, matched after
 the NUL bytes of wsl.exe's UTF-16 messages are removed) is tried again after
@@ -90,6 +148,9 @@ For `runner = "wsl"` and `runner = "ssh"`, `max_procs` (default 4096) is the
 and thread of the user in that WSL distro or on that ssh host, other
 sandboxes and the user's own programs included, not an allowance per
 sandbox; see [docs/sandbox.md](sandbox.md).
+
+### `reuse_baseline`
+
 `[validate] reuse_baseline` (default true) lets validation skip the
 existing suite (`test`) when the baseline already ran it on the same tree:
 every commit since the baseline carries the reviewer's `Revali-Round`
@@ -100,6 +161,9 @@ only). A fix round, an author commit or a
 rebase brings the full suite back; `revali reset` makes the next run redo
 the baseline, after which validation may reuse it again. Set the key to
 false to run the suite every time.
+
+### `guard_tests`
+
 `[validate] guard_tests` (default `[]`) lists repository-relative test files of the
 project's own suite that check the test files themselves, such as a test that fails when a
 test file is not registered. Every validation, on every listed platform, adds them to
@@ -114,6 +178,9 @@ the base rerun leaves them out. The base rerun and the review stage's smoke run 
 them. The preflight of `revali run`, `revali preflight` and
 `run --dry-run` stop with exit 1 when an entry is not a path inside the repository, names
 no file in HEAD, or when a listed platform's `new_test` has no `{files}` to add them to.
+
+### `parallel_baseline`
+
 `[validate] parallel_baseline` (default true) starts the baseline when the
 other preflight checks have passed and lets it run while the PR stage and
 the round 1 reviewer run, instead of before them. When it fails, the
@@ -122,11 +189,17 @@ discarded, and the run ends as a failed baseline always did (exit 1, "branch
 is broken before review"), except that the branch may already be pushed with
 its draft PR open. Set it to false for the old order: nothing is pushed and
 no reviewer is paid for a branch whose suite fails.
+
+### `rerun_on_base`
+
 `[validate] rerun_on_base` (default true) makes a validation that fails
 in the reviewer's tests (`new_test`) run the same test files once more on
 the base tip, so the diagnosis session can tell whether the branch
 introduced the failure or inherited it (`introduced_by` in its answer);
 see [docs/sandbox.md](sandbox.md). False skips that rerun.
+
+### `issue_on`
+
 `[validate] issue_on` (default true) opens one GitHub issue when the
 diagnosis of a failed validation marks a failure `cause: code` and
 `introduced_by: base`: the reviewer's test fails on the base tip for the
@@ -154,6 +227,9 @@ opened. The issue numbers are in `state.json` (`issues`), `tests.md`, the
 PR comment and the `ACTION NEEDED` summary; `revali merge` comments on
 every one a branch commit references with `Fixes #n` or another closing keyword (see
 [docs/side-effects.md](side-effects.md)). False opens nothing.
+
+## Lint and format
+
 `[project] lint` is one shell line (`ruff check . && black --check .`, say)
 that the preflight of `revali run` runs on the working tree and stops on with
 exit 2 (`revali preflight` and `run --dry-run` print it and do not run it); the
@@ -165,6 +241,9 @@ new files are intent-to-add (`git add -N`), so `git ls-files` lists them and a l
 tracked files sees them; they are untracked again afterwards (see
 [docs/side-effects.md](side-effects.md)). Leave it empty and nothing checks formatting or style, for your
 diff or for the reviewer's files; preflight prints a note when that is so.
+
+### `format`
+
 `[project] format` (default empty) is the formatter for the reviewer's
 tests, one shell line with `{files}` (`black {files}`, say). The reviewer
 has no shell to run a formatter, so after each reviewer attempt revali runs
@@ -176,6 +255,9 @@ earlier rounds' files placed back for the round. `{files}` is required, so
 the line touches nothing else; preflight stops with exit 2 without it. The line's exit code is logged,
 not judged; lint decides. With `lint` empty the format line still runs and
 nothing checks its result; preflight's empty-lint note says so.
+
+## Where the review files go
+
 `[paths] archive_dir` (default `archive`) is where `revali merge` moves the
 branch's `.revali/<branch>/` once the PR is merged (and `revali archive` once
 the PR was merged or closed elsewhere), as
@@ -184,6 +266,9 @@ branch as a local or shared knowledge base. A relative value sits under
 `~/.revali/` (`REVALI_HOME`), `~` is expanded, an absolute path is used as
 written; the user file and the project file may both set it. Empty deletes
 the directory, as before the key existed.
+
+### The Reviewer's tests
+
 `[review] tests` (default `commit`) says where the reviewer's acceptance
 tests go. `commit` is the behaviour described everywhere else in these
 docs: each round's files are committed on the branch with the
@@ -212,6 +297,8 @@ mode, then a `reset` and the key switched) logs the files it will never
 use, on `run --dry-run` too; delete the directory yourself, or they move
 to `archive_dir` with the rest at merge.
 
+## What the Reviewer sees
+
 `[review] exclude` (default `[]`) lists the changed files the review leaves out. A
 pattern matches a file's whole path, its file name, or a `dir/**` prefix; a renamed
 file is judged by its new name. The reviewer's test pattern (`test_file_pattern`)
@@ -229,6 +316,8 @@ when it was renamed), so the reviewer still judges its change. When the diff siz
 with the most lines and then the files left out, each with its line count, a file left out
 with its reason (`reviewer test` or `[review] exclude`).
 
+### `selfcheck`
+
 `[review] selfcheck` (default `false`) and `[review] selfcheck_min_lines` (default 300)
 are about the Developer's AC self-check, `.revali/<branch>/selfcheck.md` (its format is in
 [files.md](files.md)). Preflight checks the file before the first review round only, for a
@@ -243,6 +332,8 @@ check passes, preflight prints `selfcheck: <n> AC, <m> not met`. The file is not
 Reviewer prompt, and revali moves it out of the repository before every Reviewer session,
 whatever `selfcheck` is set to, so the Reviewer's tools do not find it in the working tree
 ([files.md](files.md) says where it goes and how it comes back for the archive).
+
+### `doc_roots`
 
 `[review] doc_roots` (default `["README.md", "CONVENTIONS.md",
 "AGENTS.md", "CLAUDE.md"]`) are the roots of the project's documentation graph: every
@@ -271,10 +362,14 @@ many more there are; it prints nothing when none is left, one line when the
 graph cannot be read, a git call for it fails or none of the roots exists, and
 never stops for it.
 
+### A prompt of your own
+
 A project's own `[review] prompt` also needs `$real_step_section` and
 `$real_tests_section`, which carry the rules for an AC marked `(real)`
 ([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
 AC is reviewed like any other.
+
+## Models
 
 Models: `model = "auto"` (the default) picks the Reviewer one tier above the Developer's
 model (`author_model` in `change.md`) and the diagnosis session one tier below, on the
@@ -291,6 +386,9 @@ whose name it contains, with case ignored and spaces and underscores read as hyp
 display name an author tool writes (`Gemini 4 Neon (Medium)`) matches the tier
 `gemini-4-neon` as its id does. An unknown or missing `author_model` means the top tier
 for the Reviewer (`reviewer_top` when it is set) and one below the top for diagnosis.
+
+### Fallback models
+
 `fallback_model = "auto"` is the tiers below the chosen one, strongest first. For the
 Reviewer `auto` means no fallback: it runs on the model `[review] model` or
 `--reviewer-model` gives, and when that model is at its usage limit or busy the run stops
@@ -298,6 +396,9 @@ so the user decides; an explicit `fallback_model` (a model the user named) is us
 written. The claude engine falls back when the model is busy or unavailable. Any explicit
 model name passes through unchanged. The chosen model and the reason are printed at spawn
 time and recorded in the review and diagnosis headers.
+
+### `--reviewer-model`
+
 `revali run --reviewer-model <model>` puts `<model>` in place of `[review] model`
 for that run only (`fallback_model` is unaffected: none with `auto`, or the
 model the user named);
@@ -309,6 +410,9 @@ what `auto` picked. revali never lowers the Reviewer's tier
 on its own: a session that hits its model's usage limit, or whose model is
 overloaded, stops the run instead
 ([docs/workflow.md](workflow.md)).
+
+### `effort`
+
 `[review] effort` and `[validate] effort` (default `auto` for both) are the
 effort level the Reviewer and the diagnosis session run at: `low`, `medium`, `high`,
 `xhigh` or `max` with the claude engine (`claude --effort`; revali passes the value on
@@ -322,6 +426,9 @@ never `auto`. A name in `tier_effort` that is not a tier is a configuration erro
 it is in the engine's `retired_tiers` (`[engines.claude] retired_tiers` is empty): the models
 that left the ladder, none of which `auto` picks. A configuration written while such a model
 was a tier stays valid, and a role set to it by name still runs at the level it gives.
+
+### `budget_tokens`
+
 `[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
 session in tokens, for an engine that reports tokens but no price; such an engine
 stops the session past the cap, as `budget_usd` does for a priced one (codex, which tells
@@ -344,10 +451,15 @@ count is above 0, `READY TO MERGE`, `revali status`, the merge summary, the PR's
 comment, a `run: tokens without a price` line before `run.log`'s `run: timing` line, the history
 row and `revali stats` show it as tokens without a price. At 0 none of them mentions
 tokens.
+
+### `helper_prefix`
+
 `[engines.claude] helper_prefix` (default `claude-haiku`) tells which rows
 of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is
 picked among the other rows.
+
+## Credentials in the environment
 
 **Credentials in the environment.** A session, and every question preflight asks an engine's
 CLI, runs without the variables whose names say they hold a credential: a name that has
@@ -377,6 +489,8 @@ it never gets. revali's own `git`,
 rule goes by names only: a credential in a variable of another name, or inside a value (a proxy
 URL with a password), reaches the sessions, and so does what the claude engine keeps.
 
+## The API key switch
+
 **The API key switch.** `[engines.claude] api_key_env` (default empty: off) is the name of
 an environment variable, not the key: the variable holds an Anthropic API key. Sessions
 start on the user's own login; a session whose result is the subscription's usage limit runs
@@ -392,6 +506,8 @@ is not a variable's name (a letter or underscore, then letters, digits or unders
 most 64), such as the key itself pasted in, is a configuration error whose message does not
 repeat it. No session gets the variable under its own name, `keep_env` or not, unless it is
 one the claude engine keeps (`ANTHROPIC_API_KEY`).
+
+### Turning it on for a project
 
 Each project switches it on for itself, in `revali.toml` inside its git directory. Git never
 tracks that file, so there is nothing to commit and the working tree stays clean; revali reads
@@ -417,6 +533,8 @@ prints its directory. A new clone starts without the file, so with the fallback 
 [tools/review_bench.py](../tools/review_bench.py), whose cases run in temporary clones,
 follows that of the revali checkout it is in.
 
+### What the file may hold
+
 The file holds that one key: anything else in it, a file that is not UTF-8 and one that is
 not valid TOML are configuration errors that stop this project's `preflight`, `run`, `merge`
 and `release`; `init`, `status` and `wait` do not read it. `reset` goes on with a broken
@@ -438,6 +556,8 @@ there are any, comes between the two) count the branch's sessions on the key and
 cost. When the session on the key reports no cost (a timeout), the login attempt's cost is
 still counted, and the tools charge the key session its cap on top of it.
 
+## The agy engine
+
 The agy engine (`engine = "agy"` in `[review]`, `[validate]` or both) runs a session with the
 Antigravity CLI and a Gemini model. It needs `agy` on `PATH` (or `REVALI_AGY_CMD`) and logged
 in once. `[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon",
@@ -456,6 +576,8 @@ and `high`, Neon, Helium and Hydrogen also `xhigh`. `[engines.agy] helper_prefix
 agy reports tokens and no price, so a role on it needs `budget_tokens` above 0: `run`,
 `preflight` and `run --dry-run` stop with exit 1 when it is 0, and the session is stopped
 when its running count passes the budget.
+
+### When to use agy
 
 Which engine for the Reviewer: keep the default, `engine = "claude"`, whichever tool the
 Developer is. agy is the fallback for when Claude is not available: its usage limit is
@@ -493,6 +615,8 @@ today and 18 known bugs, three runs each:
 - Ten of the 18 bugs were first found by a Claude Reviewer, which favours Claude, and the
   prompts were tuned on Claude only.
 
+### Developing on agy
+
 With agy for both, develop on `gemini-4-carbon` or `gemini-4-neon`: `auto` then gives a
 `gemini-4-neon` Reviewer, the top of the ladder. Carbon solved 18 of 21 changes in the
 comparison and Neon 15, at half the time and price. A `gemini-helium` Developer gets
@@ -501,6 +625,8 @@ may take (`[review] timeout_min`).
 `gemini-4-hydrogen` is not on the ladder: a Developer on it gets what a Claude developer
 gets, and a role can still be set to it by name. It is in `[engines.agy] retired_tiers`, so
 `tier_effort` may still name it.
+
+### How agy sessions run
 
 On agy:
 
@@ -548,6 +674,9 @@ On agy:
   and points to the skill; the review and diagnosis prompts tell the session that those
   files are the author's, not its own (a claude session reads the same text through
   `CLAUDE.md`).
+
+### agy's login, models and limits
+
 - `cache_ttl` has no effect (preflight notes `"5m"`); agy has no fallback model, so a
   diagnosis whose `fallback_model` resolves to tiers below runs once on its own model (noted
   too).
@@ -571,6 +700,8 @@ On agy:
   the resumed turn gets what is left of it.
 - An `AGY_ERROR` line on agy's standard error stops the session, even beside an answer.
 
+## The codex engine
+
 The codex engine (`engine = "codex"` in `[review]`, `[validate]` or both) runs a session with
 the Codex CLI and a GPT model, on a ChatGPT login. It needs `codex` on `PATH` (or
 `REVALI_CODEX_CMD`), `budget_tokens` above 0 for the role (3000000 is a value to start from,
@@ -583,6 +714,8 @@ as on agy), and one login of its own:
 
     mkdir -p ~/.revali/codex && CODEX_HOME=~/.revali/codex codex login      # Linux, macOS
 
+### Its models
+
 `[engines.codex] tiers` (default `["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol",
 "gpt-6.3-astra"]`, weakest first) follows OpenAI's own order, and every tier runs at effort
 `high`. In revali's comparison ([docs/model-comparison.md](model-comparison.md))
@@ -590,6 +723,8 @@ as on agy), and one login of its own:
 Reviewers, and graded 2.0 and 2.6 findings per review too high, against 0.1 to 0.2 for Claude.
 `auto` gives a Claude developer a `gpt-6.3-astra` Reviewer and a `gpt-6.2-sol` diagnosis.
 `[engines.codex] helper_prefix` and `[engines.codex] api_key_env` are empty and unused.
+
+### How Codex sessions run
 
 On codex:
 
@@ -627,6 +762,9 @@ On codex:
   While a run is working in the same tree, `revali preflight` leaves the try out and says so.
   They stop too when `codex` or the login is missing, or when Codex does not list the
   session's model at its effort. The run log notes Codex's version.
+
+### Codex's limits
+
 - Where `codex` is a batch file, as npm installs it on Windows, preflight stops on a
   repository, `test_dir`, temporary directory, revali user directory or Codex home whose path
   holds one of `& | < > ^ %`, which cmd.exe would act on.
@@ -639,6 +777,8 @@ On codex:
 - `cache_ttl` has no effect (preflight notes `"5m"`), and there is no fallback model.
 - Checked with codex 0.179.0 on Windows and, the sandbox only, in WSL. Not checked: macOS, and
   a Codex installed on Linux by other means than npm.
+
+## What revali's sessions load
 
 What revali's sessions load: `[review] user_context` and `[review] cache_ttl` apply to every
 session revali starts, the Reviewer, the diagnosis session and
@@ -669,12 +809,17 @@ settings do not apply to revali's sessions, while the project's `.claude/setting
 `.claude/settings.local.json` still do. Put a rule a session must keep there, or set
 `user_context = true`. With `user_context = true` the sessions load what an interactive
 `claude` would, and the settings file is not checked; the user checklist still is.
+
+### `cache_ttl`
+
 `cache_ttl = "5m"`, the default, makes those sessions write the 5-minute prompt cache
 instead of the 1-hour one a subscription uses otherwise (`FORCE_PROMPT_CACHING_5M=1` in the
 session's environment). A cache write at 5 minutes costs less than one at an hour; the
 prompt and the answer are the same, and a session's calls are seconds apart, so they still
 read what they wrote. `cache_ttl = "default"` adds nothing: the engine's own default, or the
 user's environment, decides.
+
+## Required CI checks
 
 Required CI checks: `revali merge` waits until no check of the PR is pending, and a skipped
 check does not hold it. That is too early in a project whose CI skips its tests on a draft PR:
@@ -697,6 +842,8 @@ error. The workflow must run again when the PR is marked ready (`ready_for_revie
 of its `pull_request` trigger, which are `opened`, `synchronize` and `reopened` by default), or
 the check stays skipped until the timeout.
 
+### A job that stands for the others
+
 Do not name a job the workflow also skips on a ready PR (tests that do not run for a change of
 documents only, say): the merge would wait for it until the timeout. Add a last job that depends
 on the others and name that one. It has to run when a job it needs was skipped (`always()`),
@@ -711,6 +858,8 @@ to fail when one failed, and to be skipped itself on a draft, or it would pass t
       - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
 ```
+
+## Release labels
 
 Release labels: `[pr] release_labels`, by default
 `["major", "minor", "patch", "docs", "internal", "skip-changelog"]`, are the PR labels
@@ -735,7 +884,11 @@ names the label inside its parentheses, `ok: <title> (<kind>, <n> AC: <ids>;
 label <name>)`. If change.md is edited after the run to such a
 value, `revali merge` warns and leaves the PR's labels as they are.
 `release_labels = []` turns it off: no label is
-added or removed, and `kind_labels` is not checked. [templates/release.yml](../templates/release.yml) groups the release
+added or removed, and `kind_labels` is not checked.
+
+### Sections of the release notes
+
+[templates/release.yml](../templates/release.yml) groups the release
 notes GitHub generates by these labels ([docs/releasing.md](releasing.md)), and `[pr]
 collapse_headings`, by default `["Internal Changes"]`, names the sections of those notes
 that `revali release` publishes folded into a `<details>` block, closed until a reader
@@ -753,6 +906,8 @@ defaults:
 | `release: internal` | `internal` | Internal Changes, after Other Changes; collapsed by `revali release` |
 | `release: skip-changelog` | `skip-changelog` | left out of the notes |
 | (a PR revali did not open) | none of these | Other Changes |
+
+## README badges
 
 README badges: `revali badges` compares the project with its README and prints what to add
 and what to correct, each with the reason and a line of Markdown to paste. It changes no
@@ -786,6 +941,8 @@ the default branch. The command also works in a repository without a `revali.tom
   [templates/badges.toml](../templates/badges.toml); any other name gets a plain grey badge
   without a link.
 
+## Reserved keys
+
 Reserved keys: defaults.toml carries a few keys this version accepts but
 does not act on. `[project] change_source` only accepts `manual` and
 `[review] strategy` only `prompt` (any other value is a configuration
@@ -794,6 +951,8 @@ manual; `[project] context_files`, `[review] small_max_lines`,
 `[review] security_paths`, `[validate.platform] network` and
 `[validate.platform] check_name` are read and not used, so a configuration
 that sets them stays valid.
+
+## Switching revali off
 
 `REVALI_DISABLE=1` in the environment (any value but empty, `0` or `false`)
 stops `run` (the detached run ends at once with exit 1, which `wait`
