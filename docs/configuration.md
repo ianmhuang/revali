@@ -592,8 +592,8 @@ the project's `.git/revali.toml` (above), and waiting for the reset or `--review
 ([docs/workflow.md](workflow.md)).
 
 The advice rests on a comparison of all the models in every role, made from 2026-12-29 to
-2027-01-01: [docs/model-comparison.md](model-comparison.md) has the tables, the limits and
-which model to set for which role. For the Reviewer it comes to this, with revali's prompts of
+2027-01-01: [docs/model-comparison.md](model-comparison.md) says which model to set for
+which role and links the measurements. For the Reviewer it comes to this, with revali's prompts of
 today and 18 known bugs, three runs each:
 
 | Reviewer | Effort | Known bugs caught, of 54 | Overrated or wrong findings, per review |

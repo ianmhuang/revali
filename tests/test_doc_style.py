@@ -30,9 +30,8 @@ ADVICE = {
 RECORD = {
     "CONVENTIONS.md": {"item": 279},
     "docs/commands.md": {"paragraph": 129},
-    "docs/configuration.md": {"paragraph": 3245, "item": 788, "section": 660, "page": 7775},
+    "docs/configuration.md": {"paragraph": 3245, "item": 788, "section": 659, "page": 7774},
     "docs/files.md": {"paragraph": 191, "cell": 749, "page": 1140},
-    "docs/model-comparison.md": {"paragraph": 24, "item": 58, "section": 20, "page": 1252},
     "docs/overview.md": {"item": 8, "cell": 47, "diagram": 21},
     "docs/releasing.md": {"paragraph": 822, "item": 200, "cell": 24, "section": 397, "page": 1335},
     "docs/sandbox.md": {"paragraph": 1331, "section": 20, "page": 1159},
@@ -49,6 +48,7 @@ def blocks(text):
     Code blocks are left out, and the marker of an item or a quotation is no word."""
     found, words, kind, start, section = [], 0, "", 0, 0
     fence = diagram = None
+    listed = False  # in a list: an indented paragraph belongs to its item
 
     def close():
         nonlocal words, kind
@@ -71,6 +71,7 @@ def blocks(text):
         elif re.match(r"#{1,6} ", line):
             close()
             section += 1
+            listed = False
         elif not bare:
             close()
         elif bare.startswith("|"):
@@ -82,9 +83,9 @@ def blocks(text):
             item = re.match(r"(?:[-*+]|\d+[.)]) ", bare)
             if item:
                 close()
-                kind, start = "item", no
+                kind, start, listed = "item", no, True
             elif not kind:
-                listed = found and found[-1].kind == "item" and found[-1].section == section
+                listed = listed and line.startswith(" ")
                 if line.startswith("    ") and not listed:
                     continue  # indented code
                 kind, start = "paragraph", no
@@ -285,6 +286,15 @@ class TheMeasure(unittest.TestCase):
     def test_a_marker_is_no_word_and_an_indented_paragraph_is_no_code(self):
         sizes = [(b.kind, b.size) for b in blocks("> a b\n> c\n\n1. > d e\n\n    f g h\n")]
         self.assertEqual(sizes, [("paragraph", 3), ("item", 2), ("paragraph", 3)])
+
+    def test_every_indented_paragraph_of_an_item_counts(self):  # PR #194 round 2 F1
+        text = "- a\n\n    b b\n\n    c c c\n\n"
+        sizes = [(b.kind, b.size) for b in blocks(text + "d\n\n    code code\n")]
+        item = [("item", 1), ("paragraph", 2), ("paragraph", 3)]
+        self.assertEqual(sizes, item + [("paragraph", 1)])
+        sizes = [(b.kind, b.size) for b in blocks(text + "# e\n\n    code code\n")]
+        self.assertEqual(sizes, item)
+        self.assertEqual(self.over(text + "    %s\n" % words(200)), {"paragraph": [(7, 200)]})
 
     def test_a_page_counts_tables_and_no_code(self):
         rows = "| %s |\n" % words(30) * 51

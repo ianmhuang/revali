@@ -123,7 +123,6 @@ class Pages(unittest.TestCase):
         text = read("docs", "model-comparison.md")
         note = re.search(r"^> \[!NOTE\]\n((?:>.*\n)+)", text, re.M)
         self.assertIsNotNone(note)
-        self.assertLess(note.start(), text.index("\n## Suggestions\n"))
         words = " ".join(note.group(1).replace(">", " ").split())
         for part in (
             "2.2.0",
@@ -138,7 +137,7 @@ class Pages(unittest.TestCase):
                 self.assertIn(part, words)
 
     def test_when_fable_is_worth_using(self):  # AC-8
-        section = read("docs", "model-comparison.md").split("\n## When to use Fable\n", 1)[1]
+        section = read("docs", "model-measurements.md").split("\n## When to use Fable\n", 1)[1]
         section = " ".join(section.split("\n## ", 1)[0].split())
         self.assertIn("not measured", section)
         self.assertIn('`[review] model = "fable"`', section)

@@ -138,12 +138,12 @@ step.
 
 - [docs/overview.md](docs/overview.md): what revali does, the roles, the detailed diagram
 - [docs/workflow.md](docs/workflow.md): installing revali at a release tag, project setup, the
-  acceptance criteria, the stages of a run, what happens after each result, several agents on
-  one repository
+  acceptance criteria, the stages of a run and its results, several agents at once
 - [docs/commands.md](docs/commands.md): every command and option
-- [docs/configuration.md](docs/configuration.md): models, engines, platforms, budgets, release
-  labels, and the API key for when the usage limit is hit
-- [docs/model-comparison.md](docs/model-comparison.md): which model suits which role, measured
+- [docs/configuration.md](docs/configuration.md): models, platforms, release labels, API key
+- [docs/model-comparison.md](docs/model-comparison.md): which model suits which role, measured in
+  [docs/model-measurements.md](docs/model-measurements.md) and
+  [docs/model-measurements-more.md](docs/model-measurements-more.md)
 - [docs/sandbox.md](docs/sandbox.md): where the tests run
 - [docs/files.md](docs/files.md): every file revali reads or writes
 - [docs/side-effects.md](docs/side-effects.md): every git and GitHub action revali takes
