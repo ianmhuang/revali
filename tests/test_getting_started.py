@@ -20,6 +20,14 @@ class GettingStarted(unittest.TestCase):
             self.assertRegex(step, r"\n   ```\n   \S")
         self.assertIn("   /revali\n", steps[-1])
 
+    def test_what_a_newcomer_has_to_know_comes_in_time(self):  # PR #197 round 1 F1, F2, F3
+        intro, rest = self.top.split("\n1. ", 1)
+        self.assertIn("type `python3` for `python`", flat(intro))
+        fifth, last = rest.split("\n5. ", 1)[1], rest.split("\n7. ", 1)[1]
+        self.assertIn("`base_branch`", fifth.split("\n6. ", 1)[0])
+        self.assertNotIn("git add -A", rest)
+        self.assertIn("(side-effects.md)", last.split("/revali\n", 1)[0])
+
     def test_another_tool_is_sent_to_its_page(self):  # AC-1
         third, fourth = re.split(r"^[345]\. ", self.top, flags=re.M)[1:3]
         self.assertIn("/.claude/skills/revali", third)

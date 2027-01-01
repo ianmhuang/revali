@@ -278,15 +278,15 @@ also print `tokens without a price: <n>`.
 
 ### When the author tool ends the run
 
-Some author tools end every process a command started once the command returns (agy on
-Windows does; see Installing revali), the detached run with them. `run` has returned by
-then and cannot tell. The branch lock it reserved names a pid that is gone, and the state
-file is missing or was last written before that lock was taken, so `wait` prints
-`error: the run (pid <n>) ended before it recorded anything` with a `hint:` line, removes
-the stale locks and returns 1, instead of `no revali run recorded for this branch` or the
-earlier run's result as this run's; `status` prints the same as a `running: no` line. With
-such a tool, run `revali run --foreground` (as a background command where the tool has
-them) and read its output in place of `wait`'s.
+Some author tools end every process a command started once the command returns ([agy on
+Windows](author-tools.md#agy-on-windows) does), the detached run with them. `run` has
+returned by then and cannot tell. The branch lock it reserved names a pid that is gone,
+and the state file is missing or was last written before that lock was taken, so `wait`
+prints `error: the run (pid <n>) ended before it recorded anything` with a `hint:` line,
+removes the stale locks and returns 1, instead of `no revali run recorded for this
+branch` or the earlier run's result as this run's; `status` prints the same as a
+`running: no` line. With such a tool, run `revali run --foreground` (as a background
+command where the tool has them) and read its output in place of `wait`'s.
 
 ### Stages
 

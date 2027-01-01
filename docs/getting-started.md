@@ -1,7 +1,8 @@
 # Getting started
 
 From nothing to the first review, with Claude Code. agy and Codex differ in steps 3 and 4.
-`<revali dir>` is the directory you clone revali into, as an absolute path.
+`<revali dir>` is the directory you clone revali into, as an absolute path. Where Python 3 is only
+`python3`, type `python3` for `python`.
 
 1. Install what [the README's Requirements](../README.md#requirements) name, log in, and give git
    your name and email if it does not have them:
@@ -39,10 +40,11 @@ From nothing to the first review, with Claude Code. agy and Codex differ in step
 5. Edit the new files, then commit and push them to the base branch:
    - `revali.toml`: the `setup`, `test` and `new_test` commands, and
      `runner = "local"` where there is no WSL ([the runners compared](sandbox.md#in-short))
+   - `revali.toml`: `base_branch`, when your default branch is not `main`
    - `AGENTS.md`: the path of your checkout in place of `<revali dir>`
 
    ```
-   git add -A
+   git add revali.toml CONVENTIONS.md AGENTS.md CLAUDE.md .github/release.yml .gitignore
    git commit -m "Set up revali"
    git push
    ```
@@ -54,7 +56,8 @@ From nothing to the first review, with Claude Code. agy and Codex differ in step
    claude
    ```
 
-7. In that session, ask for the review:
+7. In that session, ask for the review. It pushes your branch, opens a PR and comments on
+   it: read [what revali does to your repository](side-effects.md) first.
 
    ```
    /revali
