@@ -223,7 +223,9 @@ class ClosingKeywords(unittest.TestCase):
             self.assertIsNone(FIX_REF.search(text), text)  # AC-5
 
     def test_the_forms_the_docs_name_all_match(self):
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "side-effects", "comments-issues.md"), "r", encoding="utf-8"
+        ) as fh:
             effects = fh.read()
         forms = re.findall(r"`((?:Fixes|Closes|Resolves) #n)`", effects)
         self.assertGreaterEqual(len(forms), 3, effects[:200])

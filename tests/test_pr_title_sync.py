@@ -215,7 +215,8 @@ class Round1Lows(TitleCase):
 class Docs(TitleCase):
     def test_side_effects(self):  # AC-6
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "docs", "side-effects.md"), encoding="utf-8") as fh:
-            text = " ".join(fh.read().split())
-        self.assertIn("gh pr edit <n> --title", text)
-        self.assertIn("revali merge", text)
+        for page, command in (("run.md", "revali run"), ("merge.md", "revali merge")):
+            with open(os.path.join(here, "docs", "side-effects", page), encoding="utf-8") as fh:
+                text = " ".join(fh.read().split())
+            self.assertIn("gh pr edit <n> --title", text, page)
+            self.assertIn(command, text, page)

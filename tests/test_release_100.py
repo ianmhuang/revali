@@ -243,7 +243,8 @@ class AuditHighAndMedium(Needles):
 
     def test_one_issue_per_failing_platform(self):
         self.assertIn(
-            "at most one `gh issue create` per failing platform", flat("docs", "side-effects.md")
+            "at most one `gh issue create` per failing platform",
+            flat("docs", "side-effects", "comments-issues.md"),
         )
 
     def test_budget_tokens(self):
@@ -300,7 +301,7 @@ class AuditLow(Needles):
     def test_side_effects(self):
         self.assertIn(
             "cost (and the token count, for an engine that reports no price)",
-            flat("docs", "side-effects.md"),
+            flat("docs", "side-effects", "comments-issues.md"),
         )
 
     def test_files(self):

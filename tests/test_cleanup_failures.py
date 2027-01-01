@@ -592,7 +592,7 @@ class Docs(unittest.TestCase):
         self.assertIn("never changes the session's result", text)
 
     def test_side_effects_md(self):
-        text = self.read("side-effects.md")
+        text = self.read("side-effects/merge.md")
         self.assertIn("each failure in the worktree follow-up is reported", text)
 
 

@@ -173,7 +173,7 @@ class OtherDocuments(unittest.TestCase):
         self.assertNotIn("`ok:` line ends with `; label <name>`", text)
 
     def test_side_effects_tag_push(self):
-        text = flat("docs", "side-effects.md")
+        text = flat("docs", "side-effects", "setup-release.md")
         self.assertIn(
             "A tag already on HEAD here is not made again, and is pushed when origin lacks "
             "it; one already on origin on HEAD is neither made nor pushed",

@@ -57,7 +57,7 @@ class Workflow(unittest.TestCase):
     def test_setup_names_the_tool(self):
         setup = flat(h2(raw("docs", "getting-started.md"), "Project setup"))
         self.assertIn("or `codex` (none, since `AGENTS.md`", setup)
-        effects = flat(raw("docs", "side-effects.md"))
+        effects = flat(raw("docs", "side-effects", "setup-release.md"))
         self.assertIn("none with `--author codex`", effects)
 
 

@@ -424,8 +424,8 @@ class Docs(unittest.TestCase):
         self.assertIn("revali init", first.replace("revali.py init", "revali init"))
 
     def test_side_effects_lists_the_files(self):
-        text = self.read("docs", "side-effects.md")
-        item = text[text.index("- on `revali init`") :].split("\n- ")[0]
+        text = self.read("docs", "side-effects", "setup-release.md")
+        item = text[text.index("## `revali init`") :].split("\n## ")[0]
         for name in (
             "revali.toml",
             "CONVENTIONS.md",

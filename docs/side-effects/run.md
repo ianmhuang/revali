@@ -2,7 +2,7 @@
 
 What `revali run` changes outside the Reviewer's test files, grouped by topic. The test files are in
 [docs/side-effects/test-files.md](test-files.md), the comments and issues in
-[docs/side-effects.md](../side-effects.md#comments-on-the-pr).
+[docs/side-effects/comments-issues.md](comments-issues.md).
 
 ## Before the review
 

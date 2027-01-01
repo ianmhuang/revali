@@ -57,10 +57,8 @@ class DocsTests(unittest.TestCase):
         self.assertIn("git worktree remove", text)
 
     def test_merge_bullet_lists_the_worktree_side_effects(self):
-        text = read("docs/side-effects.md")
-        bullet = " ".join(
-            text.split("# What revali does to your repository", 1)[1].split()
-        )  # unwrap lines
+        text = read("docs/side-effects/merge.md")
+        bullet = " ".join(text.split("# What a merge does", 1)[1].split())  # unwrap lines
         for phrase in (
             "`gh pr merge --<method>` without `--delete-branch`",
             "git push origin --delete",

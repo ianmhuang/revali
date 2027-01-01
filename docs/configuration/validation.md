@@ -126,7 +126,8 @@ How many there are:
 
 The numbers are in `state.json` (`issues`), `tests.md`, the PR comment and the `ACTION NEEDED` summary.
 `revali merge` comments on every one a branch commit references with `Fixes #n` or another closing
-keyword ([docs/side-effects.md](../side-effects.md)).
+keyword
+([docs/side-effects/comments-issues.md](../side-effects/comments-issues.md#the-comment-after-the-merge)).
 
 ## Limits and retries in the sandbox
 

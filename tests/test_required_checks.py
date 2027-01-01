@@ -293,7 +293,7 @@ class Documents(unittest.TestCase):
         self.assertIn("always() && !github.event.pull_request.draft", text)
 
     def test_side_effects(self):
-        text = flat("docs", "side-effects.md")
+        text = flat("docs", "side-effects", "merge.md")
         self.assertIn("`[merge] required_checks`", text)
         self.assertIn("tried once more", text)
 

@@ -141,11 +141,11 @@ class SideEffects(unittest.TestCase):
         self.assertIn(
             "`Resolves #n`, or another form of those keywords (`fix`, `fixed`, `close`, `closed`, "
             "`resolve`, `resolved`, in any case) followed by `#n`",
-            flat("docs", "side-effects.md"),
+            flat("docs", "side-effects", "comments-issues.md"),
         )
 
     def test_ci_wait_is_conditional(self):
-        text = flat("docs", "side-effects.md")
+        text = flat("docs", "side-effects", "merge.md")
         self.assertIn("with `[merge] wait_for_checks` (the default), waits for CI checks", text)
         self.assertIn("up to `[merge] checks_timeout_min` (30)", text)
         self.assertIn("failed or cancelled checks end the merge with exit 2", text)

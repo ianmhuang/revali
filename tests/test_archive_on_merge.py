@@ -242,7 +242,7 @@ class DocsAndPrompt(unittest.TestCase):
         self.assertNotIn("when the merge removes it", files)
         self.assertIn("archive_dir", read(os.path.join(ROOT, "docs", "configuration", "review.md")))
         self.assertIn("archive_dir", read(os.path.join(ROOT, "templates", "user-config.toml")))
-        side = read(os.path.join(ROOT, "docs", "side-effects.md"))
+        side = read(os.path.join(ROOT, "docs", "side-effects", "merge.md"))
         self.assertIn("archive_dir", side)
         self.assertNotIn("deletion of the branch's state directory", side)
         defaults = read(os.path.join(ROOT, "defaults.toml"))

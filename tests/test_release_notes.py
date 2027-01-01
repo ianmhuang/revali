@@ -349,7 +349,7 @@ class Files(unittest.TestCase):
         self.assertIn("| `release: internal` | `internal` |", config)
         self.assertIn("collapse_headings", config)
         self.assertIn("the exact title of a release.yml category", config)  # round 1 F3
-        self.assertIn("releases/generate-notes", flat("docs", "side-effects.md"))
+        self.assertIn("releases/generate-notes", flat("docs", "side-effects", "setup-release.md"))
         self.assertIn("collapse_headings", read("defaults.toml"))
         self.assertIn("collapse_headings", read("templates", "revali.toml"))
 

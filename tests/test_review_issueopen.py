@@ -360,7 +360,9 @@ class Configuration(IssueCase):
         for key in ("issue_on", "issue_assignee", "issue_template"):
             self.assertIn(key, template, key)
             self.assertIn(key, configuration, key)
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "side-effects", "comments-issues.md"), "r", encoding="utf-8"
+        ) as fh:
             effects = fh.read()
         self.assertIn("gh issue create", effects)
         self.assertIn("gh issue comment", effects)
