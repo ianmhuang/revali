@@ -151,10 +151,10 @@ reviewer's tests have to pass:
   (`revali preflight` and `run --dry-run` print it and do not run it).
 - After the reviewer writes its tests the same line runs again, and a failure sends the reviewer back,
   once per round whatever the reason, so a failure on the attempt after that bounce ends the run
-  ([docs/side-effects.md](../side-effects.md)).
+  ([docs/side-effects/run.md](../side-effects/run.md#the-lint-line)).
 - Whenever the line runs over the reviewer's tests, its new files are intent-to-add (`git add -N`), so
   `git ls-files` lists them and a line that checks only tracked files sees them; they are untracked
-  again afterwards ([docs/side-effects.md](../side-effects.md)).
+  again afterwards ([docs/side-effects/run.md](../side-effects/run.md#the-lint-line)).
 - Empty, the default, means that nothing checks formatting or style, for your diff or for the
   reviewer's files; preflight prints a note when that is so.
 

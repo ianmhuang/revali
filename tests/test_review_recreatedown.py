@@ -6,7 +6,7 @@ restored and the reviewer sent back once, the state drops the path and the log n
 path and the commit that re-added it, once. An author edit keeps the owner; a file the
 reviewer re-creates after the author deleted it is the reviewer's again. After a rewrite,
 the recovery line names the trailer commits none of whose files survive, also when other
-trailer commits still have files. `docs/side-effects.md` states the rule.
+trailer commits still have files. `docs/side-effects/test-files.md` states the rule.
 
 Round 2: replacing the content in a single commit is a modification to git and keeps the
 owner, as the docs now say; a state that kept its files but lost its commits gets the
@@ -150,7 +150,7 @@ class OwnershipFollowsTheNewestAdd(ro.RewriteCase):
 
     def test_replacing_the_content_in_one_commit_keeps_the_owner(self):  # AC-2, round 1 F1
         """Delete and re-create inside one commit is a modification to git: the file stays
-        the reviewer's, which is what docs/side-effects.md now says."""
+        the reviewer's, which is what docs/side-effects/test-files.md now says."""
         self.first_round()
         os.remove(os.path.join(self.repo, FILE))
         self.write(FILE, MINE)
@@ -391,11 +391,12 @@ class NewestAddLookedUpOncePerPath(ro.RewriteCase):
 
 class SideEffectsStateTheRule(unittest.TestCase):
     def test_the_ownership_sentence_covers_delete_and_recreate(self):  # AC-7
-        path = os.path.join(os.path.dirname(HERE), "docs", "side-effects.md")
+        path = os.path.join(os.path.dirname(HERE), "docs", "side-effects", "test-files.md")
         with open(path, "r", encoding="utf-8") as fh:
             text = fh.read()
-        bullets = [b for b in text.split("\n- ") if "Revali-Round" in b and "test_dir" in b]
-        self.assertTrue(bullets, "the trailer bullet is missing from docs/side-effects.md")
+        bullets = [b for b in text.split("\n### ") if b.startswith("Whose a file is\n")]
+        bullets = [b for b in bullets if "Revali-Round" in b and "test_dir" in b]
+        self.assertTrue(bullets, "the trailer bullet is missing from test-files.md")
         bullet = bullets[0]
         self.assertIn("added a path", bullet)
         self.assertIn("re-create", bullet)

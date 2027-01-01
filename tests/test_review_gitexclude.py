@@ -1,6 +1,6 @@
 """Review of fix/respect-git-exclude: the PR stage asks git whether the state directory is
 already ignored before it touches .gitignore (AC-1), still appends the line and commits it when
-nothing ignores the directory (AC-2), and docs/side-effects.md states the rule (AC-3).
+nothing ignores the directory (AC-2), and docs/side-effects/run.md states the rule (AC-3).
 Pipeline runs use the fake gh, fake claude, and fake runner from tests.helpers; only git is real.
 The machine's own excludes are kept out of the decision by pointing `core.excludesFile` at a
 file the test controls (a local setting overrides the global one and the XDG default)."""
@@ -135,10 +135,12 @@ class StateDirNotIgnored(GitExcludeCase):
 
 
 class SideEffectsDoc(unittest.TestCase):
-    """AC-3: docs/side-effects.md states the rule and names .git/info/exclude."""
+    """AC-3: docs/side-effects/run.md states the rule and names .git/info/exclude."""
 
     def setUp(self):
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "side-effects", "run.md"), "r", encoding="utf-8"
+        ) as fh:
             self.text = fh.read()
 
     def gitignore_bullet(self):

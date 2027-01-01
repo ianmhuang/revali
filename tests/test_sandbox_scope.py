@@ -471,7 +471,7 @@ class ReadmeTests(unittest.TestCase):
             text = fh.read()
         self.assertIn("<repo>/<branch>/<label>", text)
         self.assertNotIn("sandbox/<repo>/<label>", text)
-        with open(os.path.join(ROOT, "docs", "side-effects.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "side-effects", "run.md"), encoding="utf-8") as fh:
             self.assertIn("`merge` holds", fh.read())
 
 

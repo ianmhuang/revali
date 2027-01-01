@@ -239,7 +239,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_the_promises(self):  # AC-7
-        side = self.flat("side-effects.md")
+        side = self.flat("side-effects.md") + self.flat("side-effects/run.md")
         for phrase in (
             "A failure of either, a `gh` that times out or cannot be started included, is a "
             "warning in the log and the run goes on",

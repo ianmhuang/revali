@@ -316,8 +316,8 @@ class Docs(unittest.TestCase):
         conf = read_repo_file("docs/configuration/validation.md")
         self.assertIn("`[project] format`", conf)  # AC-6
         self.assertIn("{files}", conf.split("`[project] format`")[1].split("\n\n")[0])
-        side = read_repo_file("docs/side-effects.md")
-        self.assertEqual(len([b for b in side.split("\n- ") if "`[project] format`" in b]), 1)
+        side = read_repo_file("docs/side-effects/run.md")
+        self.assertEqual(len([b for b in side.split("\n### ") if "`[project] format`" in b]), 1)
         template = [
             line
             for line in read_repo_file("templates/revali.toml").splitlines()

@@ -307,7 +307,7 @@ class HelpAndReadme(unittest.TestCase):
         self.assertTrue(
             any(line.startswith("| `tree.lock`") for line in files.splitlines()), "no tree.lock row"
         )
-        effects = doc("side-effects.md")
+        effects = doc("side-effects/run.md")
         self.assertIn("tree.lock", effects)
         self.assertIn("HEAD", effects)  # the mid-run check
         usage = section(doc("workflow.md"), "Running")

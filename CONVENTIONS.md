@@ -73,7 +73,7 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
   `templates/` when a key is involved), in the same change. Which changes to them make a
   release major is in [docs/releasing.md](docs/releasing.md#making-a-release), step 3.
 - Every git or GitHub side effect the tool performs is listed in
-  [docs/side-effects.md](docs/side-effects.md).
+  [docs/side-effects.md](docs/side-effects.md) or on a page under `docs/side-effects/` it leads to.
 
 ## Writing documents
 These are the rules of [skill/writing-documents.md](skill/writing-documents.md), which every project

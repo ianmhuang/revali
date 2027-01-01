@@ -132,8 +132,8 @@ class Docs(unittest.TestCase):
         self.assertIn("differ from HEAD", line[0])
 
     def test_side_effects_md(self):
-        text = self.text("side-effects.md")
-        bullet = text.split("runs `[project] format` on the host", 1)[1].split(" - ", 1)[0]
+        text = self.text("side-effects/run.md")
+        bullet = text.split("runs `[project] format` on the host", 1)[1].split(" ### ", 1)[0]
         self.assertNotIn("the test files the reviewer wrote in each attempt", bullet)
         for word in ("`test_dir`", "HEAD", 'tests = "archive"', "placed back"):
             self.assertIn(word, bullet)

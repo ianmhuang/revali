@@ -1,5 +1,5 @@
-"""docs/configuration-keys: the configuration page in parts. docs/configuration/keys.md has every
-key of defaults.toml with its default (AC-3), the sections that moved are still found at their old
+"""The configuration and side effects pages in parts. docs/configuration/keys.md has every key of
+defaults.toml with its default (AC-3), the sections that moved are still found at their old
 addresses (AC-4), and a directory under docs/ is listed on the page of its name (AC-5)."""
 
 import glob
@@ -52,6 +52,26 @@ MOVED = (
     "Release labels",
     "README badges",
     "Document length",
+)
+
+SIDE_EFFECTS = (
+    "Before the review",
+    "Pushing and the draft PR",
+    "Title, labels and format",
+    "The Reviewer's test files",
+    "Comments on the PR",
+    "Issues for bugs the base already had",
+    "Merging",
+    "Archiving",
+    "Badges, setup and releases",
+    "Cleaning up after an unfinished review",
+)
+SIDE_EFFECTS_MOVED = (
+    "Before the review",
+    "Pushing and the draft PR",
+    "Title, labels and format",
+    "The Reviewer's test files",
+    "Cleaning up after an unfinished review",
 )
 
 
@@ -146,14 +166,18 @@ class Keys(unittest.TestCase):
 
 class Places(unittest.TestCase):
     def test_the_old_addresses_still_lead_somewhere(self):  # AC-4
-        text = read("docs/configuration.md")
-        titles = [t for _, level, t in headings(text) if level == 2]
-        self.assertEqual([t for t in OLD_SECTIONS if t not in titles], [])
-        for title in MOVED:
-            part = text.split("\n## %s\n" % title, 1)[1].split("\n## ", 1)[0]
-            self.assertLess(len(part.split()), 40)
-            page, anchor = re.search(r"\]\((configuration/[\w-]+\.md)#([\w-]+)\)", part).groups()
-            self.assertIn(anchor, anchors(headings(read("docs/" + page))))
+        for name, sections, moved in (
+            ("configuration", OLD_SECTIONS, MOVED),
+            ("side-effects", SIDE_EFFECTS, SIDE_EFFECTS_MOVED),
+        ):
+            text = read("docs/%s.md" % name)
+            titles = [t for _, level, t in headings(text) if level == 2]
+            self.assertEqual([t for t in sections if t not in titles], [])
+            for title in moved:
+                part = text.split("\n## %s\n" % title, 1)[1].split("\n## ", 1)[0]
+                self.assertLess(len(part.split()), 40)
+                link = re.search(r"\]\((%s/[\w-]+\.md)#([\w-]+)\)" % name, part)
+                self.assertIn(link.group(2), anchors(headings(read("docs/" + link.group(1)))))
 
     def test_a_directory_is_listed_on_the_page_of_its_name(self):  # AC-5
         pages = glob.glob(os.path.join(ROOT, "docs", "*", "**", "*.md"), recursive=True)
