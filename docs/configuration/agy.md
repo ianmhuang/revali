@@ -166,7 +166,7 @@ The prompt goes to agy on standard input, so the command line does not bound its
   for that model
 - a model is written with its effort in the id (`gemini-4-neon-xhigh`): write `gemini-4-neon` and set the
   role's `effort`, which revali passes as `--effort`
-- a model agy lists without effort levels (`gemini-pro-orchestrator`) has a level set: it runs with
+- a model agy lists without effort levels (`gemini-pro-orchestrator`) has a level set: set the role's
   `effort = ""`, which passes no `--effort`
 
 Preflight notes that `cache_ttl = "5m"` has no effect, and that agy has no fallback model: a diagnosis

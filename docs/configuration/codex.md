@@ -32,7 +32,8 @@ In revali's comparison ([docs/model-measurements.md](../model-measurements.md#re
 |---|---|---|
 | `gpt-6.3-astra` | 49 | 2.0 |
 | `gpt-6.2-sol` | 47 | 2.6 |
-| the Claude Reviewers | 46 and 50 | 0.1 to 0.2 |
+| `claude-opus-5-6` | 50 | 0.11 |
+| `claude-fable-5-2` | 46 | 0.22 |
 
 `[engines.codex] helper_prefix` and `[engines.codex] api_key_env` are empty and unused.
 
