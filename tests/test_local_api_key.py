@@ -326,6 +326,7 @@ class Docs(unittest.TestCase):
     def test_every_document_that_names_the_key_names_the_file(self):
         for parts in (
             ("docs", "overview.md"),
+            ("docs", "configuration.md"),
             ("docs", "configuration", "api-key.md"),
             ("docs", "workflow.md"),
             ("docs", "files.md"),

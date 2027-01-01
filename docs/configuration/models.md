@@ -105,8 +105,8 @@ instead).
 | `0` | no cap in tokens | error, since nothing else would hold the sessions |
 | negative | error | error |
 
-`run`, `preflight` and `run --dry-run` stop with exit 1 on such an error, naming the role, the key and
-the engine.
+`run`, `preflight` and `run --dry-run` stop with exit 1 on such an error, naming the key
+(`review.budget_tokens`, say) and, unless the value is negative, the engine.
 
 The tools: [tools/review_bench.py](../../tools/review_bench.py) holds such cases to `--budget-tokens`
 ([bench/README.md](../../bench/README.md)). [tools/doc_audit.py](../../tools/doc_audit.py) has a dollar
@@ -141,13 +141,14 @@ diagnosis session and [tools/doc_audit.py](../../tools/doc_audit.py)'s auditor a
 |---|---|---|
 | the project's `CLAUDE.md`, `.claude/settings.json` and `.claude/settings.local.json` | yes | yes |
 | your `~/.claude/CLAUDE.md` and `~/.claude/settings.json`, or the same files under `CLAUDE_CONFIG_DIR` | no: `claude` runs with `--setting-sources project,local` | yes, as an interactive `claude` would |
-| your review rules, `checklist` in `~/.revali/config.toml` | yes, revali puts them in the prompt | yes |
 
-Your own files are instructions for your own sessions. Skipping the settings file also drops what else
-it holds: user-level `permissions` rules (a `deny` such as `Read(~/.ssh/**)`), `hooks` and `sandbox`
-settings do not apply to revali's sessions. Put a rule a session must keep in the project's settings, or
-set `user_context = true`. A subscription login made with `claude /login` is not a setting and keeps
-working.
+Your own files are instructions for your own sessions. Your review rules reach the Reviewer, and only it, in
+another way: revali puts the `checklist` of `~/.revali/config.toml` in its prompt, whatever the key says.
+
+Skipping the settings file also drops what else it holds: user-level `permissions` rules (a `deny` such
+as `Read(~/.ssh/**)`), `hooks` and `sandbox` settings do not apply to revali's sessions. Put a rule a
+session must keep in the project's settings, or set `user_context = true`. A subscription login made with
+`claude /login` is not a setting and keeps working.
 
 ### What is checked first
 
@@ -162,6 +163,8 @@ working.
 |---|---|
 | top level | `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `forceLoginGatewayUrl`, `modelOverrides` |
 | an `env` entry | `ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_CLIENT_*`, `AWS_BEARER_TOKEN_BEDROCK` |
+
+Set `user_context = true` to keep such settings; the file is then not checked.
 
 A settings file that cannot be read or parsed, or whose content is not a JSON object, is not checked,
 and the run says so in a `note:` line.
