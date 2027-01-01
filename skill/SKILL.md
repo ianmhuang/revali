@@ -292,11 +292,12 @@ Merge without asking only when all of these hold:
   exits 1 at the timeout), so look yourself: a skipped check is fine only when
   the project's workflow skips it on purpose for this kind of change.
   Otherwise it is stop 6.
-- The one exception is a job that never got a machine (cancelled, without a step):
-  `revali merge` starts it again and waits. When the merge goes on without that
-  check, name the check in your report.
 - No finding is left unanswered.
 - No acceptance criterion is marked unverified.
+
+One kind of check may be without `pass`: a job that never got a machine (cancelled,
+without a step). `revali merge` starts it again and waits. When the merge goes on
+without that check, name the check in your report.
 
 Fix low findings in the same PR and run again, unless revali printed a `hint:`
 line. At the one about the last fix, stop (5). At the one about conventions, answer
