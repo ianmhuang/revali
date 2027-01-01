@@ -9,12 +9,12 @@ committed with the last such commit.
 
 | The edit | What preflight says |
 |---|---|
-| only comments, docstrings, formatting, imports, or names changed one to one; a test, a function or a constant added beside the old ones | `no approval needed` |
+| only comments, docstrings, formatting, imports, or names changed one to one over the file, to a name it did not have; a test, a function or a constant added beside the old ones | `no approval needed` |
 | an assertion changed, added, removed or moved, also in a later line of it; inside one, only the file's own names may be renamed | `ask the user` |
 | a test removed or renamed, or the file deleted | `ask the user` |
 | a skip or an expected failure added | `ask the user` |
 | a string, a number or another literal changed, as an assertion may compare with it | `ask the user` |
-| other code changed, such as `setUp` or a statement of a test | `ask the user` |
+| other code changed, such as `setUp`, a statement of a test, a call of another known function, or the name of a fixture that the file does not define | `ask the user` |
 | a file that is not Python, or that cannot be read as Python | `ask the user` |
 
 Only the files as they are count, not who would be right: an edit that corrects a wrong test is asked about too.

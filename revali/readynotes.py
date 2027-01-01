@@ -9,6 +9,7 @@ from collections import Counter
 from typing import Dict, List, Sequence
 
 from revali import gitops
+from revali.procs import ProcError
 
 SUPPRESSION = re.compile(
     r"(#|//|/\*|--|<!--)\s*(noqa\b|type:\s*ignore|pyright:\s*ignore|pylint:\s*disable"
@@ -59,8 +60,11 @@ def uncovered(data: dict, ac_ids: Sequence[str]) -> List[str]:
     return ["%s: %s" % (", ".join(acs), why) for why, acs in by_reason.items()]
 
 
-def _count(lines: Sequence[str], pattern: re.Pattern) -> Counter:
-    return Counter(line.strip() for line in lines if pattern.search(line))
+def _counts(line: str, pattern: re.Pattern) -> bool:
+    """Whether a line holds the pattern outside a string, and not in an import."""
+    if re.match(r"\s*(from|import)\s", line):
+        return pattern is SUPPRESSION and bool(pattern.search(line))
+    return bool(pattern.search(re.sub(r"'[^']*'|\"[^\"]*\"", "''", line)))
 
 
 def added(diff: str) -> List[str]:
@@ -77,8 +81,8 @@ def added(diff: str) -> List[str]:
             if gitops.matches_any(path.rsplit("/", 1)[-1].rstrip('"'), list(PROSE)):
                 continue
             for pattern, (plus, minus) in found.items():
-                side = plus if line[0] == "+" else minus
-                side.update(_count([line[1:]], pattern))
+                if _counts(line[1:], pattern):
+                    (plus if line[0] == "+" else minus)[line[1:].strip()] += 1
     out = []
     for pattern, word in ((SKIP, "skip"), (SUPPRESSION, "lint suppression")):
         count = sum((found[pattern][0] - found[pattern][1]).values())
@@ -142,10 +146,11 @@ def lines(data: dict, ac_ids: Sequence[str], base: str, cwd: str) -> List[str]:
     if left:
         out += ["acceptance criteria no test covers:"] + ["  - " + line for line in left]
     try:
-        diff = gitops.git_ok(["diff", "-M", "--no-color", "%s...HEAD" % base], cwd).stdout
-        more, files = added(diff), configuration(base, cwd)
-    except gitops.GitError as exc:  # the branch is ready all the same
-        return out + ["could not read what the branch changes: %s" % exc]
+        more = added(gitops.diff_text(base, "HEAD", cwd))
+        files = configuration(base, cwd)
+    except (gitops.GitError, ProcError) as exc:  # the branch is ready all the same
+        why = gitops.first_line(str(exc))
+        return out + ["what the branch changes was not read this time: %s" % why]
     if more:
         out.append("added by the branch: " + ", ".join(more))
     if files:

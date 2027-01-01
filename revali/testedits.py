@@ -5,6 +5,7 @@ asks the user. Python only, compared as syntax trees."""
 import ast
 import builtins
 import re
+import unittest
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 from revali import gitops
@@ -13,9 +14,12 @@ Defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 Functions = (ast.FunctionDef, ast.AsyncFunctionDef)
 Imports = (ast.Import, ast.ImportFrom)
 _CHECK = re.compile(r"^_*(assert|fail$|fail[A-Z_]|raises$|warns$)")
-_SKIP = re.compile(r"^([sS]kip(If|Unless|Test)?|importorskip|xfail|expectedFailure)$")
+_SKIP = re.compile(r"^([sS]kip([iI]f|Unless|Test)?|importorskip|xfail|expectedFailure)$")
 # a new function of one of these names, or a new method unittest knows, runs around old tests
-_HOOK = re.compile(r"^(setup|teardown|setUp|tearDown|load_tests|pytest|__)")
+_HOOK = re.compile(
+    r"^(setup|teardown|setUp|tearDown|load_tests$|pytest|__|maxDiff$|longMessage$|failureException$)"
+)
+_TESTCASE = frozenset(dir(unittest.TestCase))
 _BUILTINS = frozenset(dir(builtins))
 _SELF = ("self", "cls")
 _FIELDS_OF_NAMES = {  # node -> its fields that hold a name as plain text
@@ -105,7 +109,13 @@ class _File:
         _Strip().visit(self.tree)
         self.bound = _bound(self.tree) | self.imported
         self.attributes = _own_attributes(self.tree)
-        self.used = {n.id for n in ast.walk(self.tree) if isinstance(n, ast.Name)}
+        nodes = list(ast.walk(self.tree))
+        self.used = {n.id for n in nodes if isinstance(n, ast.Name)}
+        self.names = self.bound | self.used
+        self.all_attributes = self.attributes | {
+            n.attr for n in nodes if isinstance(n, ast.Attribute)
+        }
+        self.keywords = {n.arg for n in nodes if isinstance(n, ast.keyword) and n.arg}
         self.checkers = {
             n.name
             for n in ast.walk(self.tree)
@@ -160,7 +170,8 @@ def _assertions(node: ast.AST, checkers) -> Iterator[ast.AST]:
 
 
 class _Names:
-    """Which name became which: one to one, and a name both versions bind stays itself."""
+    """Which name became which. A rename is one to one, and neither the old name is still in
+    the new version nor the new one already in the old: otherwise it is another known name."""
 
     def __init__(self, old: Set[str], new: Set[str]):
         self.old, self.new = old, new
@@ -168,9 +179,7 @@ class _Names:
         self.back: Dict[str, str] = {}
 
     def same(self, old: str, new: str) -> bool:
-        if old != new and (
-            old in self.new or new in self.old or old not in self.old or new not in self.new
-        ):
+        if old != new and (old in self.new or new in self.old):
             return False
         return self.to.setdefault(old, new) == new and self.back.setdefault(new, old) == old
 
@@ -178,30 +187,44 @@ class _Names:
 class _Compare:
     def __init__(self, old: _File, new: _File):
         self.old, self.new = old, new
-        self.globals = _Names(old.bound, new.bound)
-        self.attributes = _Names(old.attributes, new.attributes)
+        self.globals = _Names(old.names, new.names)
+        self.attributes = _Names(old.all_attributes, new.all_attributes)
+        self.keywords = _Names(old.keywords, new.keywords)
         self.locals: List[_Names] = []
 
     def name(self, old: str, new: str, checked: bool) -> bool:
+        if old != new and (_HOOK.match(old) or _HOOK.match(new) or {old, new} & _BUILTINS):
+            return False
         for scope in reversed(self.locals):
             if old in scope.old or new in scope.new:
-                return scope.same(old, new)
-        free = not checked and all(
-            n in f.imported or not (n in f.bound or n in _BUILTINS)
-            for n, f in ((old, self.old), (new, self.new))
-        )
-        return free or self.globals.same(old, new)
+                return old in scope.old and new in scope.new and scope.same(old, new)
+        # in an assertion a name the file does not define may not become another
+        known = old == new or not checked or (old in self.old.bound and new in self.new.bound)
+        return known and self.globals.same(old, new)
 
     def attribute(self, old: ast.Attribute, new: ast.Attribute, checked: bool) -> bool:
         if old.attr == new.attr:
-            return True
+            return self.attributes.same(old.attr, new.attr)
         if any(r.search(n.attr) for r in (_CHECK, _SKIP) for n in (old, new)):
             return False
-        if _of_self(old) and _of_self(new):
-            own = old.attr in self.old.attributes or new.attr in self.new.attributes
-            if own or checked:  # an inherited one may not become another in an assertion
-                return self.attributes.same(old.attr, new.attr)
-        return not checked
+        own = _of_self(old) and _of_self(new)
+        if own and (_hook(old.attr) or _hook(new.attr)):
+            return False
+        if checked and not (
+            own and old.attr in self.old.attributes and new.attr in self.new.attributes
+        ):
+            return False
+        return self.attributes.same(old.attr, new.attr)
+
+    def parameters(self, old: ast.AST, new: ast.AST) -> bool:
+        """pytest hands a test or a fixture what its parameters are called: such a name changes
+        only with the file's own fixture."""
+        if not (_is_test(old) or _fixture(old)):
+            return True
+        names = [[a.arg for a in ast.walk(n.args) if isinstance(a, ast.arg)] for n in (old, new)]
+        return len(names[0]) == len(names[1]) and all(
+            a == b or self.globals.to.get(a) == b for a, b in zip(*names, strict=True)
+        )
 
     def scope(self, old: ast.AST, new: ast.AST, checked: bool) -> bool:
         """A function or lambda: its parameters and assignments are names of its own."""
@@ -234,18 +257,33 @@ class _Compare:
             return self.attribute(old, new, checked) and self.same(old.value, new.value, checked)
         if isinstance(old, ast.keyword):
             named = old.arg == new.arg or (not checked and bool(old.arg and new.arg))
-            return named and self.same(old.value, new.value, checked)
+            return (
+                named
+                and self.keywords.same(old.arg or "", new.arg or "")
+                and self.same(old.value, new.value, checked)
+            )
         if isinstance(old, Defs) and not self.name(old.name, new.name, False):
             return False
         if isinstance(old, Functions + (ast.Lambda,)):
+            if isinstance(old, Functions) and not self.parameters(old, new):
+                return False
             return self.scope(old, new, checked)
+        if isinstance(old, ast.Call) and _tail(old.func) == "dict":  # its keywords are data
+            if [k.arg for k in old.keywords] != [k.arg for k in new.keywords]:
+                return False
         return self.fields(old, new, checked)
 
     def qualified(self, old: ast.AST, new: ast.AST) -> bool:
-        """An imported name that is now read from its module, or the other way round."""
-        return all(
-            isinstance(n.ctx, ast.Load) and _root(n) in f.imported and not _CHECK.match(_tail(n))
-            for n, f in ((old, self.old), (new, self.new))
+        """An imported name that is now read from a module imported for it, or the other way
+        round: the last name stays, and what it was read from is gone from the new version."""
+        roots = _root(old), _root(new)
+        return (
+            _tail(old) == _tail(new)
+            and all(isinstance(n.ctx, ast.Load) for n in (old, new))
+            and roots[0] in self.old.imported
+            and roots[1] in self.new.imported
+            and roots[0] not in self.new.names
+            and roots[1] not in self.old.names
         )
 
     def fields(self, old: ast.AST, new: ast.AST, checked: bool) -> bool:
@@ -305,28 +343,45 @@ def _literals(node: ast.AST) -> List[str]:
     return [repr(n.value) for n in ast.walk(node) if isinstance(n, ast.Constant)]
 
 
+def _hook(name: str) -> bool:
+    """A method the test framework calls or reads by this name."""
+    return bool(_HOOK.match(name)) or name in _TESTCASE
+
+
+def _definitions(body: list) -> Dict[Tuple[str, int], ast.AST]:
+    """The definitions by name and, for a name defined again (a property and its setter), by
+    which of them it is."""
+    out: Dict[Tuple[str, int], ast.AST] = {}
+    for node in body:
+        if isinstance(node, Defs):
+            out[(node.name, sum(name == node.name for name, _ in out))] = node
+    return out
+
+
 def _body(compare: _Compare, old: list, new: list, prefix: str) -> str:
     """Why the statements of a module or a class differ, or "". Definitions are matched by name,
     wherever they stand; the other statements in their order."""
     where = " in %s" % prefix.rstrip(".") if prefix else ""
-    for name in sorted({n.name for n in new if isinstance(n, Defs)}):
-        count = [sum(isinstance(n, Defs) and n.name == name for n in body) for body in (old, new)]
-        if count[1] > max(count[0], 1):
+    before, now = _definitions(old), _definitions(new)
+    for name, count in now:
+        if count and (name, count) not in before:
             return "code is changed: %s%s is defined more than once" % (prefix, name)
-    now = {n.name: n for n in new if isinstance(n, Defs)}
-    known = {n.name for n in old if isinstance(n, Defs)}
-    added = [n for n in new if isinstance(n, Defs) and n.name not in known]
-    gone = [n for n in old if isinstance(n, Defs) and n.name not in now]
+    added = [n for key, n in now.items() if key not in before]
     renamed = [n for n in added if not _is_test(n)]
-    for node in gone:  # only helpers: a test that is gone was reported before
-        if not renamed or type(renamed[0]) is not type(node):
-            return "code%s is changed: %s is gone" % (where, node.name)
-        after = renamed.pop(0)
-        added.remove(after)
-        now[node.name] = after
+    for key, node in before.items():  # only helpers: a test that is gone was reported before
+        if key in now:
+            continue
+        after = renamed.pop(0) if renamed else None
         names = compare.attributes if prefix else compare.globals
-        if not names.same(node.name, after.name):
+        if (
+            type(after) is not type(node)
+            or _hook(node.name)
+            or _hook(after.name)
+            or not names.same(node.name, after.name)
+        ):
             return "code%s is changed: %s is gone" % (where, node.name)
+        added.remove(after)
+        now[key] = after
     for node in added:
         if prefix and not _is_test(node):
             return "code%s is changed: %s is added" % (where, node.name)
@@ -335,10 +390,8 @@ def _body(compare: _Compare, old: list, new: list, prefix: str) -> str:
         hides = node.name in compare.old.used or node.name in compare.old.bound
         if not prefix and (hides or _HOOK.match(node.name) or _fixture(node)):
             return "code is changed: the new %s can act on the tests that were there" % node.name
-    for node in old:
-        if not isinstance(node, Defs):
-            continue
-        after, inside = now[node.name], prefix + node.name
+    for key, node in before.items():
+        after, inside = now[key], prefix + node.name
         if isinstance(node, ast.ClassDef) and isinstance(after, ast.ClassDef):
             for field in ("bases", "keywords", "decorator_list"):
                 if not compare.same(getattr(node, field), getattr(after, field)):
@@ -346,7 +399,11 @@ def _body(compare: _Compare, old: list, new: list, prefix: str) -> str:
             why = _body(compare, node.body, after.body, inside + ".")
             if why:
                 return why
-        elif type(node) is not type(after) or not compare.scope(node, after, False):
+        elif (
+            type(node) is not type(after)
+            or not compare.parameters(node, after)
+            or not compare.scope(node, after, False)
+        ):
             return _why(compare, node, after, " in " + inside)
     rest = [[n for n in body if not isinstance(n, Defs)] for body in (old, new)]
     if not prefix and len(rest[1]) > len(rest[0]):

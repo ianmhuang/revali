@@ -152,8 +152,10 @@ round begins and comes back there for the archive (docs/files/branch.md). Change
 Last, run `python "<revali dir>/revali.py" preflight`. It starts no review and
 commits and pushes nothing, so it is not running revali in the sense of the rule
 that the user asks for the review. When it passes it may print reminders, at most 10 of
-each kind:
+each kind except the first:
 
+- `edits to an earlier Reviewer's test files`, every such file with `no approval needed` or
+  `ask the user`. "Acting on the result" below says what to do with each.
 - Documents of `[review] doc_roots` that link to a file you changed or name something you
   added or removed, and that you left as they were. Read each one, and update (and commit)
   a statement your change has made stale. The Reviewer gets the full list, with any past the
@@ -231,6 +233,8 @@ Acting on the result:
 - `3` (NEEDS A HUMAN): summarise both sides' reasons to the user and stop.
 - `0`: report "ready to merge" with the summary (tests landing or archived, rounds, cost)
   from the end of `.revali/<branch>/logs/run.log`, or from `revali status`.
+  Pass on what only run.log has: the acceptance criteria no test covers, the skips and lint
+  suppressions the branch adds, and the CI and lint configuration files it changes.
   With a `hint:` line about conventions, see "Convention findings that stay" below.
   With one about the last fix (for an authorized item, stop 5 of the next section comes first),
   answer the low findings it counts in `response-<n>.md` as wontfix

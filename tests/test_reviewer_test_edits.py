@@ -4,7 +4,8 @@ import os
 import unittest
 from unittest import mock
 
-from revali import EXIT_OK, gitops, testedits
+from revali import EXIT_OK, gitops, readynotes, testedits
+from revali.procs import ProcError
 from tests.helpers import ROOT, RepoCase, approve_response, claude_entry, git, run_cli
 
 OLD = '''"""What the calculator does."""
@@ -101,10 +102,6 @@ class Judged(unittest.TestCase):
                 "a class more": OLD + "\n\nclass More(unittest.TestCase):\n" + test,
                 "a function more": OLD + "\n\ndef extra():\n    return 1\n",
                 "a constant more": edit(("LIMIT = 3\n", "LIMIT = 3\nSIZES = (1, 2)\n")),
-                "another call outside the assertions": edit(
-                    ("= total(self", "= calc.total(self"),
-                    ("import add", "import calc\nfrom calc import add"),
-                ),
                 "the tests in another order": OLD[: OLD.index("    def test_sum")]
                 + OLD[OLD.index("    def test_total") :]
                 + "\n"
@@ -156,6 +153,66 @@ class Judged(unittest.TestCase):
         old = old.replace("run()", "m.run()")
         self.assertEqual(testedits.reason(old, old.replace("m.run()", "m.start()")), "")
 
+    def test_a_name_that_becomes_another_known_one(self):
+        """review-1 F1: a rename is one to one over the file, also outside the assertions."""
+        old = (
+            "import fake\nimport calc\nfrom calc import add, total\n\n\ndef test_it():\n"
+            "    got = add(1, 2)\n    more = calc.scale(value=got, factor=more_of)\n"
+            "    page = calc.first.body\n    last = calc.second.text\n"
+            "    data = dict(left=1)\n    assert got and more and page and last and data\n"
+        )
+        for name, before, after in (
+            ("an imported function", "= add(", "= total("),
+            ("another function of the module", "= add(", "= calc.total("),
+            ("the same name of another module", "= add(", "= fake.add("),
+            ("another module", "calc.scale", "fake.scale"),
+            ("keywords swapped", "value=got, factor=", "factor=got, value="),
+            ("an attribute in use", "first.body", "first.text"),
+            ("a builtin", "= add(", "= max("),
+            ("a key", "left=1", "right=1"),
+        ):
+            with self.subTest(name):
+                self.assertNotEqual(testedits.reason(old, old.replace(before, after)), "")
+        for before, after in (("scale", "grow"), ("factor", "times"), (".body", ".content")):
+            with self.subTest(after):
+                self.assertEqual(testedits.reason(old, old.replace(before, after)), "")
+
+    def test_a_hook_is_not_a_helper(self):
+        """review-1 F2"""
+        for hook in ("tearDown", "setUp", "setUpClass", "run"):
+            old = OLD + "\n    def %s(self):\n        self.assertTrue(self.items)\n" % hook
+            old = old.replace("    def setUp(self):\n        self.items = build(2)\n\n", "")
+            with self.subTest(hook):
+                self.assertNotEqual(testedits.reason(old, old.replace(hook, "check_items")), "")
+                self.assertNotEqual(testedits.reason(old.replace(hook, "check_items"), old), "")
+        for hook, other in (
+            ("def setUpModule():\n    pass\n", "def prepare():\n    pass\n"),
+            ("pytestmark = MARKS\n", "marks = MARKS\n"),
+        ):
+            self.assertNotEqual(testedits.reason(OLD + "\n\n" + hook, OLD + "\n\n" + other), "")
+
+    def test_a_parameter_that_names_a_fixture(self):
+        """review-1 F4"""
+        old = (
+            "import pytest\n\n\n@pytest.fixture\ndef strict():\n    return 1\n\n\n"
+            "@pytest.fixture\ndef lenient():\n    return 2\n\n\n"
+            "def test_mode(strict):\n    assert strict\n\n\n"
+            "def test_tmp(tmp_path):\n    assert tmp_path\n"
+        )
+        mode = "def test_mode(strict):\n    assert strict"
+        for before, after in ((mode, mode.replace("strict", "lenient")), ("tmp_path", "tmpdir")):
+            with self.subTest(after):
+                self.assertNotEqual(testedits.reason(old, old.replace(before, after)), "")
+        self.assertEqual(testedits.reason(old, old.replace("strict", "severe")), "")
+
+    def test_a_property_with_its_setter(self):
+        old = (
+            "class Box:\n    @property\n    def size(self):\n        return self.n\n\n"
+            "    @size.setter\n    def size(self, n):\n        self.n = n\n\n\n" + OLD
+        )
+        self.assertEqual(testedits.reason(old, old.replace("# two numbers", "# 1, 2")), "")
+        self.assertNotEqual(testedits.reason(old, old.replace("self.n = n", "self.m = n")), "")
+
     def test_a_checker_of_the_file_is_an_assertion_too(self):
         old = (
             "from h import Base\n\n\ndef fine(r):\n    assert r.ok\n\n\nclass T(Base):\n"
@@ -206,6 +263,7 @@ class Judged(unittest.TestCase):
                 "on a condition": over('@unittest.skipIf(os.name == "nt", "later")'),
                 "expected to fail": over("@unittest.expectedFailure"),
                 "pytest": over("@pytest.mark.xfail"),
+                "pytest, on a condition": over("@pytest.mark.skipif(True, reason='later')"),
                 "in the test": edit(
                     ("        # two numbers\n", '        self.skipTest("later")\n')
                 ),
@@ -334,9 +392,12 @@ class InPreflight(RepoCase):
         self.assertRegex(self.said(), r"  tests/review_a.sh: ask the user: .*not Python")
 
     def test_a_git_failure_stops_nothing(self):
-        with mock.patch.object(gitops, "trailer_commits", side_effect=gitops.GitError("no\nmore")):
-            out = self.said()
-        self.assertIn("edits to an earlier Reviewer's test files: not checked this time: no\n", out)
+        for error in (gitops.GitError("no\nmore"), ProcError("no\nmore")):  # review-1 F5
+            with mock.patch.object(testedits.gitops, "trailer_commits", side_effect=error):
+                out = self.said()
+            self.assertIn(
+                "edits to an earlier Reviewer's test files: not checked this time: no\n", out
+            )
 
 
 class Summary(RepoCase):
@@ -375,6 +436,33 @@ class Summary(RepoCase):
         self.assertIn("no test covers:\n    - AC-2: needs a real board\n", out)
         self.assertNotIn("- AC-1", out)
 
+    def test_a_git_failure_is_one_line(self):
+        """review-1 F5"""
+        for error in (gitops.GitError("no\nmore"), ProcError("no\nmore")):
+            with mock.patch.object(readynotes.gitops, "diff_text", side_effect=error):
+                self.assertEqual(
+                    readynotes.lines({}, [], "origin/main", self.repo),
+                    ["what the branch changes was not read this time: no"],
+                )
+
+    def test_an_external_diff_changes_nothing(self):
+        """review-1 F6"""
+        self.write("src/more.py", "import os  # noqa: F401\n")
+        self.commit_all("more")
+        git(["config", "diff.external", "echo"], self.repo)
+        self.assertIn(
+            "added by the branch: 1 lint suppression",
+            readynotes.lines({}, [], "origin/main", self.repo),
+        )
+
+    def test_words_in_a_string_or_an_import_do_not_count(self):
+        self.write(
+            "src/more.py",
+            "from unittest import SkipTest\nA = '@unittest.skip'\nB = \"x  # noqa\"\n",
+        )
+        self.commit_all("more")
+        self.assertEqual(readynotes.lines({}, [], "origin/main", self.repo), [])
+
     def test_nothing_to_say(self):
         self.write("pyproject.toml", '[project]\nname = "x"\n')
         self.commit_all("more")
@@ -393,6 +481,9 @@ class Texts(unittest.TestCase):
             text = self.read(*path)
             self.assertIn("`no approval needed`", text)
             self.assertIn("`ask the user`", text)
+        skill = self.read("skill", "SKILL.md")  # review-1 F7
+        self.assertIn("edits to an earlier Reviewer's test files", skill)
+        self.assertIn("no test covers", skill)
         self.assertIn("no test covers", self.read("docs", "workflow", "ready.md"))
 
 

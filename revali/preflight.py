@@ -828,7 +828,7 @@ def remind_test_edits(ctx: Context) -> None:
     head = "edits to an earlier Reviewer's test files:"
     try:
         found = testedits.edited(ctx.base_ref, test_pattern_glob(ctx), TRAILER, ctx.repo_root)
-    except gitops.GitError as exc:
+    except (gitops.GitError, ProcError) as exc:
         ctx.say("%s not checked this time: %s" % (head, gitops.first_line(str(exc))))
         return
     if found:
