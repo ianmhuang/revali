@@ -206,7 +206,7 @@ class Docs(unittest.TestCase):
     """AC-5"""
 
     def test_configuration_names_the_windows_rule(self):
-        with open(os.path.join(REPO, "docs", "configuration.md"), encoding="utf-8") as fh:
+        with open(os.path.join(REPO, "docs", "configuration", "agy.md"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertIn("`regex:`", text)
         self.assertIn("whole command line", text)

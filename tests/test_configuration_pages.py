@@ -45,6 +45,8 @@ MOVED = (
     "Models",
     "Credentials in the environment",
     "The API key switch",
+    "The agy engine",
+    "The codex engine",
     "What revali's sessions load",
     "Required CI checks",
     "Release labels",

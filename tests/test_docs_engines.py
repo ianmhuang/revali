@@ -41,7 +41,7 @@ class Ladder(unittest.TestCase):
         self.assertNotIn("first guess", raw("defaults.toml"))
 
     def test_configuration_md(self):
-        text = flat(raw("docs", "configuration.md"))
+        text = flat(raw("docs", "configuration", "agy.md"))
         self.assertIn(
             '`[engines.agy] tiers` (default `["gemini-helium", "gemini-4-carbon", '
             '"gemini-4-neon"]`, weakest first) is its ladder, so `auto` gives the Reviewer of a '
@@ -66,7 +66,7 @@ class Pairing(unittest.TestCase):
     reviews, agy is the fallback"""
 
     def test_the_recommendation(self):
-        text = flat(raw("docs", "configuration.md"))
+        text = flat(raw("docs", "configuration", "agy.md"))
         self.assertIn(
             'Which engine for the Reviewer: keep the default, `engine = "claude"`, whichever tool '
             "the Developer is. agy is the fallback for when Claude is not available: its usage "
@@ -96,10 +96,11 @@ class Pairing(unittest.TestCase):
         )
 
     def test_the_evidence_and_its_limits(self):
-        text = flat(raw("docs", "configuration.md"))
+        text = flat(raw("docs", "configuration", "agy.md"))
         # docs/model-comparison AC-5: the comparison on ten cases gave way to the one on 18
         for part in (
-            "made from 2026-12-29 to 2027-01-01: [docs/model-comparison.md](model-comparison.md)",
+            "made from 2026-12-29 to 2027-01-01: "
+            "[docs/model-comparison.md](../model-comparison.md)",
             "with revali's prompts of today and 18 known bugs, three runs each",
             "| `claude-fable-5-2` | `high` | 46 | 0.22 |",
             "| `gemini-4-neon` | `xhigh` | 45 | 0.19 |",
@@ -123,7 +124,7 @@ class Pairing(unittest.TestCase):
         claude, agy, _ = [c.strip() for c in rows[0].strip("|").split("|")][1:]
         self.assertIn("the default", claude)
         self.assertIn("as the fallback when Claude is not available", agy)
-        self.assertIn("(configuration.md)", agy)
+        self.assertIn("(configuration/agy.md)", agy)
 
     def test_the_bench_readme_says_which_wordings_count(self):
         text = flat(raw("bench", "README.md"))
@@ -145,7 +146,7 @@ class LoginNotVerified(unittest.TestCase):
     """AC-3"""
 
     def test_macos_and_linux_keyrings(self):
-        text = flat(raw("docs", "configuration.md"))
+        text = flat(raw("docs", "configuration", "agy.md"))
         self.assertIn(
             "agy's login has been checked on Windows (the Credential Manager) and on Linux (the "
             "token file) only. On macOS agy may keep it in the Keychain, and on a Linux desktop "
@@ -173,7 +174,10 @@ class Readme(unittest.TestCase):
         self.assertEqual(len(engine), 1, rows)
         self.assertEqual(len(key), 1, rows)
         page = "configuration/api-key.md"
-        self.assertTrue(engine[0].rstrip().endswith("[docs/configuration.md](configuration.md) |"))
+        for name in ("agy", "codex"):
+            self.assertIn(
+                "[docs/configuration/%s.md](configuration/%s.md)" % (name, name), engine[0]
+            )
         self.assertTrue(
             key[0].rstrip().endswith("[docs/%s](%s#the-api-key-switch) |" % (page, page))
         )

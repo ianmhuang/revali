@@ -120,7 +120,7 @@ class Page(unittest.TestCase):
                 self.assertEqual(total(row["By run, of 7"]), int(row["Solved, of 21"]))
 
     def test_the_configuration_page_has_the_same_numbers(self):
-        with open(os.path.join(ROOT, "docs", "configuration.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "configuration", "agy.md"), encoding="utf-8") as fh:
             advice = fh.read().split("The advice rests on", 1)[1]
         here = {
             (r["Model"].split(" ")[0], r["Effort"]): (

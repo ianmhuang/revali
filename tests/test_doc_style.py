@@ -29,8 +29,7 @@ ADVICE = dict(
 RECORD = {
     "CONVENTIONS.md": {"item": 276},
     "docs/commands.md": {"paragraph": 128},
-    "docs/configuration.md": {"paragraph": 409, "item": 747, "page": 2101, "section": 516},
-    "docs/files.md": {"paragraph": 190, "cell": 735, "page": 1120},
+    "docs/files.md": {"paragraph": 190, "cell": 731, "page": 1116},
     "docs/overview.md": {"item": 8, "cell": 46, "diagram": 21},
     "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1321, "section": 389},
     "docs/sandbox.md": {"paragraph": 1317, "page": 1138, "section": 20},

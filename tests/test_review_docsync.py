@@ -26,6 +26,8 @@ KEY_DOCS = (
     "docs/configuration/review.md",
     "docs/configuration/models.md",
     "docs/configuration/api-key.md",
+    "docs/configuration/agy.md",
+    "docs/configuration/codex.md",
     "docs/files.md",
 )
 KEY_TEMPLATES = ("templates/revali.toml", "templates/user-config.toml")

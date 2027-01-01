@@ -78,7 +78,7 @@ GitHub repository with real Reviewer sessions and real WSL and ssh sandboxes (th
   | Codex CLI (`codex`, GPT models) | tried on Windows only | yes; it grades more findings too high than Claude does |
 
   As the Reviewer, agy and Codex also need `budget_tokens`
-  ([docs/configuration.md](docs/configuration.md)). The Reviewer is Opus by default: it caught as many
+  ([docs/configuration/models.md](docs/configuration/models.md#budget_tokens)). The Reviewer is Opus by default: it caught as many
   known bugs as Fable at a third of the price ([docs/model-comparison.md](docs/model-comparison.md)).
 
 - A place to run the tests: WSL on a Windows host (`runner = "wsl"`, the default), another
