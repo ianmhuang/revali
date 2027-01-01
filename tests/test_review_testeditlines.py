@@ -99,6 +99,8 @@ class EditLines(RepoCase):
             "imports": edit("import unittest\n", "import sys\nimport unittest\n"),
             "localname": edit("got", "answer"),
             "newtest": CLASS_STYLE + MORE,
+            # the function has another name everywhere in the file, the old one is gone
+            "callrenamed": edit("add", "plus"),
         }
         ask = {
             "laterline": (edit("            3,\n", "            4,\n"), "assertion"),
@@ -122,8 +124,11 @@ class EditLines(RepoCase):
         cases = {topic: (CLASS_STYLE, new) for topic, new in alone.items()}
         cases.update({topic: (CLASS_STYLE, new) for topic, (new, _) in ask.items()})
         cases["untouched"] = (CLASS_STYLE, CLASS_STYLE)
+        # a fixture of the file renamed together with the parameter that asks for it
+        severe = edit("(strict)", "(severe)", edit("strict.ok", "severe.ok", PYTEST_STYLE))
+        cases["fixturerenamed"] = (PYTEST_STYLE, edit("def strict(", "def severe(", severe))
         said = self.verdicts(cases)
-        for topic in alone:
+        for topic in [*alone, "fixturerenamed"]:
             with self.subTest(topic):
                 self.assertEqual(said.get(topic), ALONE)
         for topic, (_, word) in ask.items():
@@ -137,6 +142,7 @@ class EditLines(RepoCase):
         skipif = new.replace("def", '@pytest.mark.skipif(True, reason="later")\ndef')
         teardown = "\n    def tearDown(self):\n        self.assertEqual(self.items, [1, 2])\n"
         checked = CLASS_STYLE + teardown
+        asks = PYTEST_STYLE + "\n\ndef test_place(tmp_path):\n    assert tmp_path\n"
         cases = {
             # both functions are imported before and after: another one is called, none renamed
             "othercall": (CLASS_STYLE, edit("got = add(1, 2)", "got = total(1, 2)")),
@@ -146,7 +152,10 @@ class EditLines(RepoCase):
             ),
             # unittest no longer calls it, so the assertion in it never runs
             "hookrenamed": (checked, edit("def tearDown", "def check_items", checked)),
-            # a pytest parameter names the fixture the test gets
+            # and a helper nobody called now runs after every test
+            "hookmade": (edit("def tearDown", "def check_items", checked), checked),
+            # a pytest parameter names the fixture the test gets, here one pytest itself has
+            "builtinfixture": (asks, edit("tmp_path", "tmpdir", asks)),
             "otherfixture": (
                 PYTEST_STYLE,
                 edit(
