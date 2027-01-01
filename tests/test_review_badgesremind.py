@@ -82,7 +82,8 @@ class Reminder(RepoCase):
         self.preflight()
 
     def test_skip_holds_for_preflight(self):  # AC-5
-        self.project(badges='check = true\nskip = ["python"]\n')
+        # Antigravity is in no `tools` here: it skips nothing and stops nothing
+        self.project(badges='check = true\nskip = ["python", "Antigravity"]\n')
         out = self.preflight()
         self.assertNotIn(PYTHON, out)
         self.assertIn(RELEASE_IMAGE, out)

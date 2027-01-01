@@ -89,7 +89,9 @@ class Suggestions(BadgesCase):
         self.project(
             readme="![Python](%sbadge/python-3.8-blue)\n![x](%sgone.yml/badge.svg)\n"
             % (SHIELD, ACTIONS),
-            badges='tools = ["Codex"]\nskip = ["python", "test", "codex", "license"]\n',
+            # Antigravity: a tool only another user's configuration names; it stops nothing
+            badges='tools = ["Codex"]\n'
+            'skip = ["python", "test", "codex", "license", "Antigravity"]\n',
         )
         out = self.output()
         self.assertEqual(len(self.pasted(out)), 1, out)
@@ -115,6 +117,15 @@ class Recognised(BadgesCase):
         out = self.output()
         self.assertEqual(self.pasted(out), [], out)
 
+    def test_a_repository_with_coverage_in_its_name(self):  # AC-3, AC-4
+        """The repository's name is in the address of its badges and says nothing about what
+        they show."""
+        self.project(name="pytest-cov")
+        lines = self.pasted(self.output())
+        self.assertEqual(len(lines), 4, lines)
+        self.write("README.md", "# pytest-cov\n\n" + "\n".join(lines) + "\n")
+        self.assertEqual(self.pasted(self.output()), [])
+
     def test_a_workflow_result_is_no_version_badge(self):  # AC-1, AC-4
         """GitHub's own "Create status badge" puts the workflow's name in the alt text, and its
         starter workflow is called "Python package". Neither shows a version."""
@@ -133,10 +144,16 @@ class Contradictions(BadgesCase):
         self.project(
             readme="![License](%sbadge/license-MIT-green)\n" % SHIELD
             + "![Python](%sbadge/python-3.9%%2B-blue)\n" % SHIELD
+            + "![Python](%sbadge/3.8%%2B-blue?logo=python)\n" % SHIELD
             + "![test](%sold.yml/badge.svg)\n" % ACTIONS
         )
         reasons = [ln for ln in self.output().splitlines() if "![" not in ln]
-        for said, fact in (("MIT", "Apache-2.0"), ("3.9", "3.12"), ("old.yml", "not exist")):
+        for said, fact in (
+            ("MIT", "Apache-2.0"),
+            ("3.9", "3.12"),
+            ("3.8", "3.12"),  # the word Python stands in the alt text only
+            ("old.yml", "not exist"),
+        ):
             self.assertTrue([ln for ln in reasons if said in ln and fact in ln], (said, reasons))
 
     def test_a_badge_that_fits_is_not_named(self):  # AC-2, AC-3
