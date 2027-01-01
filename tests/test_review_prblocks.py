@@ -196,6 +196,30 @@ class Backfill(unittest.TestCase):
                 wanted = changedoc.parse(change.replace(REQUEST, ""))
                 self.assertEqual(changedoc.parse(rebuilt).sections, wanted.sections)
 
+    def test_a_section_that_quotes_a_block_comes_back_whole(self):
+        """Round 1, F1: the quote is in a block or above them, and names any of the four."""
+        titles = (
+            "Goal and scope",
+            "Acceptance criteria (13)",
+            "How it was checked",
+            "Review rounds (2), and the header of change.md",
+        )
+        for title in titles:
+            quote = (
+                "```\n<details>\n<summary><b>%s</b></summary>\n\nheld\n</details>\n```\n" % title
+            )
+            for section in (GOAL, ACS, CHECKED, WHAT):
+                with self.subTest(quoted=title, inside=section.split("\n", 1)[0]):
+                    change = SCATTERED.replace(section, section + quote + "\nAfter it.\n\n")
+                    body = text_of(change, rounds=2)
+                    self.assertIn("<summary><b>How it was checked</b></summary>\n\n## How", body)
+                    rebuilt, status = backfill_archive.split_body(body)
+                    self.assertTrue(rebuilt.startswith(FRONT), rebuilt)
+                    wanted = changedoc.parse(change.replace(REQUEST, ""))
+                    self.assertEqual(changedoc.parse(rebuilt).sections, wanted.sections)
+                    self.assertTrue(status.startswith(STATUS), status)
+                    self.assertNotIn("details>", status)
+
 
 if __name__ == "__main__":
     unittest.main()
