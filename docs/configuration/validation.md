@@ -131,8 +131,9 @@ keyword
 
 ## Limits and retries in the sandbox
 
-These are keys of `[validate.platform]` or of one platform's table; more in
-[docs/sandbox/session.md](../sandbox/session.md#limits-on-processes-and-file-size).
+These are keys of `[validate.platform]` or of one platform's table. More on the limit is in
+[docs/sandbox/session.md](../sandbox/session.md#limits-on-processes-and-file-size), on the retries in
+[docs/sandbox/wsl.md](../sandbox/wsl.md#when-wsl-does-not-answer).
 
 | Runner | Keys | What they do |
 |---|---|---|

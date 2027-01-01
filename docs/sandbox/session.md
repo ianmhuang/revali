@@ -1,6 +1,6 @@
 # What happens in the sandbox
 
-Which tests a session runs, what its result counts for, how it can end without one, and what it leaves behind.
+Which tests a session runs, how it can end, and what it leaves behind.
 Where it runs is in [docs/sandbox.md](../sandbox.md).
 
 ## Which tests run
@@ -73,13 +73,13 @@ as unavailable.
 
 | The message | Runner | What happened | Left behind | What to do |
 |---|---|---|---|---|
-| `the sandbox session ended before ... finished` | wsl, ssh | it was stopped from outside: `wsl --shutdown` ran (for any project), the WSL VM or the ssh connection went away, or the script was killed for memory | wsl: the clone | run again |
-| the same, with `nor for any step` | wsl, ssh | the same, or the script cannot write under its logs directory | wsl: the clone, if it was made | look at the two logs it names, run again |
-| `row <n> of the sandbox results is not a complete result` | wsl, ssh | it was stopped while it wrote its last row | wsl: the clone | run again |
-| `the sandbox results file is damaged` | wsl, ssh | a broken row has rows after it, so nothing in the file is trusted | wsl: the clone, if the script was stopped | look at the file it names, run again |
+| `the sandbox session ended before ... finished` | wsl, ssh | it was stopped from outside: `wsl --shutdown` ran (for any project), the WSL VM or the ssh connection went away, or the script was killed for memory | the wsl clone | run again |
+| the same, with `nor for any step` | wsl, ssh | the same, or the script cannot write under its logs directory | the wsl clone, if it was made | read the two logs it names, run again |
+| `row <n> of the sandbox results is not a complete result` | wsl, ssh | it was stopped in its last row | the wsl clone | run again |
+| `the sandbox results file is damaged` | wsl, ssh | a broken row has rows after it, so nothing in it is trusted | the wsl clone, if the script was stopped | read the file it names, run again |
 | `the sandbox results do not match the session's steps` | wsl, ssh | a step is unknown, repeated or out of order | the same | the same |
-| `sandbox clone/checkout failed` | wsl, ssh | git could not make the copy | nothing | look at the `<label>-clone.log` it names |
-| `... did not finish in time` | wsl, ssh | the session as a whole took longer than all its steps may | wsl: the clone | look for what hangs, run again |
+| `sandbox clone/checkout failed` | wsl, ssh | git could not make the copy | nothing | read the `<label>-clone.log` it names |
+| `... did not finish in time` | wsl, ssh | the session took longer than all its steps may | the wsl clone; on ssh [perhaps its directories](ssh.md#when-the-connection-is-lost) | look for what hangs, run again |
 | `wsl could not start the sandbox script`, `the sandbox script on <host> could not start` | wsl, ssh | the script wrote no results file | nothing | see the error it quotes |
 | `wslpath failed for <path>` | wsl | WSL could not translate a path, did not answer, or is not installed | nothing | [When WSL does not answer](wsl.md#when-wsl-does-not-answer) |
 | `git bundle create failed` | ssh | git could not pack the repository | nothing | see git's error |
@@ -87,15 +87,15 @@ as unavailable.
 | `git worktree add failed` | local | git could not make the worktree | nothing | see git's error |
 | `executable not found on PATH: <name>` | ssh, local | git, ssh or scp is not on the PATH | nothing | install it |
 | `timed out after <n>s: <command>` | ssh, local | a git, ssh or scp call took longer than it may | nothing | run again; for a slow copy raise `transfer_timeout_min` |
-| another error | all | for example a full disk, or a file another program holds | nothing | see the error, run again |
+| another error | all | a full disk, say | nothing | see the error, run again |
 
 - `sandbox failed` or `sandbox failed during baseline` stands before the message. For the last three rows it can
   be `the run stopped with` or `the baseline crashed:`, and such an error ends the run from a base rerun too.
 - "Nothing" holds when the [cleanup](#cleaning-up) works.
+- `revali stop` or a crash ends a session without a message and without a cleanup.
 
-A row is written when its step finishes. So the step that the first message names may have been running, and its
-log may be partly filled. After a lost ssh connection the message says more:
-[docs/sandbox/ssh.md](ssh.md#when-the-connection-is-lost).
+A row is written when its step finishes, so the step that the first message names may have been running, and its
+log may be partly filled. A lost ssh connection adds [more](ssh.md#when-the-connection-is-lost) to the message.
 
 ### The script's own errors
 

@@ -7,8 +7,10 @@ host needs, what a session does there, and what to do when the connection is los
 ## What the host needs
 
 - A Linux host, or a Windows host with bash as its ssh shell
-  ([docs/configuration/validation.md](../configuration/validation.md#several-platforms-in-one-run)).
+  ([docs/configuration.md](../configuration.md#platforms-and-test_dir)).
 - git, bash and coreutils `timeout`, and whatever `setup` installs. It needs no GitHub access.
+- On a Mac that means Homebrew's coreutils, with its `gnubin` on the PATH of the non-interactive ssh shell; this is
+  not verified end to end.
 - `host` is anything `ssh` accepts, so user, port and key belong in `~/.ssh/config`.
 - `sandbox_dir` may not contain whitespace.
 
@@ -59,6 +61,9 @@ directories, and says whether revali removed them:
 |---|---|
 | could not remove them | they are left on the host: delete them once the script has ended |
 | removed them | a script still running can create them again: check for them once it has ended |
+
+A session that `did not finish in time` can leave the script running in the same way, but its message does not say
+so: check for the directories once the steps have timed out.
 
 ## A port that does not change
 
