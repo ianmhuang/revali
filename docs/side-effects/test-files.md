@@ -41,7 +41,7 @@ Two checks follow a reviewer attempt:
 | a tracked file under `test_dir` that is not the reviewer's own, modified or deleted | restores it from HEAD (`git checkout HEAD -- <path>`, index and working tree) before the commit and sends the reviewer back with the names already taken |
 | anything outside `test_dir` | undoes it and stops the run with exit 1, "the reviewer modified files outside <test_dir> (reverted)" |
 
-The reviewer is sent back once per round, whatever the reason. When a protected test file is changed again on
+The reviewer is sent back once per round, whatever the reason. When a protected test file is changed on
 the attempt after that, the run ends with exit 1 and no test commit.
 
 The check outside `test_dir` comes first, after every attempt that gave a usable answer, and covers any change outside `test_dir`
