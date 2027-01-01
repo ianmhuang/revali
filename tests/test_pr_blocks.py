@@ -87,6 +87,17 @@ class Rebuilt(unittest.TestCase):
             source = FRONT + GOAL.replace("g\n", "g </details>\n") + ACS + how + quoting
             self.check(source, lay_out(source, STATUS, rounds=1))
 
+    def test_a_section_in_a_block_that_quotes_the_start_of_one(self):
+        for title in ("Goal and scope", "Acceptance criteria (2)", "How it was checked"):
+            quote = "```\n<details>\n<summary><b>%s</b></summary>\n\ny\n</details>\n```\n\n" % title
+            for source in (
+                FRONT + GOAL + ACS + HOW + quote + WHAT,
+                FRONT + GOAL + quote + ACS + HOW + WHAT,
+                FRONT + GOAL + ACS + HOW + WHAT + quote,
+            ):
+                with self.subTest(title=title, source=source):
+                    self.check(source, lay_out(source, STATUS, rounds=1))
+
     def test_the_one_block_of_210(self):
         start = (
             "<details>\n<summary><b>Goal, acceptance criteria, scope, and the record of checks "

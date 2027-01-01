@@ -53,10 +53,12 @@ PR_FIELDS = "number,title,headRefName,baseRefName,mergedAt,mergeCommit,url,body,
 # gh lists newest first and stops at --limit; a listing that reaches it may have dropped the
 # oldest PRs, the ones a backfill is for, so the tool refuses rather than guesses.
 LIST_LIMIT = 500
-# the start of each of today's blocks, in their order; the last one holds the front matter
+# the start of each of today's blocks, in their order, with what follows it: the front matter in
+# the last one, a heading in the others. A section that quotes a start has no heading after it,
+# because a heading line begins a section of its own.
 BLOCKS = [
     re.compile(re.escape(BLOCK_START).replace("%s", title) + after)
-    for title, after in zip(BLOCK_TITLES, ("", "", "", r"(?=---\ntitle:)"), strict=True)
+    for title, after in zip(BLOCK_TITLES, [r"(?=##\s)"] * 3 + [r"(?=---\ntitle:)"], strict=True)
 ]
 # the start of the one block the PRs had before: from #210 on, and from #188 on
 FOLD_STARTS = (
