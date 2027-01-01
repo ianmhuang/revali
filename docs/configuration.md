@@ -19,15 +19,11 @@ Three files hold the settings; the most specific one wins:
 | merge only after a certain CI check | `[merge] required_checks` |
 | change the release labels of a PR | `[pr] release_labels`, `kind_labels` |
 
-| Page | What it has |
-|---|---|
-| [docs/configuration/keys.md](configuration/keys.md) | every key with its default |
-| [docs/configuration/validation.md](configuration/validation.md) | platforms, the tests, lint and format |
-| [docs/configuration/review.md](configuration/review.md) | what the Reviewer sees, where its files go |
-| [docs/configuration/pull-requests.md](configuration/pull-requests.md) | CI checks, labels, badges, document length |
+The details are on [pages of their own](#the-pages).
 
 ## On this page
 
+- [The pages](#the-pages)
 - [The three files](#the-three-files)
 - [Keys for the whole project](#keys-for-the-whole-project)
 - [Validation](#validation)
@@ -46,6 +42,17 @@ Three files hold the settings; the most specific one wins:
 - [Document length](#document-length)
 - [Reserved keys](#reserved-keys)
 - [Switching revali off](#switching-revali-off)
+
+## The pages
+
+| Page | What it has |
+|---|---|
+| [docs/configuration/keys.md](configuration/keys.md) | every key with its default |
+| [docs/configuration/validation.md](configuration/validation.md) | platforms, the tests, lint and format |
+| [docs/configuration/review.md](configuration/review.md) | what the Reviewer sees, where its files go |
+| [docs/configuration/models.md](configuration/models.md) | models, effort, budgets, what a session loads |
+| [docs/configuration/api-key.md](configuration/api-key.md) | credentials, the API key switch |
+| [docs/configuration/pull-requests.md](configuration/pull-requests.md) | CI checks, labels, badges, document length |
 
 ## The three files
 
@@ -78,7 +85,7 @@ A key may appear in any of them, except:
   `~/.revali/config.toml`; revali.toml setting one of them is a configuration error.
 - `api_key_env` may be in neither of the two under any `[engines.<name>]`: `[engines.claude]
   api_key_env` goes in a file of its own, `.git/revali.toml` ([The API key
-  switch](#the-api-key-switch)).
+  switch](configuration/api-key.md#the-api-key-switch)).
 
 A platform's own table, `[validate.linux]` say, wins over `[validate.platform]`, whichever
 of the files the two are in.
@@ -162,196 +169,19 @@ own: [What the Reviewer sees](configuration/review.md#what-the-reviewer-sees).
 
 ## Models
 
-Models: `model = "auto"` (the default) picks the Reviewer one tier above the Developer's
-model (`author_model` in `change.md`) and the diagnosis session one tier below, on the
-ladder of the configured engine (`[engines.claude] tiers = ["haiku", "sonnet", "opus",
-"fable"]`). `[engines.<name>] reviewer_top` is the highest tier `auto` gives the Reviewer.
-It is `"opus"` for claude, so an Opus or a Fable Developer gets an Opus Reviewer
-([docs/model-comparison.md](model-comparison.md) says why), and empty for agy and codex,
-which stands for the top of the ladder. `reviewer_top = "fable"` brings back the rule
-without a limit. It must be one of the engine's `tiers`; when a project or user file
-replaces `tiers` by a ladder without `opus` and names no `reviewer_top`, there is no
-limit. A model named in `[review] model` or `--reviewer-model` is not limited, and neither
-is the documentation audit ([docs/releasing.md](releasing.md)). A model is on the tier
-whose name it contains, with case ignored and spaces and underscores read as hyphens, so a
-display name an author tool writes (`Gemini 4 Neon (Medium)`) matches the tier
-`gemini-4-neon` as its id does. An unknown or missing `author_model` means the top tier
-for the Reviewer (`reviewer_top` when it is set) and one below the top for diagnosis.
-
-### Fallback models
-
-`fallback_model = "auto"` is the tiers below the chosen one, strongest first. For the
-Reviewer `auto` means no fallback: it runs on the model `[review] model` or
-`--reviewer-model` gives, and when that model is at its usage limit or busy the run stops
-so the user decides; an explicit `fallback_model` (a model the user named) is used as
-written. The claude engine falls back when the model is busy or unavailable. Any explicit
-model name passes through unchanged. The chosen model and the reason are printed at spawn
-time and recorded in the review and diagnosis headers.
-
-### `--reviewer-model`
-
-`revali run --reviewer-model <model>` puts `<model>` in place of `[review] model`
-for that run only (`fallback_model` is unaffected: none with `auto`, or the
-model the user named);
-the reason then reads `--reviewer-model, ` and where the model stands against
-the author's tier (above, the same tier as, below; or `<model> is not on the ladder`,
-`author model not given`, or `author <model> is not on the ladder`), and a non-private
-repository's PR comment carries it too, as it does the reason when `reviewer_top` limited
-what `auto` picked. revali never lowers the Reviewer's tier
-on its own: a session that hits its model's usage limit, or whose model is
-overloaded, stops the run instead
-([docs/workflow.md](workflow.md)).
-
-### `effort`
-
-`[review] effort` and `[validate] effort` (default `auto` for both) are the
-effort level the Reviewer and the diagnosis session run at: `low`, `medium`, `high`,
-`xhigh` or `max` with the claude engine (`claude --effort`; revali passes the value on
-as written and does not check it). `auto` stands for the engine's own level for the model
-the session runs on: `[engines.<name>] tier_effort` names the level for the tiers that
-differ, and `[engines.<name>] effort` the level for the rest (`[engines.claude] effort =
-"high"` with no exceptions, the level every claude session ran at before `auto`). A role
-left at `auto` on an engine table that names no `effort` is a configuration error, and so
-is `auto` as an engine's level. The run log and the benchmark record the resolved level,
-never `auto`. A name in `tier_effort` that is not a tier is a configuration error too, unless
-it is in the engine's `retired_tiers` (`[engines.claude] retired_tiers` is empty): the models
-that left the ladder, none of which `auto` picks. A configuration written while such a model
-was a tier stays valid, and a role set to it by name still runs at the level it gives.
-
-### `budget_tokens`
-
-`[review] budget_tokens` and `[validate] budget_tokens` (default `0`: none) cap a
-session in tokens, for an engine that reports tokens but no price; such an engine
-stops the session past the cap, as `budget_usd` does for a priced one (codex, which tells
-the tokens at the end only, says that it went over instead). The claude
-engine prices its sessions and holds them to `budget_usd`, so a value above 0 for a
-role on the claude engine is a configuration error that `preflight` and `run` report
-with the role and the engine. A negative value is an error too, and so is `0` for a role
-whose engine reports no price, since nothing else would hold its sessions; `run`,
-`preflight` and `run --dry-run` stop with exit 1 naming the key.
-[tools/review_bench.py](../tools/review_bench.py) holds such cases to `--budget-tokens`
-([bench/README.md](../bench/README.md)); [tools/doc_audit.py](../tools/doc_audit.py) has
-a dollar budget only and stops before its first session when the review engine reports no
-price (a `--dry-run`, which starts none, still lists the documents, after the engine's own
-preflight checks: on agy or codex those need the CLI installed and logged in); it also stops, as
-`run` does, on a configuration that `preflight` refuses for its engines. In a run's summaries a round or session on such an engine shows its tokens where a
-priced one shows dollars (`cost per round: r1 12,345 tokens`, the PR body's rounds
-table, the note on a reviewer answer the failed baseline discarded). The tokens such
-sessions report are counted per round and validation and for the branch; when the
-count is above 0, `READY TO MERGE`, `revali status`, the merge summary, the PR's round
-comment, a `run: tokens without a price` line before `run.log`'s `run: timing` line, the history
-row and `revali stats` show it as tokens without a price. At 0 none of them mentions
-tokens.
-
-### `helper_prefix`
-
-`[engines.claude] helper_prefix` (default `claude-haiku`) tells which rows
-of a session's model usage are the CLI's own helper calls: the model that
-did the work, recorded as `model_actual` and checked for a fallback, is
-picked among the other rows.
-
-[Back to top](#configuration)
+Models: `model = "auto"` (the default) picks the Reviewer one tier above the Developer's model and the
+diagnosis one tier below. A flowchart of it, fallback models, effort and budgets in tokens:
+[Which model runs](configuration/models.md#which-model-runs).
 
 ## Credentials in the environment
 
-**Credentials in the environment.** A session, and every question preflight asks an engine's
-CLI, runs without the variables whose names say they hold a credential: a name that has
-`TOKEN`, `KEY`, `APIKEY`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `CREDENTIAL`,
-`CREDENTIALS` or `PAT` between its underscores, in any case (`GH_TOKEN`, `NPM_TOKEN`; not
-`MONKEY`). So the Reviewer cannot repeat your GitHub token in an answer or a test file. When
-that takes a `GIT_CONFIG_KEY_<n>` out, `GIT_CONFIG_COUNT` and every `GIT_CONFIG_VALUE_<n>` go
-with it, since git stops on an incomplete set. The claude engine keeps what Claude Code logs in
-with: names that start with `ANTHROPIC_`, `CLAUDE_CODE_` or `AWS_`, and
-`GOOGLE_APPLICATION_CREDENTIALS`. The agy and codex engines keep none. `[engines.<name>]
-keep_env` (default empty) lists names that engine's sessions get all the same (on Windows in
-any case, as the system reads them). Claude Code on Microsoft Foundry needs it when it logs in
-through Azure's own variables, such as `AZURE_CLIENT_SECRET`:
-
-```toml
-[engines.claude]
-keep_env = ["AZURE_CLIENT_SECRET"]
-```
-
-An entry that is not a variable's name is a configuration error whose message does not repeat
-it. Preflight names what each engine in use goes without, never a value: `claude sessions do
-not get these environment variables: GH_TOKEN ([engines.claude] keep_env)`; the tools in
-`tools/` print the same line. The variable that `api_key_env` names (next section) is on the
-`API key fallback:` line instead, and codex has a note of its own for the two OpenAI keys, which
-it never gets. revali's own `git`,
-`gh` and lint commands and the sandbox runs get your whole environment, as they need it. The
-rule goes by names only: a credential in a variable of another name, or inside a value (a proxy
-URL with a password), reaches the sessions, and so does what the claude engine keeps.
-
-[Back to top](#configuration)
+Which of your environment variables a session does not get, and `keep_env` for one it needs:
+[Credentials in the environment](configuration/api-key.md#credentials-in-the-environment).
 
 ## The API key switch
 
-**The API key switch.** `[engines.claude] api_key_env` (default empty: off) is the name of
-an environment variable, not the key: the variable holds an Anthropic API key. Sessions
-start on the user's own login; a session whose result is the subscription's usage limit runs
-again, once, with the key as `ANTHROPIC_API_KEY` in that session's environment only (`claude
--p` uses that variable over a login whenever it is set), and every later session of the same
-process, the rest of the `revali run` or of a tool's items, starts on the key. The next run
-starts on the login again. The key bills the Console organization it belongs to; the monthly
-API credits a Max or Ultra plan gives its linked Console organization cover such sessions,
-by the plan's support pages. A session on the key that fails is not retried. When the
-variable is unset or empty, preflight logs a note and a usage limit stops the run as without
-the setting. revali writes the variable's name in its logs and never its value. A value that
-is not a variable's name (a letter or underscore, then letters, digits or underscores, at
-most 64), such as the key itself pasted in, is a configuration error whose message does not
-repeat it. No session gets the variable under its own name, `keep_env` or not, unless it is
-one the claude engine keeps (`ANTHROPIC_API_KEY`).
-
-### Turning it on for a project
-
-Each project switches it on for itself, in `revali.toml` inside its git directory. Git never
-tracks that file, so there is nothing to commit and the working tree stays clean; revali reads
-it and never writes it. On:
-
-```toml
-# <project>/.git/revali.toml
-[engines.claude]
-api_key_env = "REVALI_ANTHROPIC_API_KEY"
-```
-
-Off again: delete the file, or leave the name empty:
-
-```toml
-[engines.claude]
-api_key_env = ""
-```
-
-All worktrees of a repository share the file. In a linked worktree `.git` is a file, not a
-directory: the one to edit is in the main working tree, and `git rev-parse --git-common-dir`
-prints its directory. A new clone starts without the file, so with the fallback off.
-[tools/doc_audit.py](../tools/doc_audit.py) follows the file of the repository it audits;
-[tools/review_bench.py](../tools/review_bench.py), whose cases run in temporary clones,
-follows that of the revali checkout it is in.
-
-### What the file may hold
-
-The file holds that one key: anything else in it, a file that is not UTF-8 and one that is
-not valid TOML are configuration errors that stop this project's `preflight`, `run`, `merge`
-and `release`; `init`, `status` and `wait` do not read it. `reset` goes on with a broken
-one, but leaves the reviewer's uncommitted test files, if there are any, for you to delete
-by hand, and says so. `preflight` and `run` say which way the switch stands when the
-Reviewer or the diagnosis runs on the claude engine: `API key fallback: on, from <NAME>
-(.git/revali.toml)`, or `off` with the reason.
-
-`api_key_env` is refused in `~/.revali/config.toml` and in the project's `revali.toml`,
-whatever its value and under any `[engines.<name>]`. revali 1.2.0 and older read it from
-those two and ignore `.git/revali.toml`. To move from them, when you update revali: delete
-`api_key_env` from both files, then create `.git/revali.toml` as above in each project that
-should use the key. Left in `~/.revali/config.toml`, it stops every project on that
-configuration error.
-
-The runs' summaries (`READY TO MERGE`, `revali status`, and a `run: API key` line before the
-`run: timing` line that ends `run.log`; a `run:` line with the tokens without a price, when
-there are any, comes between the two) count the branch's sessions on the key and what they
-cost. When the session on the key reports no cost (a timeout), the login attempt's cost is
-still counted, and the tools charge the key session its cap on top of it.
-
-[Back to top](#configuration)
+`[engines.claude] api_key_env`, in `.git/revali.toml`, lets a run go on with an API key at the usage
+limit: [The API key switch](configuration/api-key.md#the-api-key-switch).
 
 ## The agy engine
 
@@ -385,7 +215,8 @@ set `[validate] engine = "agy"` and `[validate] budget_tokens` too, or it stays 
 ran with it, and it has not been tuned. To go back to Claude, set both `budget_tokens` to 0
 again along with the engines: a value above 0 is a configuration error there. Past a usage
 limit there are other ways on that keep a Claude Reviewer: `[engines.claude] api_key_env` in
-the project's `.git/revali.toml` (above), and waiting for the reset or `--reviewer-model`
+the project's `.git/revali.toml` ([The API key
+switch](configuration/api-key.md#the-api-key-switch)), and waiting for the reset or `--reviewer-model`
 ([docs/workflow.md](workflow.md)).
 
 The advice rests on a comparison of all the models in every role, made from 2026-12-29 to
@@ -581,46 +412,8 @@ On codex:
 
 ## What revali's sessions load
 
-`[review] user_context` and `[review] cache_ttl` apply to every
-session revali starts, the Reviewer, the diagnosis session and
-[tools/doc_audit.py](../tools/doc_audit.py)'s auditor alike. With `user_context = false`, the default, a claude session loads the
-project's settings and instructions (its `CLAUDE.md`, `.claude/settings.json` and
-`.claude/settings.local.json`) and not the user's own (`~/.claude/CLAUDE.md`,
-`~/.claude/settings.json`, or the same files under `CLAUDE_CONFIG_DIR`): `claude` runs with
-`--setting-sources project,local`. Those are instructions for the user's own sessions; the
-user's review rules reach the Reviewer through the user checklist (`checklist` in
-`~/.revali/config.toml`), which revali puts in the prompt. Because of that, `run`,
-`preflight` and `run --dry-run` stop with exit 1 before anything is pushed when `checklist`
-names a path that is not a file; an empty or absent `checklist` is not checked. When a role
-runs on the claude engine, they also stop when the user's Claude Code `settings.json` sets something a session would lose by
-skipping it: a top-level `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`,
-`gcpAuthRefresh`, `forceLoginGatewayUrl` or `modelOverrides`, or an `env` entry named
-`ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_CLIENT_*` or
-`AWS_BEARER_TOKEN_BEDROCK` (how it logs in, or which provider and endpoint it talks to).
-The message names the file and the keys, not their values; set `user_context = true` to
-keep the user's settings. A settings file that cannot be read or parsed, or whose content is
-not a JSON object, is not checked, and the run says so in a `note:` line. A subscription
-login made with `claude /login` is not a setting and keeps working. The tools in `tools/`
-start their sessions with the same defaults and run the same checks before their first
-session: [tools/review_bench.py](../tools/review_bench.py) both, before each case's session
-with that case's configuration, and [tools/doc_audit.py](../tools/doc_audit.py) the settings
-check only, since its prompt has no checklist. Skipping the user's settings file also drops what else it holds:
-user-level `permissions` rules (a `deny` such as `Read(~/.ssh/**)`), `hooks` and `sandbox`
-settings do not apply to revali's sessions, while the project's `.claude/settings.json` and
-`.claude/settings.local.json` still do. Put a rule a session must keep there, or set
-`user_context = true`. With `user_context = true` the sessions load what an interactive
-`claude` would, and the settings file is not checked; the user checklist still is.
-
-### `cache_ttl`
-
-`cache_ttl = "5m"`, the default, makes those sessions write the 5-minute prompt cache
-instead of the 1-hour one a subscription uses otherwise (`FORCE_PROMPT_CACHING_5M=1` in the
-session's environment). A cache write at 5 minutes costs less than one at an hour; the
-prompt and the answer are the same, and a session's calls are seconds apart, so they still
-read what they wrote. `cache_ttl = "default"` adds nothing: the engine's own default, or the
-user's environment, decides.
-
-[Back to top](#configuration)
+`[review] user_context`, whether a session loads your own Claude settings, and `cache_ttl`:
+[What revali's sessions load](configuration/models.md#what-revalis-sessions-load).
 
 ## Required CI checks
 

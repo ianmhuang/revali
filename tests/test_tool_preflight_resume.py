@@ -388,7 +388,7 @@ class AC5DocAuditSettingsCheck(AuditCase):
 
 class AC6Documented(BenchResume):
     def test_configuration_says_which_check_each_tool_runs(self):
-        text = read("docs/configuration.md")
+        text = read("docs/configuration/models.md")
         self.assertNotIn("do not run this check", text)
         self.assertIn("run the same checks before their first session", text)
         self.assertIn("the settings check only, since its prompt has no checklist", text)

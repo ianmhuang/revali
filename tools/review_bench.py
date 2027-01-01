@@ -26,7 +26,7 @@ every case got as far as its prompt. --resume continues a stopped run in DIR wit
 settings recorded there: cases with a result are kept, the others run. Without case names it
 runs the cases the run was started on (every case of the case directories when it named
 none), and the cases a resume names join them. Before a case's session the sessions' scope
-is checked as `revali run` checks it (docs/configuration.md); a problem leaves that case and
+is checked as `revali run` checks it (docs/configuration/models.md); a problem leaves that case and
 the later ones not-run, and so does an --effort the case's review engine does not take.
 Every case is scored twice: the score, and a wider one kept in fields of its own (`wider`).
 --rescore scores the answers an earlier run kept both ways, runs no session and writes

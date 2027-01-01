@@ -100,7 +100,8 @@ that wrote its prompts; `2` at least one
 high or medium finding; `1` otherwise (a document failed or was not run, or the command
 could not start, for instance with the engine's executable missing, or, with
 `[review] user_context = false`, the user's Claude Code settings setting a login key a
-session would lose: the check of `revali run` ([docs/configuration.md](configuration.md)),
+session would lose: the check of `revali run`
+([docs/configuration/models.md](configuration/models.md#what-is-checked-first)),
 which stops a `--dry-run` and a `--resume` too, before anything is written). A session that fails,
 or answers outside the schema, marks its document `error` and the audit goes on with the
 next one; a failed session that reported no cost (a timeout) is charged its cap. A session
@@ -109,8 +110,8 @@ charged what it reported, and leaves the documents after it `not-run`; `--resume
 reset, or later, runs them. With `[engines.claude] api_key_env` in the audited repository's
 `.git/revali.toml` naming a variable that holds an API key, a usage limit does not stop the
 audit: the session runs again on the key, a line says so, and the later documents start on
-the key ([docs/configuration.md](configuration.md)). The auditor has no auto fallback, like
-the Reviewer ([docs/configuration.md](configuration.md)): with the default `[review]
+the key ([docs/configuration/api-key.md](configuration/api-key.md#the-api-key-switch)). The auditor has no
+auto fallback, like the Reviewer ([docs/configuration/models.md](configuration/models.md#fallback-models)): with the default `[review]
 fallback_model = "auto"` it runs on its model only; a fallback model named there is used as
 written.
 

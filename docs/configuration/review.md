@@ -2,7 +2,7 @@
 
 What revali gives the Reviewer besides the diff, what it leaves out, and where the review's files go.
 Each key with its default is in [docs/configuration/keys.md](keys.md#review); which model reviews is
-in [Models](../configuration.md#models).
+in [Models](models.md).
 
 ## What the Reviewer sees
 

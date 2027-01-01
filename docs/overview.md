@@ -41,7 +41,7 @@ Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either
 | Every round, validation and cost on record: `review-<n>.md`, `tests.md`, logs, a history row, `revali stats` | [docs/files.md](files.md) |
 | Configuration in three layers: revali's defaults, your user file, the project's `revali.toml` | [docs/configuration.md](configuration.md) |
 | Other engines: the Reviewer and the diagnosis can run on agy (Gemini models) or Codex (GPT models) instead of Claude, with a token budget and counted in tokens | [docs/configuration.md](configuration.md) |
-| An API key fallback, claude engine only and off by default, switched on per project in its `.git/revali.toml` (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration.md](configuration.md) |
+| An API key fallback, claude engine only and off by default, switched on per project in its `.git/revali.toml` (`[engines.claude] api_key_env`): a session that hits the subscription's usage limit runs again on the key, which bills the Console organization it belongs to | [docs/configuration/api-key.md](configuration/api-key.md#the-api-key-switch) |
 | A benchmark of how often the reviewer finds known bugs, replaying archived rounds | [bench/README.md](../bench/README.md) |
 | An audit of every document against the code every third release | [docs/releasing.md](releasing.md#the-documentation-audit) |
 

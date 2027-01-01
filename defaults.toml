@@ -18,7 +18,7 @@ write_retry_s = 2.0              # keep retrying a state-file write that a reade
 # matched to a tier by substring ("claude-opus-5" -> "opus"), case ignored and
 # spaces and underscores read as hyphens ("Gemini 4 Neon" -> "gemini-4-neon"). "auto" picks
 # the Reviewer one tier above the Developer's model, but none above reviewer_top, and
-# the diagnoser one tier below; see docs/configuration.md.
+# the diagnoser one tier below; see docs/configuration/models.md.
 [engines.claude]
 tiers = ["haiku", "sonnet", "opus", "fable"]
 reviewer_top = "opus"            # the highest tier "auto" gives the Reviewer ("" = the top one): Opus

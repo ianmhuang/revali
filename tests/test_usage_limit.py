@@ -238,7 +238,7 @@ class Docs(unittest.TestCase):
         self.assertIn("run [--base <b>] [--reviewer-model <m>]", self.flat("docs", "commands.md"))
 
     def test_configuration_and_workflow(self):
-        conf = self.flat("docs", "configuration.md")
+        conf = self.flat("docs", "configuration", "models.md")
         self.assertIn("`revali run --reviewer-model <model>` puts `<model>` in place of", conf)
         self.assertIn("revali never lowers the Reviewer's tier on its own", conf)
         # AC-8

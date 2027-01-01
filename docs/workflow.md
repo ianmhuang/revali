@@ -48,7 +48,8 @@ tip and the other platforms' outcomes, and reads the repository read-only, but g
 neither the Developer's session nor the Reviewer's. None of these sessions loads the
 user's own settings or instructions (Claude Code's, agy's `~/.gemini/GEMINI.md`,
 or Codex's `~/.codex/AGENTS.md`) unless
-`[review] user_context` says so ([configuration.md](configuration.md)); the user's review
+`[review] user_context` says so
+([docs/configuration/models.md](configuration/models.md#what-revalis-sessions-load)); the user's review
 rules reach the Reviewer as the user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
 Developer, but on Claude none above Opus, so an Opus Developer gets an Opus Reviewer;
@@ -453,8 +454,8 @@ the same way: `reviewer model <m> is overloaded: ...; nothing is lost: run
 Reviewer has no fallback, so it never runs on another model unasked. revali does not switch to a lower tier by itself, since the
 review would then run on a weaker model than the one configured without the user having
 chosen it; `--reviewer-model` is that choice,
-made by the user for one run ([docs/configuration.md](configuration.md), which also
-describes the agy Reviewer as the fallback when Claude is not available). A
+made by the user for one run ([docs/configuration/models.md](configuration/models.md#--reviewer-model)).
+For agy as the Reviewer when Claude is not available, see [docs/configuration.md](configuration.md). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the
 validation result as it is, and its "diagnosis unavailable" line names the limit
 or the overload and `[validate] model`.
@@ -473,7 +474,7 @@ rest of the run starts on the key. What both attempts spent is counted; the logi
 raw output is kept as `<name>-subscription.raw.json` beside the other. A session on the key
 that fails stops as described above, and its line adds `(the session ran on the API key from
 <NAME>)`. An overloaded model, or any other failure, never switches to the key
-([docs/configuration.md](configuration.md)).
+([docs/configuration/api-key.md](configuration/api-key.md#the-api-key-switch)).
 
 ### A run that stops without a result
 

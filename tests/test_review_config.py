@@ -220,7 +220,9 @@ class ReadmeAdditions(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(ROOT, "docs", "files.md"), "r", encoding="utf-8") as fh:
             self.files_doc = fh.read()
-        with open(os.path.join(ROOT, "docs", "configuration.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "configuration", "models.md"), "r", encoding="utf-8"
+        ) as fh:
             self.config_doc = fh.read()
 
     def test_files_section(self):
@@ -244,7 +246,7 @@ class ReadmeAdditions(unittest.TestCase):
             self.assertIn(token, files, token)
 
     def test_model_paragraph_in_configuration(self):
-        conf = self.config_doc.split("# Configuration\n", 1)[1]
+        conf = self.config_doc.split("# Models\n", 1)[1]
         self.assertIn('`model = "auto"`', conf)
         self.assertIn("one tier above", conf)
         self.assertIn("one tier below", conf)

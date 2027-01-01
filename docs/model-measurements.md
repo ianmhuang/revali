@@ -2,7 +2,7 @@
 
 revali can run its roles on Claude, Gemini (agy) and GPT (Codex) models. These are the measurements
 behind [model-comparison.md](model-comparison.md), made from 2026-12-29 to 2027-01-01. They lead
-to suggestions, and a project sets what it wants ([configuration.md](configuration.md)).
+to suggestions, and a project sets what it wants ([docs/configuration/models.md](configuration/models.md)).
 The other roles, the limits and the method are in
 [model-measurements-more.md](model-measurements-more.md).
 

@@ -7,7 +7,7 @@ session reads the repository through revali's engine for the review role with no
 no shell, and answers in tools/doc_audit.schema.json: findings with a severity (high,
 medium, low), the line, the statement, what the code does instead and the evidence.
 docs/releasing.md describes the audit and where it sits in a release. Before anything is
-written it runs the settings check of `revali run` (docs/configuration.md): user Claude Code
+written it runs the settings check of `revali run` (docs/configuration/models.md): user Claude Code
 settings a session would lose stop it with exit 1.
 
     python tools/doc_audit.py --budget-usd TOTAL [--doc-usd N] [--model M] [--out DIR]

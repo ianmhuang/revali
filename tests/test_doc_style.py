@@ -29,13 +29,13 @@ ADVICE = dict(
 RECORD = {
     "CONVENTIONS.md": {"item": 276},
     "docs/commands.md": {"paragraph": 128},
-    "docs/configuration.md": {"paragraph": 1486, "item": 747, "page": 4242, "section": 570},
+    "docs/configuration.md": {"paragraph": 409, "item": 747, "page": 2101, "section": 516},
     "docs/files.md": {"paragraph": 190, "cell": 735, "page": 1120},
     "docs/overview.md": {"item": 8, "cell": 46, "diagram": 21},
     "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1321, "section": 389},
     "docs/sandbox.md": {"paragraph": 1317, "page": 1138, "section": 20},
     "docs/side-effects.md": {"paragraph": 36, "item": 3021, "page": 3309, "section": 1630},
-    "docs/workflow.md": {"paragraph": 2850, "page": 3752, "section": 369},
+    "docs/workflow.md": {"paragraph": 2848, "page": 3750, "section": 367},
 }
 
 

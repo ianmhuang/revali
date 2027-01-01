@@ -22,6 +22,8 @@ KEY_DOCS = [
     "docs/configuration.md",
     "docs/configuration/validation.md",
     "docs/configuration/review.md",
+    "docs/configuration/models.md",
+    "docs/configuration/api-key.md",
     "docs/files.md",
 ]
 KEY_TEMPLATES = ["templates/revali.toml", "templates/user-config.toml"]
