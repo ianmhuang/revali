@@ -149,7 +149,7 @@ class NoVariableNamed(KeyCase):
         os.environ[VAR] = VALUE  # set, but nothing names it
         self.claude(limit(), claude_entry())
         out = self.run_it(EXIT_ERROR)
-        self.assertIn("reviewer model fable hit its usage limit", out)
+        self.assertIn("reviewer model opus hit its usage limit", out)
         self.assertEqual(self.keys(), [""])  # one session, none started again
         self.assertNotIn("API key", without_status(out))
         state = State.load(self.rdir())
@@ -161,7 +161,7 @@ class NoVariableNamed(KeyCase):
         os.environ[VAR] = VALUE
         self.claude(limit(), claude_entry())
         out = self.run_it(EXIT_ERROR)
-        self.assertIn("reviewer model fable hit its usage limit", out)
+        self.assertIn("reviewer model opus hit its usage limit", out)
         self.assertEqual(self.keys(), [""])
         self.assertNotIn("API key", without_status(out))
 

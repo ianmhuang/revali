@@ -67,8 +67,8 @@ class TheRunUsesTheNamedModel(Case):
         calls = self.fake_calls("claude")
         self.assertGreaterEqual(len(calls), 2, out)
         self.assertEqual(value_after(calls[0]["argv"], "--model"), "sonnet")
-        # `[review] model = "auto"`: one tier above the author
-        self.assertEqual(value_after(calls[1]["argv"], "--model"), "fable")
+        # `[review] model = "auto"`: the engine's reviewer_top
+        self.assertEqual(value_after(calls[1]["argv"], "--model"), "opus")
         # AC-8: a Reviewer has no auto fallback
         self.assertNotIn("--fallback-model", calls[1]["argv"])
 

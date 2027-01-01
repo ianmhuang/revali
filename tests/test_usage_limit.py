@@ -75,7 +75,7 @@ class ReviewerHitsTheLimit(Case):
     def test_the_line_names_the_limit_the_reset_and_the_ways_on(self):
         out = self.run_into_the_limit()
         line = next(ln for ln in out.splitlines() if "hit its usage limit" in ln)
-        self.assertIn("reviewer model fable hit its usage limit: You've hit your Fable limit", line)
+        self.assertIn("reviewer model opus hit its usage limit: You've hit your Fable limit", line)
         self.assertIn("resets Jan 5, 9am (UTC)", line)
         self.assertIn("nothing is lost", line)
         self.assertIn("run `revali run` again after the reset", line)
@@ -182,7 +182,7 @@ class ReviewerModelOption(Case):
         run_cli(["run", "--foreground"])
         calls = self.fake_calls("claude")
         self.assertEqual(argv_after(calls[0]["argv"], "--model"), "sonnet")
-        self.assertEqual(argv_after(calls[-1]["argv"], "--model"), "fable")
+        self.assertEqual(argv_after(calls[-1]["argv"], "--model"), "opus")
 
     def test_public_comment_carries_the_reason(self):
         self.scenario({"visibility": "PUBLIC"})
@@ -195,6 +195,7 @@ class ReviewerModelOption(Case):
 
     def test_public_comment_without_the_option_is_unchanged(self):
         self.scenario({"visibility": "PUBLIC"})
+        self.set_author("claude-sonnet-5")  # one tier above it is no higher than reviewer_top
         self.claude(claude_entry())
         run_cli(["run", "--foreground"])
         comment = self.read(os.path.join(".revali", "feature__mul", "logs", "comment-review-1.md"))
@@ -490,13 +491,13 @@ class ReviewerRunNoFallbackAndBusy(Case):
     """AC-8 end to end: the claude call carries no fallback, and a busy Reviewer model stops
     the run with its own line."""
 
-    def test_an_opus_author_gives_fable_no_fallback(self):
+    def test_an_opus_author_gives_opus_no_fallback(self):
         self.set_author("claude-opus-5-5")
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         argv = self.fake_calls("claude")[0]["argv"]
-        self.assertEqual(argv_after(argv, "--model"), "fable")
+        self.assertEqual(argv_after(argv, "--model"), "opus")
         self.assertNotIn("--fallback-model", argv)
 
     def test_a_busy_reviewer_model_stops_the_run(self):
@@ -517,7 +518,7 @@ class ReviewerRunNoFallbackAndBusy(Case):
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
         line = next(ln for ln in out.splitlines() if "is overloaded" in ln)
-        self.assertIn("reviewer model fable is overloaded: API Error: Overloaded", line)
+        self.assertIn("reviewer model opus is overloaded: API Error: Overloaded", line)
         self.assertIn("nothing is lost: run `revali run` again later", line)
         self.assertIn("`revali run --reviewer-model <model>` for this run only", line)
         self.assertNotIn("usage limit", out)
@@ -528,7 +529,7 @@ class ReviewerRunNoFallbackAndBusy(Case):
         self.claude({"exit": 1, "raw_stdout": json.dumps(payload), "write_tests": False})
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
-        self.assertIn("reviewer model fable is overloaded", out)
+        self.assertIn("reviewer model opus is overloaded", out)
 
     def test_another_status_is_not_busy(self):
         payload = json.loads(busy_payload())

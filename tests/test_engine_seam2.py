@@ -140,12 +140,12 @@ class EffortReachesTheSession(Case):
         self.assertIn("via claude (effort high, budget $", self.logged(out))
 
     def test_a_tier_level_reaches_the_session(self):
-        self.user_config('[engines.claude]\ntier_effort = { "fable" = "medium" }\n')
+        self.user_config('[engines.claude]\ntier_effort = { "opus" = "medium" }\n')
         self.claude(claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         argv = self.fake_calls("claude")[0]["argv"]
-        self.assertEqual(argv[argv.index("--model") + 1], "fable")
+        self.assertEqual(argv[argv.index("--model") + 1], "opus")
         self.assertEqual(argv[argv.index("--effort") + 1], "medium")
 
 
@@ -174,7 +174,7 @@ class PlannedSessions(Case):
         self.assertEqual(
             calls,
             [
-                ("reviewer", "fable", "high", "", "5m"),
+                ("reviewer", "opus", "high", "", "5m"),
                 ("diagnoser", "opus", "high", "sonnet,haiku", "5m"),
             ],
         )

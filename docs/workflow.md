@@ -24,8 +24,10 @@ or Codex's `~/.codex/AGENTS.md`) unless
 `[review] user_context` says so ([configuration.md](configuration.md)); the user's review
 rules reach the Reviewer as the user checklist. The
 models can differ by tier (`auto` puts the Reviewer one tier above the
-Developer) and by vendor: the engine seam lets the Reviewer and the diagnosis run on
-another vendor's models (`claude`, `agy` and `codex` exist today). Fresh context
+Developer, but on Claude none above Opus, so an Opus Developer gets an Opus Reviewer;
+`[engines.claude] reviewer_top` changes that) and by vendor: the engine seam lets the
+Reviewer and the diagnosis run on another vendor's models (`claude`, `agy` and `codex`
+exist today). Fresh context
 removes the author's bias toward its own change; it does not remove blind spots the
 models share, which is why `revali stats` tracks the first-try pass rate (branches that
 reached `ready_to_merge` with no fix cycle). A branch counts once per PR, by its last
@@ -369,8 +371,9 @@ for this run only; raw output saved to <path>`. What the session spent is counte
 uses no fix cycle. A Reviewer model that is overloaded (status 529) ends the run
 the same way: `reviewer model <m> is overloaded: ...; nothing is lost: run
 `revali run` again later, or ...; raw output saved to <path>`; with the default `fallback_model = "auto"` the
-Reviewer has no fallback, so it never runs on another model unasked. revali does not switch to a lower tier by itself, since that would put
-the Reviewer at or below the author's tier; `--reviewer-model` is that choice,
+Reviewer has no fallback, so it never runs on another model unasked. revali does not switch to a lower tier by itself, since the
+review would then run on a weaker model than the one configured without the user having
+chosen it; `--reviewer-model` is that choice,
 made by the user for one run ([docs/configuration.md](configuration.md), which also
 describes the agy Reviewer as the fallback when Claude is not available). A
 diagnosis session that hits the limit, or whose model is overloaded, leaves the

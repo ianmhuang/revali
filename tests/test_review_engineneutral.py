@@ -130,13 +130,13 @@ class TestCommitTrailers(Case):
                 "Co-Authored-By: Claude <noreply@anthropic.com>",
                 "Revali-Round: 1",
                 "Revali-Engine: claude",
-                "Revali-Model: claude-fable-5",  # what the fake claude's session reported
+                "Revali-Model: claude-opus-5",  # what the fake claude's session reported
             ],
         )
         # git reads all of them as trailers, the one that marks the reviewer's files included
         self.assertEqual(self.trailer("Revali-Round"), "1")
         self.assertEqual(self.trailer("Revali-Engine"), "claude")
-        self.assertEqual(self.trailer("Revali-Model"), "claude-fable-5")
+        self.assertEqual(self.trailer("Revali-Model"), "claude-opus-5")
         self.assertEqual(self.trailer("Co-Authored-By"), "Claude <noreply@anthropic.com>")
 
     def test_the_header_of_review_md_names_the_engine(self):
@@ -144,7 +144,7 @@ class TestCommitTrailers(Case):
         header = self.header()
         self.assertEqual(header.get("engine"), "claude")
         self.assertEqual(header.get("round"), "1")  # the lines it had are still there
-        self.assertEqual(header.get("model_actual"), "claude-fable-5")
+        self.assertEqual(header.get("model_actual"), "claude-opus-5")
 
     def test_the_requested_model_when_the_engine_reports_none(self):
         def run(engine, request, log=None):
@@ -168,7 +168,7 @@ class TestCommitTrailers(Case):
         self.assertFalse([ln for ln in lines if ln.lower().startswith("co-authored-by")], lines)
         self.assertEqual(
             lines[-3:],
-            ["Revali-Round: 1", "Revali-Engine: claude", "Revali-Model: claude-fable-5"],
+            ["Revali-Round: 1", "Revali-Engine: claude", "Revali-Model: claude-opus-5"],
         )
         self.assertEqual(self.trailer("Revali-Round"), "1")
 

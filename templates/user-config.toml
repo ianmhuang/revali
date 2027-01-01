@@ -24,6 +24,7 @@ history_path = ""
 # distro = "Ubuntu-24.04"   # the WSL distro on this machine
 # [engines.claude]
 # tiers = ["haiku", "sonnet", "opus", "fable"]   # the model ladder, weakest first
+# reviewer_top = "fable"                         # the highest tier "auto" gives the Reviewer
 # effort = "high"                                # what a role's effort "auto" stands for
 # tier_effort = { opus = "medium" }              # tiers whose "auto" level differs
 # keep_env = ["VAULT_TOKEN"]                     # credentials of the environment sessions still get

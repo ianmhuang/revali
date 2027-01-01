@@ -210,7 +210,7 @@ class ValidationOutcomes(RepoCase):
         self.assertIn("cause: env", out)
 
     def test_fallback_reviewer_noted_in_summary(self):
-        self.claude(claude_entry(model="claude-opus-5"))
+        self.claude(claude_entry(model="claude-sonnet-5"))
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         self.assertIn("fallback model", out)

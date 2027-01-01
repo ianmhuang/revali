@@ -121,7 +121,7 @@ class DryRun(AuditCase):
 
 class Sessions(AuditCase):
     def test_one_read_only_session_per_document(self):  # AC-2, AC-4, AC-5
-        self.claude(*[entry() for _ in DOCS])
+        self.claude(*[ce(answer(), model="claude-fable-5") for _ in DOCS])
         code, out = self.run_audit("--budget-usd", "10")
         self.assertEqual(code, 0, out)
         calls = self.calls()

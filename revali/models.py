@@ -16,6 +16,7 @@ class Resolved:
     model: str
     fallback: str
     reason: str  # "" when the model was set explicitly
+    limited: bool = False  # `reviewer_top` kept `auto` from picking a higher tier
 
 
 def _normal(name: str) -> str:
@@ -66,10 +67,12 @@ def resolve(
     author_model: str,
     tiers: List[str],
     foreign_ladders: Iterable[List[str]] = (),
+    reviewer_top: str = "",
 ) -> Resolved:
     """Pick the model for a role.
 
-    auto, reviewer: one tier above the author (top stays top; unknown or foreign author -> top).
+    auto, reviewer: one tier above the author (top stays top; unknown or foreign author -> top),
+    but none above `reviewer_top`, a name in `tiers` ("" = no limit).
     auto, diagnoser: one tier below the author (bottom stays bottom; unknown -> one below top).
     auto fallback: the tiers below the chosen one, strongest first ("" at the bottom); for
     the reviewer none: it runs on the model it was given or stops, and the user decides
@@ -78,9 +81,10 @@ def resolve(
     if not tiers:
         raise ValueError("engine has no tiers")
     top = len(tiers) - 1
-    reason = ""
+    reason, limited = "", False
     if requested.strip().lower() == AUTO:
         idx = tier_index(author_model, tiers)
+        highest = tiers.index(reviewer_top) if role == REVIEWER and reviewer_top else top
         if idx is None:
             if not author_model:
                 why = "author model not given"
@@ -88,11 +92,18 @@ def resolve(
                 why = "author %s is on another engine's ladder" % author_model
             else:
                 why = "author model %s is not on the ladder" % author_model
-            chosen = top if role == REVIEWER else max(0, top - 1)
-            reason = "auto: %s, using %s" % (
-                why,
-                "the top tier" if chosen == top else "one below the top",
-            )
+            chosen = highest if role == REVIEWER else max(0, top - 1)
+            limited = highest < top
+            if chosen == top:
+                using = "the top tier"
+            elif role == REVIEWER:
+                using = "reviewer_top %s" % reviewer_top
+            else:
+                using = "one below the top"
+            reason = "auto: %s, using %s" % (why, using)
+        elif role == REVIEWER and min(top, idx + 1) > highest:
+            chosen, limited = highest, True
+            reason = "auto: reviewer_top is %s (author %s)" % (reviewer_top, author_model)
         elif role == REVIEWER:
             chosen = min(top, idx + 1)
             reason = (
@@ -116,4 +127,4 @@ def resolve(
         fallback = ",".join(reversed(tiers[:j])) if j and role != REVIEWER else ""
     else:
         fallback = fallback_requested.strip()
-    return Resolved(model=model, fallback=fallback, reason=reason)
+    return Resolved(model=model, fallback=fallback, reason=reason, limited=limited)

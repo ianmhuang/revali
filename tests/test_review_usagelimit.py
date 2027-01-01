@@ -49,8 +49,8 @@ class Case(RepoCase):
 
     def assert_reviewer_limit_line(self, line):
         self.assertIn("reviewer", line)
-        # author `fixture` is on no ladder, so auto picks the top tier
-        self.assertIn("fable", line)
+        # author `fixture` is on no ladder, so auto picks reviewer_top
+        self.assertIn("opus", line)
         self.assertIn("usage limit", line)
         self.assertIn(LIMIT_TEXT, line)  # the engine's own text, reset time included
         self.assertIn("nothing is lost", line)

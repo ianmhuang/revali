@@ -93,7 +93,7 @@ class NoKeyNamed(Case):
         self.claude(limit(), claude_entry())
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ERROR, out)
-        self.assertIn("reviewer model fable hit its usage limit", out)
+        self.assertIn("reviewer model opus hit its usage limit", out)
         self.assertNotIn("API key", without_status(out))
         self.assertEqual(self.keys(), [""])
 
@@ -119,7 +119,7 @@ class RerunOnTheKey(Case):
         self.assertEqual(first["argv"], second["argv"])
         self.assertEqual(first["prompt"], second["prompt"])
         self.assertIn(
-            "reviewer: model fable hit the subscription's usage limit; running the session "
+            "reviewer: model opus hit the subscription's usage limit; running the session "
             "again on the API key from %s" % NAME,
             out,
         )

@@ -66,8 +66,9 @@ class Ladder(unittest.TestCase):
 
     def pick(self, on, author):
         foreign = [tiers for name, tiers in self.tiers.items() if name != on]
+        highest = self.defaults["engines"][on]["reviewer_top"]
         return [
-            models.resolve(role, "auto", "auto", author, self.tiers[on], foreign).model
+            models.resolve(role, "auto", "auto", author, self.tiers[on], foreign, highest).model
             for role in (models.REVIEWER, models.DIAGNOSER)
         ]
 
@@ -86,7 +87,7 @@ class Ladder(unittest.TestCase):
         self.assertEqual(self.pick("codex", "claude-opus-5-6"), ["gpt-6.3-astra", "gpt-6.2-sol"])
         self.assertEqual(self.pick("codex", "gpt-6.2-sol"), ["gpt-6.3-astra", "gpt-6.1-terra"])
         claude = self.tiers["claude"]
-        self.assertEqual(self.pick("claude", "gpt-6.2-sol"), [claude[-1], claude[-2]])
+        self.assertEqual(self.pick("claude", "gpt-6.2-sol"), ["opus", claude[-2]])
 
 
 class Apart(unittest.TestCase):

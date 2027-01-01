@@ -74,7 +74,7 @@ def claude_entry(data=None, write_tests=True, **kw):
     entry = {
         "exit": 0,
         "structured_output": data if data is not None else approve_response(),
-        "model": "claude-fable-5",
+        "model": "claude-opus-5",
         "cost": 0.5,
     }
     if write_tests:

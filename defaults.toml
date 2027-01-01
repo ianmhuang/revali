@@ -17,10 +17,13 @@ write_retry_s = 2.0              # keep retrying a state-file write that a reade
 # Model ladders, weakest to strongest, one table per engine. A model id is
 # matched to a tier by substring ("claude-opus-5" -> "opus"), case ignored and
 # spaces and underscores read as hyphens ("Gemini 4 Neon" -> "gemini-4-neon"). "auto" picks
-# the Reviewer one tier above the Developer's model and the diagnoser one
-# tier below; see docs/configuration.md.
+# the Reviewer one tier above the Developer's model, but none above reviewer_top, and
+# the diagnoser one tier below; see docs/configuration.md.
 [engines.claude]
 tiers = ["haiku", "sonnet", "opus", "fable"]
+reviewer_top = "opus"            # the highest tier "auto" gives the Reviewer ("" = the top one): Opus
+                                 # caught as many known bugs as Fable at a third of the price
+                                 # (docs/model-comparison.md); "fable" brings the old rule back
 helper_prefix = "claude-haiku"   # usage rows starting with this are helpers, not the reviewer
 api_key_env = ""                 # leave empty: a project sets it in its .git/revali.toml only, to the
                                  # name of an environment variable holding an Anthropic API key.
@@ -39,6 +42,7 @@ keep_env = []                    # environment variables to keep although their 
 # budget_tokens).
 [engines.agy]
 tiers = ["gemini-helium", "gemini-4-carbon", "gemini-4-neon"]
+reviewer_top = ""
 retired_tiers = ["gemini-4-hydrogen"]
 helper_prefix = ""
 api_key_env = ""                 # not used by agy: it runs on the login's own quota; leave it out
@@ -52,6 +56,7 @@ keep_env = []
 # needs a token budget too, and is told about it only after it ended.
 [engines.codex]
 tiers = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"]
+reviewer_top = ""
 retired_tiers = []
 helper_prefix = ""
 api_key_env = ""                 # not used by codex: it runs on the login's own quota; leave it

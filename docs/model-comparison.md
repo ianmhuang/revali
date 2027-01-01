@@ -2,14 +2,24 @@
 
 revali can run its roles on Claude, Gemini (agy) and GPT (Codex) models. This page says which model
 suits which role, then shows the measurements behind it. They were made from 2026-12-29 to
-2027-01-01. These are suggestions: revali's defaults are unchanged, and a project sets what it wants
-([docs/configuration.md](configuration.md)).
+2027-01-01. These are suggestions, and a project sets what it wants
+([docs/configuration.md](configuration.md)). One default came out of them:
+
+> [!NOTE]
+> From 2.2.0 on the Reviewer of an Opus or Fable Developer is **Opus**, no longer Fable. Opus caught 50
+> of 54 known bugs and Fable 46, at about a third of the price and a quarter of the time. The
+> difference in bugs is within chance: read it as "as many", not as "more". A Developer and a
+> Reviewer of the same model may share blind spots; five changes run through the whole pipeline
+> showed no sign of it, which is too few to rule it out. To go back, set `reviewer_top = "fable"` under
+> `[engines.claude]`. When Fable is worth it is [below](#when-to-use-fable).
+
+"The default" in the tables and the rules below is that of revali 2.1.0, the version measured.
 
 ## Suggestions
 
-| Role | Default for an Opus Developer | Cheapest with no quality drop | Strongest, whatever it costs | When Claude is not available |
+| Role | Default for an Opus Developer in 2.1.0 | Cheapest with no quality drop | Strongest, whatever it costs | When Claude is not available |
 |---|---|---|---|---|
-| Reviewer | `claude-fable-5-2` | `claude-sonnet-5-6`; at `high`, since `medium` meets the rule only just | `claude-opus-5-6` | `gemini-4-neon` at effort `xhigh`: 45 of 54 known bugs against 46 for the default. It missed the mark set for a stand-in (46) by one |
+| Reviewer | `claude-fable-5-2`; `claude-opus-5-6` from 2.2.0 on | `claude-sonnet-5-6`; at `high`, since `medium` meets the rule only just | `claude-opus-5-6` | `gemini-4-neon` at effort `xhigh`: 45 of 54 known bugs against 46 for the default. It missed the mark set for a stand-in (46) by one |
 | Diagnosis | `claude-sonnet-5-6` | `gemini-helium`, by 0.02 USD; with Claude only, the default | no single one: five models had no miss in three runs of the hardest set | `gemini-helium`: nothing lost |
 | Writing the tests (the Reviewer does it today) | `claude-fable-5-2` | not answered: no rule was set for it | none shown; `gemini-4-neon` had the highest score, in one run | `gemini-4-neon`: nothing lost in one run |
 | Developer | the user's choice | `claude-sonnet-5-6` | `claude-opus-5-6` and `gemini-4-carbon`, level | `gemini-4-carbon`: nothing lost, but about three times the time and the price of Opus |
@@ -18,11 +28,11 @@ suits which role, then shows the measurements behind it. They were made from 202
 "No quality drop" is measured against `claude-opus-5-6` for the Developer and against the default
 for the other roles. The rules were written before the runs, and each section below states its own.
 
-A cheaper or stronger Claude Reviewer:
+A cheaper Claude Reviewer, or Opus on revali 2.1.0 and older:
 
 ```toml
 [review]
-model = "claude-opus-5-6"      # or "claude-sonnet-5-6"
+model = "claude-sonnet-5-6"    # or "claude-opus-5-6"
 ```
 
 The Reviewer and the diagnosis on agy, for when Claude is not available:
@@ -39,6 +49,21 @@ engine = "agy"
 model = "gemini-helium"
 budget_tokens = 3000000
 ```
+
+## When to use Fable
+
+In no role that was measured was Fable the best choice, and in each it was the dearest model or the
+second dearest. It stays on the ladder, and two uses are left:
+
+- **A second look at a change where a missed bug would be costly**, by another model than the one
+  that wrote it: `revali run --reviewer-model fable` for one run, or `[review] model = "fable"` for a
+  project. Expect little: Opus missed 4 of its 54 chances, three of them on one bug, and Fable caught
+  that bug in one of its three runs.
+- **Large and hard development work.** This was not measured. The changes in the Developer set are
+  small or medium, and Fable ran only three of them, once: it solved one, and Opus two of the same.
+
+The documentation audit of a release still runs on the top of the ladder, so on Fable. That was not
+measured either.
 
 ## What limits these numbers
 

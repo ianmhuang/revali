@@ -264,7 +264,7 @@ class Trailers(Case):
                 "Co-Authored-By: Claude <noreply@anthropic.com>",
                 "Revali-Round: 1",
                 "Revali-Engine: claude",
-                "Revali-Model: claude-fable-5",
+                "Revali-Model: claude-opus-5",
             ],
         )
         self.assertIn("engine: claude\n", read_file(self.rdir(), "review-1.md"))

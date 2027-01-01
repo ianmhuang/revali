@@ -82,7 +82,7 @@ class ApprovePath(RepoCase):
         self.assertEqual(state.test_files, ["tests/test_review_mul.py"])
         self.assertEqual(len(state.test_commits), 1)
         self.assertAlmostEqual(state.cost_usd, 0.5)
-        self.assertEqual(state.models_used, ["claude-fable-5"])
+        self.assertEqual(state.models_used, ["claude-opus-5"])
         self.assertFalse(state.fallback)
         # the test file is committed with the trailers, and pushed
         log = git(["log", "-1", "--format=%B"], self.repo)
@@ -99,7 +99,7 @@ class ApprovePath(RepoCase):
         self.assertIn("AC-1", tests_md)
         self.assertIn("`tests/test_review_mul.py`", tests_md)
         review_md = self.read(".revali/feature__mul/review-1.md")
-        self.assertIn("model_actual: claude-fable-5", review_md)
+        self.assertIn("model_actual: claude-opus-5", review_md)
         self.assertIn("# Review round 1: APPROVE", review_md)
         # gh: draft PR created, comment posted, body updated
         gh = [c["argv"] for c in self.fake_calls("gh")]
@@ -507,7 +507,7 @@ class ReviewerMisbehaviour(RepoCase):
         self.assertIn("sandbox setup step failed", out)
 
     def test_fallback_model_flagged(self):
-        self.claude(claude_entry(model="claude-opus-5"))
+        self.claude(claude_entry(model="claude-sonnet-5"))
         run_cli(["run", "--foreground"])
         state = State.load(self.rdir())
         self.assertTrue(state.fallback)

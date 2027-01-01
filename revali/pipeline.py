@@ -732,7 +732,7 @@ def _after_preflight(args, ctx, state: State, rdir: str, log: RunLog, baseline) 
             outcome.cost,
             [a[0] for a in ctx.doc.acs],
             ctx.cfg.paths.state_dir,
-            model_note=outcome.model_reason if ctx.reviewer_model else "",
+            model_note=outcome.model_reason if ctx.reviewer_model or outcome.limited else "",
             tokens=outcome.tokens,
         )
     prstage.post_comment(ctx, state, rdir, "review-%d" % outcome.round_no, comment, log)

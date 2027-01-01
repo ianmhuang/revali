@@ -32,7 +32,8 @@ test_guide = ""                   # optional doc telling the reviewer how tests 
 
 [review]
 engine = "claude"                 # which CLI runs the reviewer; see [engines.*] in defaults.toml
-model = "auto"                    # auto = one tier above the Developer's model (change.md author_model)
+model = "auto"                    # auto = one tier above the Developer's model (change.md author_model),
+                                  # but none above [engines.<name>] reviewer_top (Opus on Claude)
 fallback_model = "auto"           # auto = none: the reviewer runs on its model, or the run
                                   # stops at its usage limit or when it is busy
 effort = "auto"                   # auto = the engine's level for the model ([engines.*] effort)

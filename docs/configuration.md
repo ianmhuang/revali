@@ -276,21 +276,27 @@ A project's own `[review] prompt` also needs `$real_step_section` and
 ([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
 AC is reviewed like any other.
 
-Models: `model = "auto"` (the default) picks the Reviewer one tier above
-the Developer's model (`author_model` in `change.md`) and the diagnosis
-session one tier below, on the ladder of the configured engine
-(`[engines.claude] tiers = ["haiku", "sonnet", "opus", "fable"]`). A model
-is on the tier whose name it contains, with case ignored and spaces and
-underscores read as hyphens, so a display name an author tool writes
-(`Gemini 4 Neon (Medium)`) matches the tier `gemini-4-neon` as its id does. An
-unknown or missing `author_model` means the top tier for the Reviewer and
-one below the top for diagnosis. `fallback_model = "auto"` is the tiers
-below the chosen one, strongest first. For the Reviewer `auto` means no
-fallback: it runs on the model `[review] model` or `--reviewer-model` gives,
-and when that model is at its usage limit or busy the run stops so the user
-decides; an explicit `fallback_model` (a model the user named) is used as
-written. The claude engine falls back when the model is busy or unavailable. Any explicit model name passes
-through unchanged. The chosen model and the reason are printed at spawn
+Models: `model = "auto"` (the default) picks the Reviewer one tier above the Developer's
+model (`author_model` in `change.md`) and the diagnosis session one tier below, on the
+ladder of the configured engine (`[engines.claude] tiers = ["haiku", "sonnet", "opus",
+"fable"]`). `[engines.<name>] reviewer_top` is the highest tier `auto` gives the Reviewer.
+It is `"opus"` for claude, so an Opus or a Fable Developer gets an Opus Reviewer
+([docs/model-comparison.md](model-comparison.md) says why), and empty for agy and codex,
+which stands for the top of the ladder. `reviewer_top = "fable"` brings back the rule
+without a limit. It must be one of the engine's `tiers`; when a project or user file
+replaces `tiers` by a ladder without `opus` and names no `reviewer_top`, there is no
+limit. A model named in `[review] model` or `--reviewer-model` is not limited, and neither
+is the documentation audit ([docs/releasing.md](releasing.md)). A model is on the tier
+whose name it contains, with case ignored and spaces and underscores read as hyphens, so a
+display name an author tool writes (`Gemini 4 Neon (Medium)`) matches the tier
+`gemini-4-neon` as its id does. An unknown or missing `author_model` means the top tier
+for the Reviewer (`reviewer_top` when it is set) and one below the top for diagnosis.
+`fallback_model = "auto"` is the tiers below the chosen one, strongest first. For the
+Reviewer `auto` means no fallback: it runs on the model `[review] model` or
+`--reviewer-model` gives, and when that model is at its usage limit or busy the run stops
+so the user decides; an explicit `fallback_model` (a model the user named) is used as
+written. The claude engine falls back when the model is busy or unavailable. Any explicit
+model name passes through unchanged. The chosen model and the reason are printed at spawn
 time and recorded in the review and diagnosis headers.
 `revali run --reviewer-model <model>` puts `<model>` in place of `[review] model`
 for that run only (`fallback_model` is unaffected: none with `auto`, or the
@@ -298,7 +304,8 @@ model the user named);
 the reason then reads `--reviewer-model, ` and where the model stands against
 the author's tier (above, the same tier as, below; or `<model> is not on the ladder`,
 `author model not given`, or `author <model> is not on the ladder`), and a non-private
-repository's PR comment carries it too. revali never lowers the Reviewer's tier
+repository's PR comment carries it too, as it does the reason when `reviewer_top` limited
+what `auto` picked. revali never lowers the Reviewer's tier
 on its own: a session that hits its model's usage limit, or whose model is
 overloaded, stops the run instead
 ([docs/workflow.md](workflow.md)).
@@ -469,12 +476,15 @@ today and 18 known bugs, three runs each:
 
 | Reviewer | Effort | Known bugs caught, of 54 | Overrated or wrong findings, per review |
 |---|---|---|---|
+| `claude-opus-5-6` | `high` | 50 | 0.11 |
 | `claude-fable-5-2` | `high` | 46 | 0.22 |
 | `gemini-4-neon` | `xhigh` | 45 | 0.19 |
 | `gemini-4-carbon` | `medium` | 38 | 0.15 |
 | `gemini-4-neon` | `high` | 34 | 0.09 |
 | `gemini-helium` | `high` | 34 | 0.11 |
 
+- The default Reviewer of an Opus or Fable Developer is Opus. When this was measured it was
+  Fable, so the mark for a stand-in comes from Fable's row.
 - For the Reviewer set `[review] model = "gemini-4-neon"` and `[review] effort = "xhigh"`:
   `auto` runs Neon at `high`. A review then takes about 9 minutes. It caught one bug fewer than
   the mark set for a stand-in, 46.

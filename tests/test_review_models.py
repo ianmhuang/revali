@@ -98,12 +98,12 @@ class PipelineUsesAuto(RepoCase):
         meta = json.loads(self.read(".revali/feature__mul/review-1.json"))["meta"]
         self.assertEqual(meta["model_reason"], "auto: one tier above author claude-sonnet-5")
 
-    def test_unknown_author_reviewer_is_top_tier(self):
+    def test_unknown_author_reviewer_is_reviewer_top(self):
         self.claude(claude_entry())  # fixture author_model is "fixture"
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_OK, out)
         argv = self.fake_calls("claude")[0]["argv"]
-        self.assertEqual(argv_after(argv, "--model"), "fable")
+        self.assertEqual(argv_after(argv, "--model"), "opus")
         self.assertNotIn(
             "--fallback-model", argv
         )  # feature/usage-limit AC-8: a Reviewer has no auto fallback
@@ -131,7 +131,7 @@ class PipelineUsesAuto(RepoCase):
         code, out = run_cli(["run", "--foreground"])
         self.assertEqual(code, EXIT_ACTION, out)
         reviewer, diagnoser = [c["argv"] for c in self.fake_calls("claude")]
-        self.assertEqual(argv_after(reviewer, "--model"), "fable")
+        self.assertEqual(argv_after(reviewer, "--model"), "opus")
         self.assertEqual(argv_after(diagnoser, "--model"), "sonnet")
         self.assertEqual(argv_after(diagnoser, "--fallback-model"), "haiku")
         self.assertIn("diagnoser sonnet (auto: one tier below author claude-opus-5)", out)
