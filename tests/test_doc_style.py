@@ -31,7 +31,6 @@ RECORD = {
     "docs/commands.md": {"paragraph": 128},
     "docs/files.md": {"paragraph": 190, "cell": 729, "page": 1114},
     "docs/overview.md": {"item": 8, "cell": 46, "diagram": 21},
-    "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1321, "section": 389},
 }
 
 

@@ -49,7 +49,7 @@ the reason are printed at spawn time and recorded in the review and diagnosis he
 - It must be one of the engine's `tiers`. When a project or user file replaces `tiers` by a ladder
   without `opus` and names no `reviewer_top`, there is no limit.
 - A model named in `[review] model` or `--reviewer-model` is not limited, and neither is the
-  documentation audit ([docs/releasing.md](../releasing.md)).
+  documentation audit ([docs/releasing/audit.md](../releasing/audit.md)).
 
 ### Fallback models
 

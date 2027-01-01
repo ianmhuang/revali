@@ -158,7 +158,7 @@ class AuditLows(unittest.TestCase):
     def test_releasing_refusal_names_five_paths(self):
         self.assertIn(
             "the message names the paths that differ (the first five, then a count of the rest)",
-            flat("docs", "releasing.md"),
+            flat("docs", "releasing", "branches.md"),
         )
 
     def test_bench_third_case(self):
@@ -191,7 +191,7 @@ class PromptVersionReason(unittest.TestCase):
     """AC-6"""
 
     def test_releasing_gives_the_conventions_reason(self):
-        text = flat("docs", "releasing.md")
+        text = flat("docs", "releasing", "audit.md")
         self.assertIn(
             "They are not the Reviewer's prompt or schema, so changing them does not change "
             "`PROMPT_VERSION`.",

@@ -165,10 +165,10 @@ class Changelog(unittest.TestCase):
 
 
 class ReleasingNamesThePlaces(unittest.TestCase):
-    """AC-5, on the repository's own docs/releasing.md."""
+    """AC-5, on the repository's own docs/releasing/release.md."""
 
     def test_every_place_a_version_bump_touches_is_named(self):
-        page = read(ROOT, "docs/releasing.md")
+        page = read(ROOT, "docs/releasing/release.md")
         files = comparing_files()
         self.assertNotEqual(files, [], "no test compares VERSION with a literal any more")
         for place in ["revali/__init__.py", "CHANGELOG.md"] + files:
@@ -196,7 +196,7 @@ class TheProjectTestCatchesIt(unittest.TestCase):
         # a mistake proves nothing unless the untouched copy passes
         self.assertEqual(self.base_code, 0, "the untouched copy does not pass:\n" + self.base_out)
         self.changelog = read(self.copy, "CHANGELOG.md")
-        self.page = read(self.copy, "docs/releasing.md")
+        self.page = read(self.copy, "docs/releasing/release.md")
 
     def run_with(self, rel, text):
         """Put `text` at `rel` in the copy, run the project's test, put the file back."""
@@ -269,7 +269,7 @@ class TheProjectTestCatchesIt(unittest.TestCase):
             with self.subTest(place=place):
                 self.assertIn(place, self.page)
                 code, out = self.run_with(
-                    "docs/releasing.md", self.page.replace(place, "somewhere")
+                    "docs/releasing/release.md", self.page.replace(place, "somewhere")
                 )
                 self.assertNotEqual(code, 0, out)
 

@@ -32,7 +32,7 @@ With `[badges] check = true` it is also done:
 
 `revali release <version>` runs on the base branch, or on `[project] release_branch` when it names another
 branch. A failed check, or `--dry-run`, creates and pushes nothing; no branch, commit or file is touched
-([docs/releasing.md](../releasing.md)).
+([docs/releasing/release.md](../releasing/release.md)).
 
 1. It fetches: `git fetch origin <base>`; with a release branch `git fetch origin <release branch>` and then
    `git fetch origin <base>`.

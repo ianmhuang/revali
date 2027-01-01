@@ -259,7 +259,9 @@ class Docs(unittest.TestCase):
 
     def test_the_tools_say_how_they_stop(self):  # PR #99 round 2 follow-ups
         self.assertIn("stopped by its model's usage limit", self.flat("bench", "README.md"))
-        self.assertIn("stopped by its model's usage limit", self.flat("docs", "releasing.md"))
+        self.assertIn(
+            "stopped by its model's usage limit", self.flat("docs", "releasing", "audit.md")
+        )
 
     def test_skill_tells_the_session_to_ask(self):
         text = self.flat("skill", "SKILL.md")

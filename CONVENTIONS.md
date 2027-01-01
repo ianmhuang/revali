@@ -71,7 +71,7 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
   under `docs/` that describes it ([docs/commands.md](docs/commands.md) for the command
   list), or [README.md](README.md) for the status line and the everyday commands (and
   `templates/` when a key is involved), in the same change. Which changes to them make a
-  release major is in [docs/releasing.md](docs/releasing.md#making-a-release), step 3.
+  release major is in [docs/releasing/release.md](docs/releasing/release.md#the-steps), step 3.
 - Every git or GitHub side effect the tool performs is listed in
   [docs/side-effects.md](docs/side-effects.md) or on a page under `docs/side-effects/` it leads to.
 
