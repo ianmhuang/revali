@@ -85,12 +85,14 @@ the mix of projects has changed.
 
 ## Workflow
 
-From the request to the commit: the acceptance criteria, what preflight reminds of, what the author session
-reads: [docs/workflow/change.md](workflow/change.md#the-steps).
+From the request to the commit: the acceptance criteria, what preflight
+reminds of, what the author session reads:
+[docs/workflow/change.md](workflow/change.md#the-steps).
 
 ## Several agents on one repository
 
-One worktree for each, merging from it, and a PR that was merged or closed elsewhere:
+One worktree for each, merging from it, and a PR that was merged or
+closed elsewhere:
 [docs/workflow/worktrees.md](workflow/worktrees.md#several-agents-on-one-repository).
 
 ## Running
