@@ -319,7 +319,7 @@ class Docs(unittest.TestCase):
         self.assertRegex(workflow, r"commits, runs `revali preflight`")
 
     def test_configuration_states_the_list_and_its_limit(self):
-        conf = read(os.path.join(ROOT, "docs", "configuration.md"))
+        conf = read(os.path.join(ROOT, "docs", "configuration", "review.md"))
         para = conf[conf.index("`[review] doc_roots`") :]
         para = para[: para.index("\n\n")]
         self.assertRegex(para, r"(?s)preflight.*at most 10")

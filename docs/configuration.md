@@ -19,9 +19,12 @@ Three files hold the settings; the most specific one wins:
 | merge only after a certain CI check | `[merge] required_checks` |
 | change the release labels of a PR | `[pr] release_labels`, `kind_labels` |
 
-[docs/configuration/keys.md](configuration/keys.md) has every key with its default, and
-[docs/configuration/pull-requests.md](configuration/pull-requests.md) CI checks, labels, badges and
-document length.
+| Page | What it has |
+|---|---|
+| [docs/configuration/keys.md](configuration/keys.md) | every key with its default |
+| [docs/configuration/validation.md](configuration/validation.md) | platforms, the tests, lint and format |
+| [docs/configuration/review.md](configuration/review.md) | what the Reviewer sees, where its files go |
+| [docs/configuration/pull-requests.md](configuration/pull-requests.md) | CI checks, labels, badges, document length |
 
 ## On this page
 
@@ -131,275 +134,31 @@ runner, `local` on a Windows host included.
 
 ### Several platforms in one run
 
-The preflight of `revali run` probes
-the runner of every listed platform in list order (`revali preflight` and
-`run --dry-run` probe none) and stops at
-the first that cannot start, naming it (`validate.<name>: ...`) when more
-than one platform is listed. The baseline and every validation
-run on every listed platform, one after another in list order: the
-baseline stops at the first platform that fails, validation runs them all
-and FAILs when any of them does, each failing platform with its own base
-rerun and diagnosis. A `setup` or `build` step that fails on any platform
-stops validation at once with exit 1 (an environment problem, not a
-verdict): no diagnosis, and the platforms after it are not run. The diagnosis prompt names the platform and runner
-that failed, with one platform listed too, and with more than one lists
-how the other platforms of the same validation went (PASS, FAIL at a
-step, or not run and why); the issue body for a pre-existing bug names
-the platform and runner as well. Their times add up, and so do their
-costs: each diagnosis has its own `[validate] budget_usd`, so one
-validation can spend up to that budget times the number of failing
-platforms. The reviewer's smoke run uses the first platform only. A
-project's own `[validate] prompt` gets the diagnosis prompt's placeholders
-(`$branch`, `$base`, `$kind`, `$platform`, `$runner`, `$other_platforms`,
-`$failed_step`, `$failed_cmd`, `$failed_exit`, `$timed_out_note`,
-`$change_md`, `$tests_md`, `$test_files`, `$guard_tests`, `$log_lines`, `$log_tail`,
-`$base_sha`, `$base_rerun`); one written before a placeholder existed
-leaves that text out. With more than one platform listed, the sandbox
-labels, logs and diagnosis files carry the platform's name
-([docs/files.md](files.md)).
+What each step does when more than one is listed:
+[Several platforms in one run](configuration/validation.md#several-platforms-in-one-run).
 
 [Back to top](#configuration)
 
 ## Validation
 
-For `runner = "wsl"`, a `wsl.exe` call whose output carries one of
-`wsl_transient_errors` (default `["Wsl/Service/WSAETIMEDOUT"]`, matched after
-the NUL bytes of wsl.exe's UTF-16 messages are removed) is tried again after
-`wsl_retry_wait_s` seconds (default 30), up to `wsl_retries` times (default 2;
-0 turns it off); see [docs/sandbox.md](sandbox.md).
-For `runner = "wsl"` and `runner = "ssh"`, `max_procs` (default 4096) is the
-`ulimit -u` the sandbox sets, 0 for none. It is a total for every process
-and thread of the user in that WSL distro or on that ssh host, other
-sandboxes and the user's own programs included, not an allowance per
-sandbox; see [docs/sandbox.md](sandbox.md).
-
-### `reuse_baseline`
-
-`[validate] reuse_baseline` (default true) lets validation skip the
-existing suite (`test`) when the baseline already ran it on the same tree:
-every commit since the baseline carries the reviewer's `Revali-Round`
-trailer and touches only `test_dir`, and the baseline ran on every platform
-listed now (a state file that does not record the platforms, written
-before validation covered every platform, counts as the first platform
-only). A fix round, an author commit or a
-rebase brings the full suite back; `revali reset` makes the next run redo
-the baseline, after which validation may reuse it again. Set the key to
-false to run the suite every time.
-
-### `guard_tests`
-
-`[validate] guard_tests` (default `[]`) lists repository-relative test files of the
-project's own suite that check the test files themselves, such as a test that fails when a
-test file is not registered. Every validation, on every listed platform, adds them to
-`new_test`'s `{files}` after the reviewer's files (a guard that is one of them is not named
-twice), whether it runs `test` or reuses the baseline, so a reviewer test file that breaks
-a guard fails validation in the round that added it. When no reviewer file is named
-`new_test` is skipped and the guards with it. The validation's log line, its `tests.md`
-section and the PR comment name the guards added to `new_test` (also when an earlier step
-failed and `new_test` did not run), and so does the diagnosis prompt when
-the failed step is `new_test`, saying that the guards belong to the project's suite and that
-the base rerun leaves them out. The base rerun and the review stage's smoke run do not add
-them. The preflight of `revali run`, `revali preflight` and
-`run --dry-run` stop with exit 1 when an entry is not a path inside the repository, names
-no file in HEAD, or when a listed platform's `new_test` has no `{files}` to add them to.
-
-### `parallel_baseline`
-
-`[validate] parallel_baseline` (default true) starts the baseline when the
-other preflight checks have passed and lets it run while the PR stage and
-the round 1 reviewer run, instead of before them. When it fails, the
-reviewer session is stopped (its cost is then not known) or its answer is
-discarded, and the run ends as a failed baseline always did (exit 1, "branch
-is broken before review"), except that the branch may already be pushed with
-its draft PR open. Set it to false for the old order: nothing is pushed and
-no reviewer is paid for a branch whose suite fails.
-
-### `rerun_on_base`
-
-`[validate] rerun_on_base` (default true) makes a validation that fails
-in the reviewer's tests (`new_test`) run the same test files once more on
-the base tip, so the diagnosis session can tell whether the branch
-introduced the failure or inherited it (`introduced_by` in its answer);
-see [docs/sandbox.md](sandbox.md). False skips that rerun.
-
-### `issue_on`
-
-`[validate] issue_on` (default true) opens one GitHub issue when the
-diagnosis of a failed validation marks a failure `cause: code` and
-`introduced_by: base`: the reviewer's test fails on the base tip for the
-same reason as on the branch, so the code was wrong before the branch. The
-issue is created with `gh issue create` as the author, titled
-`Pre-existing: <test id> fails on <base>` (`Pre-existing: <test id> and <n>
-more fail on <base>` when there are several, `<test id>` the first in sort
-order), labelled `bug` when the
-repository has that label (revali does not create `bug`), and assigned to the
-author's gh login when `issue_assignee = "author"` (the default; `""`
-leaves it unassigned). Its body is [templates/issue.md](../templates/issue.md) in revali, a
-`$placeholder` template (`$pr`, `$pr_url`, `$round`, `$validation`,
-`$platform`, the platform the failure was seen on, `$version`, `$branch`,
-`$base`, `$base_sha`, `$tests`, `$evidence`,
-`$diagnosis`, `$acceptance`, `$fix`); `issue_template` names a project file
-to use instead. On a repository that is not private the output, the
-diagnosis text and the suggested fix are withheld, as in PR comments. Each
-failing platform is diagnosed on its own, and each diagnosis opens at most
-one issue for its base-introduced failures, so a validation that fails on two
-platforms with different failing tests opens two. When the branch's earlier
-issues already name every failing test, revali links them instead of opening
-one, and an open issue in the repository with exactly the same title (opened
-from another branch or worktree) is reused: it is recorded as found, not
-opened. The issue numbers are in `state.json` (`issues`), `tests.md`, the
-PR comment and the `ACTION NEEDED` summary; `revali merge` comments on
-every one a branch commit references with `Fixes #n` or another closing keyword (see
-[docs/side-effects.md](side-effects.md)). False opens nothing.
-
-[Back to top](#configuration)
+When the existing suite runs and when it is skipped, your own tests beside the Reviewer's, the issue for
+a bug the base already had, and the limits in the sandbox:
+[docs/configuration/validation.md](configuration/validation.md#validation).
 
 ## Lint and format
 
-`[project] lint` is one shell line (`ruff check . && black --check .`, say)
-that the preflight of `revali run` runs on the working tree and stops on with
-exit 2 (`revali preflight` and `run --dry-run` print it and do not run it); the
-same line gates the reviewer's tests: after the reviewer writes them the line
-runs again and a failure sends the reviewer back, once per round whatever the
-reason, so a failure on the attempt after that bounce ends the run (see
-[docs/side-effects.md](side-effects.md)). Whenever the line runs over the reviewer's tests, the reviewer's
-new files are intent-to-add (`git add -N`), so `git ls-files` lists them and a line that checks only
-tracked files sees them; they are untracked again afterwards (see
-[docs/side-effects.md](side-effects.md)). Leave it empty and nothing checks formatting or style, for your
-diff or for the reviewer's files; preflight prints a note when that is so.
-
-### `format`
-
-`[project] format` (default empty) is the formatter for the reviewer's
-tests, one shell line with `{files}` (`black {files}`, say). The reviewer
-has no shell to run a formatter, so after each reviewer attempt revali runs
-this line on the host, then the `lint` line: a file that only needed
-formatting passes without sending the reviewer back. It runs over the files
-under `test_dir` that differ from HEAD after the attempt: those the reviewer
-wrote or changed in it, and with `[review] tests = "archive"` also the
-earlier rounds' files placed back for the round. `{files}` is required, so
-the line touches nothing else; preflight stops with exit 2 without it. The line's exit code is logged,
-not judged; lint decides. With `lint` empty the format line still runs and
-nothing checks its result; preflight's empty-lint note says so.
-
-[Back to top](#configuration)
+The line your diff and the Reviewer's tests have to pass, and the formatter for those tests:
+[Lint and format](configuration/validation.md#lint-and-format).
 
 ## Where the review files go
 
-`[paths] archive_dir` (default `archive`) is where `revali merge` moves the
-branch's `.revali/<branch>/` once the PR is merged (and `revali archive` once
-the PR was merged or closed elsewhere), as
-`<owner>__<repo>/<pr>-<branch>/` under it: the review record outlives the
-branch as a local or shared knowledge base. A relative value sits under
-`~/.revali/` (`REVALI_HOME`), `~` is expanded, an absolute path is used as
-written; the user file and the project file may both set it. Empty deletes
-the directory, as before the key existed.
-
-### The Reviewer's tests
-
-`[review] tests` (default `commit`) says where the reviewer's acceptance
-tests go. `commit` is the behaviour described everywhere else in these
-docs: each round's files are committed on the branch with the
-`Revali-Round` trailer and merge with it. `tests = "archive"` keeps them out
-of the repository: the reviewer still writes into `test_dir`, the `lint` line and
-the smoke run still see the files there, but at the end of the round they
-move to `.revali/<branch>/tests/<their repository path>` and nothing is
-committed or pushed; the working tree is clean between rounds. Before
-each later round they are copied back into `test_dir` (untracked) for the
-reviewer to update or delete, validation and the base rerun send them into
-the sandbox as extra files at the same paths, and at `revali merge` they
-move to `archive_dir` with the rest of `.revali/<branch>/` (so `archive`
-needs a non-empty `archive_dir`; the pair is refused otherwise). What
-archive mode does not do: it never commits a test file; a rebase or amend
-does not restart the review, since there is no reviewer commit to lose
-(the next push is forced with lease); the mode cannot change while a
-branch has review rounds (a run with the other value stops with exit 2
-before it pushes anything; start a new branch for the other mode). On
-every run the state's list of the reviewer's files is rebuilt from the
-archive directory, so `revali reset` loses none of them; an archived path
-that HEAD tracks is yours and is removed from the archive (`run --dry-run`
-only says so and deletes nothing). `revali status`
-prints the recorded mode (`tests: archive`) once the branch has a round.
-A commit-mode run that finds that directory non-empty (rounds in archive
-mode, then a `reset` and the key switched) logs the files it will never
-use, on `run --dry-run` too; delete the directory yourself, or they move
-to `archive_dir` with the rest at merge.
-
-[Back to top](#configuration)
+The archive after the merge, and how to keep the Reviewer's tests out of the repository:
+[Where the review files go](configuration/review.md#where-the-review-files-go).
 
 ## What the Reviewer sees
 
-`[review] exclude` (default `[]`) lists the changed files the review leaves out. A
-pattern matches a file's whole path, its file name, or a `dir/**` prefix; a renamed
-file is judged by its new name. The reviewer's test pattern (`test_file_pattern`)
-leaves files out the same way, but only the files the branch adds; a file already on
-the base, an earlier change's reviewer test included, is reviewed and counted like any
-other change. So is a file git reports as renamed from a base file the branch deletes
-(renames are found at 50% similarity), even when the reviewer wrote it on this branch.
-The files left out are missing from the reviewer's diff (the prompt names them), from
-preflight's diff size and list of long lines ([workflow.md](workflow.md#workflow-1)), and from
-the related documents below. A test file already on the
-base that `exclude` leaves out stays on the prompt's list of existing test files the
-change modifies, deletes or renames, marked as omitted from the diff (with its new path
-when it was renamed), so the reviewer still judges its change. When the diff size is over
-`[review] max_diff_lines`, preflight's refusal lists below its first line the counted files
-with the most lines and then the files left out, each with its line count, a file left out
-with its reason (`reviewer test` or `[review] exclude`).
-
-### `selfcheck`
-
-`[review] selfcheck` (default `false`) and `[review] selfcheck_min_lines` (default 300)
-are about the Developer's AC self-check, `.revali/<branch>/selfcheck.md` (its format is in
-[files.md](files.md)). Preflight checks the file before the first review round only, for a
-change that is not `kind: docs` and has at least `selfcheck_min_lines` lines by preflight's
-own count (the `diff:` line); `revali preflight` and `run --dry-run` check it the same way.
-With `selfcheck = true` a missing file stops preflight with exit 2. With either value a file
-that is there must have a line for every AC of `change.md`: preflight names each AC without
-one and stops with exit 2, before lint, the secrets scan and the baseline; a file that
-cannot be read or is not UTF-8 stops the same way (a BOM is ignored). A line marked
-`not met` does not stop; preflight notes it and asks for the reason in `change.md`. When the
-check passes, preflight prints `selfcheck: <n> AC, <m> not met`. The file is not in the
-Reviewer prompt, and revali moves it out of the repository before every Reviewer session,
-whatever `selfcheck` is set to, so the Reviewer's tools do not find it in the working tree
-([files.md](files.md) says where it goes and how it comes back for the archive).
-
-### `doc_roots`
-
-`[review] doc_roots` (default `["README.md", "CONVENTIONS.md",
-"AGENTS.md", "CLAUDE.md"]`) are the roots of the project's documentation graph: every
-file reachable from them through relative Markdown links, at any depth. The
-reviewer prompt lists the Markdown documents of that graph that link to a
-file the diff changes, or that name in a code span something the diff adds
-or removes: a word with a `_`, `-`, `.`, `/` or camelCase hump (`max_procs`,
-`--branch`; not `run`) found as a whole word on a changed line of another
-file, or a changed file's whole path. The changed lines of files under `test_dir` do not
-count (a test's identifiers would list documents the change does not concern); a link to a
-test file, or its whole path, does. Files the review leaves out (`[review] exclude` and
-the test pattern, above) do not count. Documents
-outside the graph are not searched, and a document the diff changes itself
-is marked so. The list ends with a map of the graph's documents and their
-depth, at most `doc_map_max` of them (default 100; 0 leaves the map out).
-The checklist's documentation item then asks the reviewer to compare those
-documents with the new behaviour. A project's own `[review] prompt` gets
-the section through `$related_docs_section`; one written before the
-placeholder existed leaves it out. `doc_roots = []` turns all of it off; a
-root that does not exist is skipped, and a graph that cannot be read is
-logged and noted in the prompt without stopping the review. When every other
-check has passed, preflight (`revali preflight`, `run --dry-run` and the
-preflight of `run`, in the run's log) prints the same list without the
-documents the diff changes, at most 10 of them in the prompt's order, then how
-many more there are; it prints nothing when none is left, one line when the
-graph cannot be read, a git call for it fails or none of the roots exists, and
-never stops for it.
-
-### A prompt of your own
-
-A project's own `[review] prompt` also needs `$real_step_section` and
-`$real_tests_section`, which carry the rules for an AC marked `(real)`
-([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
-AC is reviewed like any other.
-
-[Back to top](#configuration)
+Files left out of the review, the self-check, the documents a change concerns, and a prompt of your
+own: [What the Reviewer sees](configuration/review.md#what-the-reviewer-sees).
 
 ## Models
 

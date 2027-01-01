@@ -18,7 +18,12 @@ from tests.helpers import ROOT, rmtree_force
 ROOTS = ["README.md", "CONVENTIONS.md", "CLAUDE.md"]
 # not documentation: test fixtures, and the benchmark's cases (a past round's text, verbatim)
 NOT_DOCS = ("tests", "bench/cases")
-KEY_DOCS = ["docs/configuration.md", "docs/files.md"]
+KEY_DOCS = [
+    "docs/configuration.md",
+    "docs/configuration/validation.md",
+    "docs/configuration/review.md",
+    "docs/files.md",
+]
 KEY_TEMPLATES = ["templates/revali.toml", "templates/user-config.toml"]
 # a key that is meant to stay out of the documentation, with the reason
 UNDOCUMENTED = {}

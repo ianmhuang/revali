@@ -116,7 +116,9 @@ class Version(unittest.TestCase):
         self.assertGreaterEqual(int(PROMPT_VERSION), 10)  # PR #78 F2: the suite's form
 
     def docs(self):
-        with open(os.path.join(ROOT, "docs", "configuration.md"), encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT, "docs", "configuration", "validation.md"), encoding="utf-8"
+        ) as f:
             return f.read()
 
     def test_docs_list_the_placeholder(self):

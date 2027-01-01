@@ -158,7 +158,7 @@ The Reviewer cannot repeat the try either, so for a marked criterion it compares
 result as the reason. The prompt carries these rules only when change.md marks a criterion; an
 unmarked one is reviewed like any other, and every other review gets the prompt it got before. A
 project's own `[review] prompt` needs the two placeholders for them
-([configuration.md](configuration.md)). A
+([docs/configuration/review.md](configuration/review.md#a-prompt-of-your-own)). A
 result that contradicts the criterion blocks the merge, and so does a missing one: no result,
 only that it ran, or less tried than the criterion asks. "Unverified" does not block; the
 review's summary says what was not tried.
@@ -269,7 +269,7 @@ review round, the cost of each round (`cost per round: r1 $4.10, r2 $2.30`, then
 ended without a round, when there are any; READY TO MERGE and the `merge` summary print
 the same line) and `tests: commit` or `tests: archive`: the mode its rounds run
 in, fixed for the branch (`[review] tests` in
-[docs/configuration.md](configuration.md)). When any of the branch's sessions ran on the API
+[docs/configuration/review.md](configuration/review.md#changing-the-mode)). When any of the branch's sessions ran on the API
 key `[engines.claude] api_key_env` names, `status` and READY TO MERGE also print
 `API key: <n> session(s), $<cost>`, and so does the `run:` line before the timing line that
 ends each run's log. When any of them ran on an engine that reports tokens but no price,
@@ -323,7 +323,8 @@ diff is too large, git tracks files in the state directory, nothing changed
 since a review or validation that asked for a fix, `[review] tests`
 differs from the mode the branch's rounds ran in, or the author's
 `selfcheck.md` is missing an AC, cannot be read or is not UTF-8 (or is missing
-while `[review] selfcheck` requires it; [configuration.md](configuration.md)).
+while `[review] selfcheck` requires it;
+[docs/configuration/review.md](configuration/review.md#selfcheck)).
 `run --dry-run` ends at `preflight` with exit 0. A run that dies
 without recording a result keeps its last stage, and `wait` and `status` report
 it as died (below). `revali archive` records `merged` or `closed` from any stage

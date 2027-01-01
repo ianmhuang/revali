@@ -135,7 +135,7 @@ class Documented(unittest.TestCase):  # AC-4
         for rel in ("docs/workflow.md",):
             text = " ".join(read(rel).split())
             self.assertIn("the `[validate] guard_tests` files that ran with them", text, rel)
-        text = " ".join(read("docs/configuration.md").split())
+        text = " ".join(read("docs/configuration/validation.md").split())
         self.assertIn("and so does the diagnosis prompt when the failed step is `new_test`", text)
         self.assertIn("the base rerun leaves them out", text)
 

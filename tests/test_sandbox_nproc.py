@@ -456,7 +456,7 @@ class Docs(unittest.TestCase):
         self.assertIn("local runner", text)
 
     def test_configuration_md(self):
-        self.assertIn("`max_procs`", self.read("docs", "configuration.md"))
+        self.assertIn("`max_procs`", self.read("docs", "configuration", "validation.md"))
 
     def test_template(self):
         self.assertRegex(self.read("templates", "revali.toml"), r"(?m)^#\s*max_procs\s*=")

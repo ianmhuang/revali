@@ -373,7 +373,9 @@ class Docs(unittest.TestCase):
         )
         self.assertIn("restored whoever made it", text)  # round 1 F3
         self.assertIn("marked intent-to-add when the run was killed", text)  # round 1 F2
-        with open(os.path.join(ROOT, "docs", "configuration.md"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "configuration", "validation.md"), encoding="utf-8"
+        ) as fh:
             config = " ".join(fh.read().split())
         self.assertIn("intent-to-add (`git add -N`)", config)  # round 1 F4
 

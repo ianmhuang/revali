@@ -164,7 +164,7 @@ class OtherDocuments(unittest.TestCase):
     def test_configuration_dry_run_keeps_the_archive(self):
         self.assertIn(
             "is removed from the archive (`run --dry-run` only says so and deletes nothing)",
-            flat("docs", "configuration.md"),
+            flat("docs", "configuration", "review.md"),
         )
 
     def test_configuration_ok_line(self):

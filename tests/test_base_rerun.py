@@ -407,7 +407,7 @@ class DocsAndSchema(unittest.TestCase):
         self.assertIn("rerun_on_base", template["validate"])
 
     def test_docs_mention_it(self):
-        self.assertIn("rerun_on_base", read("docs", "configuration.md"))  # AC-8
+        self.assertIn("rerun_on_base", read("docs", "configuration", "validation.md"))  # AC-8
         self.assertIn("Base rerun", read("docs", "files.md"))
         sandbox = read("docs", "sandbox.md")
         self.assertIn("base", sandbox)
@@ -417,7 +417,7 @@ class DocsAndSchema(unittest.TestCase):
         self.assertIn("base", row)
 
     def test_reset_is_described_as_redoing_the_baseline(self):
-        text = read("docs", "configuration.md")
+        text = read("docs", "configuration", "validation.md")
         self.assertNotIn("`revali reset` all bring the full suite back", text)  # AC-11
         idx = text.index("revali reset")
         self.assertIn("baseline", text[idx : idx + 200])

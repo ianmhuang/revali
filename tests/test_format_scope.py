@@ -117,7 +117,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_configuration_md(self):
-        text = self.text("configuration.md")
+        text = self.text("configuration/validation.md")
         para = text.split("`[project] format` (default empty)", 1)[1]
         para = para.split("`[paths] archive_dir`", 1)[0]
         self.assertNotIn("that attempt's new test files", para)

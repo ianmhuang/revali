@@ -92,6 +92,6 @@ class Documented(unittest.TestCase):
     """AC-6"""
 
     def test_configuration_says_test_files_do_not_count(self):
-        with open(os.path.join(HERE, "docs", "configuration.md"), encoding="utf-8") as fh:
+        with open(os.path.join(HERE, "docs", "configuration", "review.md"), encoding="utf-8") as fh:
             text = " ".join(fh.read().split())
         self.assertIn("changed lines of files under `test_dir` do not count", text)

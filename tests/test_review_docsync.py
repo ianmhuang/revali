@@ -20,7 +20,12 @@ from tests.helpers import ROOT, rmtree_force
 ROOTS = ["README.md", "CONVENTIONS.md", "CLAUDE.md"]
 # AC-3: not counted
 NOT_COUNTED = (".revali", ".git", "tests", "bench/cases")
-KEY_DOCS = ("docs/configuration.md", "docs/files.md")
+KEY_DOCS = (
+    "docs/configuration.md",
+    "docs/configuration/validation.md",
+    "docs/configuration/review.md",
+    "docs/files.md",
+)
 KEY_TEMPLATES = ("templates/revali.toml", "templates/user-config.toml")
 SPAN = re.compile(r"`[^`\n]*`")
 

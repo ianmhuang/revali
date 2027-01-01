@@ -353,7 +353,9 @@ class Configuration(IssueCase):
         self.assertEqual(defaults["issue_template"], "")
         with open(os.path.join(ROOT, "templates", "revali.toml"), "r", encoding="utf-8") as fh:
             template = fh.read()
-        with open(os.path.join(ROOT, "docs", "configuration.md"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT, "docs", "configuration", "validation.md"), "r", encoding="utf-8"
+        ) as fh:
             configuration = fh.read()
         for key in ("issue_on", "issue_assignee", "issue_template"):
             self.assertIn(key, template, key)

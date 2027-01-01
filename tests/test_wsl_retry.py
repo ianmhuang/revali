@@ -271,7 +271,7 @@ class Docs(unittest.TestCase):
             return fh.read()
 
     def test_configuration_md(self):
-        text = self.read(os.path.join("docs", "configuration.md"))
+        text = self.read(os.path.join("docs", "configuration", "validation.md"))
         for key in self.KEYS:
             self.assertIn("`%s`" % key, text)
 

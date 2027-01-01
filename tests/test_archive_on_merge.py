@@ -240,7 +240,7 @@ class DocsAndPrompt(unittest.TestCase):
         self.assertIn("archive_dir", files)
         self.assertIn("revali merge", files)
         self.assertNotIn("when the merge removes it", files)
-        self.assertIn("archive_dir", read(os.path.join(ROOT, "docs", "configuration.md")))
+        self.assertIn("archive_dir", read(os.path.join(ROOT, "docs", "configuration", "review.md")))
         self.assertIn("archive_dir", read(os.path.join(ROOT, "templates", "user-config.toml")))
         side = read(os.path.join(ROOT, "docs", "side-effects.md"))
         self.assertIn("archive_dir", side)

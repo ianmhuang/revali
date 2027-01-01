@@ -167,7 +167,7 @@ class ConfigAndDocs(unittest.TestCase):
         self.assertIsInstance(template["validate"]["rerun_on_base"], bool)
 
     def test_configuration_page(self):
-        text = repo_file("docs", "configuration.md")
+        text = repo_file("docs", "configuration", "validation.md")
         self.assertIn("rerun_on_base", text)
         idx = text.index("rerun_on_base")
         self.assertIn("introduced_by", text[idx : idx + 800])
@@ -193,7 +193,7 @@ class ConfigAndDocs(unittest.TestCase):
 
     def test_reset_redoes_the_baseline(self):
         # AC-11
-        text = repo_file("docs", "configuration.md")
+        text = repo_file("docs", "configuration", "validation.md")
         self.assertNotIn("`revali reset` all bring the full suite back", text)
         idx = text.index("`revali reset`")
         window = text[idx : idx + 200]

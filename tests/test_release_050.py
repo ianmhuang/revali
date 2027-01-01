@@ -186,7 +186,7 @@ class OtherDocuments(unittest.TestCase):
         self.assertIn(
             "stops at the first that cannot start, naming it (`validate.<name>: ...`) when "
             "more than one platform is listed.",
-            flat("docs", "configuration.md"),
+            flat("docs", "configuration", "validation.md"),
         )
 
     def test_configuration_setup_or_build(self):
@@ -194,7 +194,7 @@ class OtherDocuments(unittest.TestCase):
             "A `setup` or `build` step that fails on any platform stops validation at once "
             "with exit 1 (an environment problem, not a verdict): no diagnosis, and the "
             "platforms after it are not run.",
-            flat("docs", "configuration.md"),
+            flat("docs", "configuration", "validation.md"),
         )
 
     def test_configuration_reviewer_model_reasons(self):
