@@ -5,7 +5,8 @@ what a `hint:` line means, is in [docs/workflow/fix-cycles.md](fix-cycles.md).
 
 `wait` ends with `<stage>: <message>` and returns the exit code. The full message, which begins with READY TO
 MERGE, ACTION NEEDED, NEEDS A HUMAN or ERROR, is at the end of `.revali/<branch>/logs/run.log`; with
-`run --foreground` it is in the output.
+`run --foreground` it is in the output. A run that `run` refuses before it detaches (the working tree is not clean)
+is not in that log: `run` prints the message itself, and `wait` repeats it.
 
 ## Every result
 
@@ -20,25 +21,28 @@ MERGE, ACTION NEEDED, NEEDS A HUMAN or ERROR, is at the end of `.revali/<branch>
 | the [baseline](running.md#the-baseline) fails | 1 | `error: branch is broken before review: ...` | repair the suite, commit, run again |
 | a usage limit, or an overloaded model | 1 | `error: reviewer model <m> hit its usage limit: ...`, or `is overloaded` | [wait, or name another model](#usage-limits) |
 | something else stops it: the working tree, change.md, the configuration, a login, the Reviewer's session, the sandbox, git or GitHub, an unexpected error | 1 | `error:` and the reason | do what the message says, run again |
-| `revali stop` stopped it, or closed a run that had died | 1 | `stopped: stopped by user at stage '<stage>'`, or `stopped: found dead at stage '<stage>' ...` | run again when you want to go on |
-| a dry run (`run --dry-run`) | 0 | `preflight: dry run: would push ...` | nothing was pushed; run without `--dry-run` |
+| `revali stop` stopped it, or closed a run that had died | 1 | `stopped: stopped by user at stage '<stage>'`, or `stopped: found dead at stage '<stage>' ...` | run again |
+| a dry run (`run --dry-run`) | 0 | `preflight: dry run: would push ...` | nothing was pushed |
 
 ### Without a result
 
-What `run` and `wait` can also print, and the exit code then:
+What `run` and `wait` can also print:
 
 | What is printed | By | Exit | What to do |
 |---|---|---|---|
 | `started revali run (pid <n>); ...` | `run` | 0 | `revali wait`: the run is only started |
-| `ERROR: a revali run is already in progress ...`, or with `--foreground` `ERROR: another revali run holds the lock ...` | `run` | 1 | wait for that run or stop it; the recorded result stays as it is |
+| `ERROR: a revali run is already in progress ...`, or with `--foreground` `ERROR: another revali run holds the lock ...` | `run` | 1 | wait for that run or stop it |
 | `ERROR: --reviewer-model needs a model name ...` | `run` | 1 | name a model |
-| `still running (pid <n>), stage <stage>; call ... again` | `wait` | 4 | call it again: its `--timeout` ran out, the run goes on |
-| `merged: ...` or `closed: ...` | `wait` | 0 | nothing: the PR is merged or closed |
+| `still running (pid <n>), stage <stage>; call ... again` | `wait` | 4 | call it again: its `--timeout` ran out |
+| `merged: ...` or `closed: ...` | `wait` | 0 | the PR is merged or closed, but its review files could not be moved: `revali archive` finishes that |
 | `error: the run (pid <n>) died at stage '<stage>' without a result` | `wait` | 1 | [run again](#a-run-that-stops-without-a-result) |
 | `error: the run (pid <n>) ended before it recorded anything` | `wait` | 1 | use `--foreground` ([docs/workflow/running.md](running.md#when-the-author-tool-ends-the-run)) |
-| `no revali run recorded for this branch` | `wait` | 1 | start one |
-| ``ERROR: ...; fix the file or run `revali reset` to clear it`` | both | 1 | the state file cannot be used: do one of the two |
+| `no revali run recorded for this branch` | `wait` | 1 | no run was started here: start one. After `revali merge` or `revali archive`: nothing, the review files are no longer here |
+| `interrupted` | both | 1 | you pressed Ctrl-C. In `wait`: the run goes on, call `wait` again. In `run --foreground`: the run has ended [without a result](#a-run-that-stops-without-a-result) |
+| `usage: ...` and `revali: error: ...` | both | 2 | the command line is wrong; no run was started |
+| ``ERROR: ...; fix the file or run `revali reset` to clear it`` | both | 1 | do one of the two |
 | `ERROR:` that it is not in a git repository, or that HEAD is detached | both | 1 | go to a checkout of the branch; `wait` also takes `--branch <b>` |
+| `ERROR:` and a problem in revali's own [defaults.toml](../../defaults.toml) | both | 1 | restore that file |
 
 ## When preflight asks for a change
 

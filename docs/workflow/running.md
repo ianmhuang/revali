@@ -103,13 +103,24 @@ What the diagram leaves out:
 
 ## The order of a run
 
-A run goes preflight, PR, review, validate. What preflight does first, and why:
+A run goes preflight, PR, review, validate. Preflight checks these in order, and the first step that refuses ends
+the run:
 
-1. It checks that the working tree is clean.
-2. It stops with exit 2 while git tracks any file under the state directory. Nothing is fetched, pushed or sent
-   to GitHub before that check.
-3. It runs `git fetch origin <base>` and compares the branch against `origin/<base>`.
-4. After its other checks, on the first pass of a branch, it starts the baseline.
+1. the configuration, the engines and change.md
+2. the working tree is clean
+3. the state directory: it stops with exit 2 while git tracks any file under the state directory, and nothing is
+   fetched, pushed or sent to GitHub before this
+4. GitHub: gh is logged in, and the repository is your own
+5. the base: it runs `git fetch origin <base>` and compares the branch against `origin/<base>`
+6. the sandbox of every listed platform can be reached
+7. the diff size
+8. the author's `selfcheck.md`
+9. secrets in the diff
+10. the project's `format` and `lint` lines
+11. on the first pass of a branch, the baseline
+
+`revali preflight` and `run --dry-run` leave out the sandbox and the baseline, and print the `lint` line without
+running it.
 
 ### When git tracks the state directory
 

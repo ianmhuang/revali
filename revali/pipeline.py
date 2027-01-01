@@ -66,7 +66,8 @@ def _interrupted(state: State) -> bool:
 STAGE_FOR_EXIT = {EXIT_ACTION: "needs_action", EXIT_HUMAN: "needs_human", EXIT_ERROR: "error"}
 
 # `wait` and `status` on a run whose detached child ended before it recorded anything
-# (state.run_never_started); the skill and docs/workflow.md quote NEVER_STARTED
+# (state.run_never_started); the skill, docs/workflow/running.md and
+# docs/workflow/results.md quote NEVER_STARTED
 NEVER_STARTED = "ended before it recorded anything"
 FOREGROUND_HINT = (
     "a tool that ends the processes a command started once the command returns ends the "
