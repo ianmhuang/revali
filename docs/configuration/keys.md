@@ -3,7 +3,8 @@
 Each key of [defaults.toml](../../defaults.toml) with its default, one table per section. Set a key in
 `revali.toml` for a project or in `~/.revali/config.toml` for your machine
 ([which file wins](../configuration.md#the-three-files)). An empty value (`""`, `[]`, `{}`) means
-none, or what the row says.
+none, or what the row says. Three keys that file does not hold are in [the last
+table](#keys-that-are-not-in-defaultstoml).
 
 ## `[project]`
 
@@ -76,7 +77,7 @@ More in [Validation](../configuration.md#validation). `engine`, `model`, `effort
 | `parallel_baseline` | `true` | run the existing suite during the review, not before it |
 | `rerun_on_base` | `true` | run the Reviewer's tests on the base too when they fail |
 | `issue_on` | `true` | open a GitHub issue for a bug the base already had |
-| `issue_assignee` | `"author"` | who gets that issue; empty: nobody |
+| `issue_assignee` | `"author"` | who gets that issue: `author`, the PR's author, or empty, nobody |
 | `issue_template` | `""` | a file in place of revali's text for it |
 
 ## `[validate.platform]`
@@ -156,3 +157,11 @@ One table per engine. More in [Models](../configuration.md#models),
 | `keep_env` | `[]` | `[]` | `[]` | environment variables sessions get although their names say they hold a credential |
 | `helper_prefix` | `"claude-haiku"` | `""` | `""` | the start of the names of helper models, which do not count as the session's model |
 | `api_key_env` | `""` | `""` | `""` | the variable with an API key for when the usage limit is hit; only in `.git/revali.toml`, and only for claude |
+
+## Keys that are not in defaults.toml
+
+| Key | File | What it does |
+|---|---|---|
+| `checklist` | `~/.revali/config.toml`, above every section | your own review rules, a file the Reviewer reads in every project, after revali's checklist and before the project's CONVENTIONS.md |
+| `history_path` | `~/.revali/config.toml`, above every section | the record of all runs, as a full path; wins over `[paths] history_file` |
+| `[project] config_version` | `revali.toml` | the version of the configuration the file was written for; has to be `1`, which is also what a file without it gets |

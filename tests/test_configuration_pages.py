@@ -8,10 +8,12 @@ import re
 import tomllib
 import unittest
 
+from revali.config import CONFIG_VERSION, USER_TOP_KEYS
 from tests.helpers import ROOT
 from tests.test_doc_style import anchors, headings, read
 
 KEYS = "docs/configuration/keys.md"
+ELSEWHERE = "\n## Keys that are not in defaults.toml\n"
 SECTION = re.compile(r"`\[([^\]]+)\]`")
 ROW = re.compile(r"\| `(?:\[(\w+)\] )?(\w+)` \| (.+) \|$")
 OLD_SECTIONS = (
@@ -53,7 +55,7 @@ def defaults():
 def documented(text):
     """{dotted key: [default, ...]} of the tables of the keys page."""
     found, section, engines = {}, "", []
-    for line in text.splitlines():
+    for line in text.split(ELSEWHERE)[0].splitlines():
         if line.startswith("## "):
             section = (SECTION.findall(line) or [""])[0]
         elif line.startswith("| Key |"):
@@ -108,6 +110,15 @@ class Keys(unittest.TestCase):
             with self.subTest(said=said):
                 self.assertNotEqual(broken, text)
                 self.assertIn(said, "; ".join(key_problems(keys, documented(broken))))
+
+    def test_the_keys_defaults_toml_does_not_hold(self):  # review round 1, F1
+        rows = [m for m in map(ROW.match, read(KEYS).split(ELSEWHERE)[1].splitlines()) if m]
+        self.assertEqual(
+            {(m.group(1), m.group(2)): m.group(3).split("`")[1] for m in rows},
+            {(None, k): "~/.revali/config.toml" for k in USER_TOP_KEYS}
+            | {("project", "config_version"): "revali.toml"},
+        )
+        self.assertIn("has to be `%d`" % CONFIG_VERSION, rows[-1].group(3))
 
     def test_a_reserved_key_is_called_so(self):
         reserved = read("docs/configuration.md").split("\n## Reserved keys\n", 1)[1]
