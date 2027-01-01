@@ -258,10 +258,11 @@ A `hint:` line about conventions says that round 1 passed and left only low find
 conventions, so the branch can be merged as it is:
 
 - Answer each finding in `response-1.md`, as wontfix with the reason or as follow-up.
-- Write each follow-up into the project's progress file as something the next item must do. When
-  there is no such file, name it to the user.
+- Write each follow-up into the project's progress file as something the next item
+  must do. When there is no such file, name it to the user.
 - Before a release, do what is on that list or give each entry a reason not to.
-- When one of them is a real fault after all, fix it. A branch changed after its review needs another round.
+- When one of them is a real fault after all, fix it. A branch changed after its review
+  needs another round.
 
 ## One authorization up to the merge
 
