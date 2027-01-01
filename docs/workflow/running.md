@@ -117,7 +117,8 @@ the run:
 9. secrets in the diff
 10. the project's `format` and `lint` lines
 11. on the first pass of a branch, the baseline
-12. on a later run: the mode of the tests, a new commit since the last review when a fix is due, the fix cycles
+12. on a later run: the mode of the tests, a new commit since
+    the last review when a fix is due, the fix cycles
 
 Nothing is fetched, pushed or sent to GitHub before step 4. `revali preflight` and `run --dry-run` leave out the
 sandbox and the baseline, and print the `lint` line without running it. `revali preflight` also leaves out step 12;
