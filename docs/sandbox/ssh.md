@@ -8,9 +8,10 @@ host needs, what a session does there, and what to do when the connection is los
 
 - A Linux host, or a Windows host with bash as its ssh shell
   ([docs/configuration.md](../configuration.md#platforms-and-test_dir)).
-- git, bash and coreutils `timeout`, and whatever `setup` installs. It needs no GitHub access.
-- On a Mac that means Homebrew's coreutils, with its `gnubin` on the PATH of the non-interactive ssh shell; this is
-  not verified end to end.
+- git, bash and coreutils `timeout`, and whatever `setup` installs. It needs no
+  GitHub access.
+- On a Mac that means Homebrew's coreutils, with its `gnubin` on the PATH of the
+  non-interactive ssh shell; this is not verified end to end.
 - `host` is anything `ssh` accepts, so user, port and key belong in `~/.ssh/config`.
 - `sandbox_dir` may not contain whitespace.
 
