@@ -778,8 +778,8 @@ the default branch. The command also works in a repository without a `revali.tom
   Markdown page the README links to. It is a reminder: it never changes the result of
   preflight, and what could not be checked goes to the log only.
 - `[badges] skip` (default `[]`): badges no command names, neither to add nor to correct:
-  `license`, `test`, `release`, `python`, or a name from `tools`. Any other name is a
-  configuration error.
+  `license`, `test`, `release`, `python`, or a name from `tools`. Any other name skips
+  nothing, and a note says so.
 - `[badges] tools` (default `[]`): the AI tools a project wants a badge for, named as the badge
   shows them, such as `["Claude Code", "Codex", "Antigravity"]`. revali does not find out by
   itself which ones a project supports. The look of these three is in

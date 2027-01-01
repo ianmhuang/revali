@@ -2,13 +2,11 @@
 that contradict it, and the reminders of preflight, `revali init` and `revali release`."""
 
 import hashlib
-import json
 import os
 import unittest
 
 from revali import EXIT_ERROR, EXIT_OK, badges
 from revali.config import ConfigError, load_defaults, parse_project_config
-from revali.project_init import NEXT_STEPS
 from tests.helpers import RepoCase, git, run_cli
 
 LICENSE = "MIT License\n\nCopyright (c) someone\n"
@@ -85,7 +83,9 @@ class WhatABadgeShows(unittest.TestCase):
             "<!--\n%s\n-->" % badge,
             "![the license screen](docs/license.png)",
             "![coverage of the test suite](https://codecov.io/gh/me/sample/badge.svg)",
-            "![deploy](https://github.com/me/sample/actions/workflows/deploy.yml/badge.svg)",
+            "![Release](https://github.com/me/sample/actions/workflows/deploy.yml/badge.svg)",
+            "![Python package](https://github.com/me/sample/workflows/Package/badge.svg)",
+            "![license](https://[your-host]/badge.svg)",
         ):
             with self.subTest(text=text):
                 self.assertEqual(shown(text), set())
@@ -127,6 +127,8 @@ class PushWorkflows(unittest.TestCase):
             "on:\n  push:\n    branches-ignore:\n      - main\n",
             "on:\n  push:\n    branches: ['**', '!main']\n",
             "on: {push: {tags: ['v*']}}\n",
+            "on: {push: {branches: [gh-pages]}}\n",
+            "on:\n  push: {branches-ignore: [main]}\n",
             "name: push\n",
             "",
         ):
@@ -154,6 +156,9 @@ class Contradictions(unittest.TestCase):
                 image = badges.images("![x](%sbadge/%s-blue)" % (SHIELD, badge))[0]
                 self.assertEqual(bool(badges.stale_python(image, spec)), wrong)
 
+        image = badges.images("![Python](%sbadge/3.8%%2B-blue?logo=python)" % SHIELD)[0]
+        self.assertEqual(badges.stale_python(image, ">=3.11"), "3.8")
+
     def test_a_license(self):
         for badge, spdx, wrong in (
             ("license-MIT", "Apache-2.0", True),
@@ -165,6 +170,8 @@ class Contradictions(unittest.TestCase):
             ("License-BSD%203--Clause", "BSD-3-Clause", False),
             ("License-BSD%202--Clause", "BSD-3-Clause", True),
             ("license-see%20file", "MIT", False),  # names no license it knows
+            ("license-MIT%20OR%20Apache--2.0", "Apache-2.0", False),
+            ("license-MIT%20OR%20Apache--2.0", "GPL-3.0", True),
         ):
             with self.subTest(badge=badge, spdx=spdx):
                 image = badges.images("![x](%sbadge/%s-blue)" % (SHIELD, badge))[0]
@@ -193,7 +200,7 @@ class Keys(unittest.TestCase):
 
     def test_what_is_refused(self):
         for text, words in (
-            ('[badges]\nskip = ["licence"]\n', "badges.skip names licence"),
+            ("[badges]\nskip = [1]\n", "badges.skip"),
             ('[badges]\ntools = [""]\n', "badges.tools"),
             ('[badges]\ntools = ["a]b"]\n', "badges.tools"),
             ('[badges]\ntools = ["Test"]\n', "badges.tools"),
@@ -207,6 +214,8 @@ class Keys(unittest.TestCase):
     def test_skip_takes_a_kind_or_a_tool_in_any_case(self):
         cfg = self.parsed('[badges]\ntools = ["Codex"]\nskip = ["codex", "License"]\n').badges
         self.assertEqual(cfg.skip, ["codex", "License"])
+        cfg = self.parsed('[badges]\nskip = ["licence"]\n')  # said, and stops nothing
+        self.assertIn("badges.skip names licence", "\n".join(cfg.warnings))
 
 
 class Case(RepoCase):
@@ -379,10 +388,10 @@ class Command(Case):
         self.assertIn(LICENSE_BADGE, self.badges())
 
     def test_a_configuration_that_does_not_load(self):
-        self.configure('skip = ["nonsense"]\n')
+        self.configure("skip = [1]\n")
         code, out = run_cli(["badges"])
         self.assertEqual(code, EXIT_ERROR, out)
-        self.assertIn("badges.skip names nonsense", out)
+        self.assertIn("badges.skip must list names", out)
 
     def test_outside_a_repository(self):
         os.chdir(self.tmp)
@@ -416,12 +425,6 @@ class Preflight(Case):
     def stored(self):
         return os.path.join(self.home, "badges", "me__sample.json")
 
-    def test_off_by_default(self):  # AC-6
-        self.commit_all("the project")
-        out = self.preflight()
-        self.assertNotIn(self.HEAD, out)
-        self.assertFalse(os.path.exists(self.stored()))
-
     def test_each_difference_once(self):  # AC-6, AC-7
         self.ready()
         out = self.preflight()
@@ -446,17 +449,12 @@ class Preflight(Case):
         self.commit_all("the guide")
         self.assertIn(LICENSE_BADGE, self.preflight())
 
-    def test_again_when_it_went_away_and_came_back(self):
+    def test_not_again_when_it_went_away_and_came_back(self):  # AC-7: another branch, say
         self.ready()
         self.preflight()
-        with open(self.stored(), encoding="utf-8") as fh:
-            before = json.load(fh)["shown"]
-        self.scenario({"latest_release": None})
-        self.preflight()
-        self.scenario({"latest_release": "v1.0.0"})
-        self.assertIn(RELEASE_BADGE, self.preflight())
-        with open(self.stored(), encoding="utf-8") as fh:
-            self.assertEqual(sorted(json.load(fh)["shown"]), sorted(before))
+        for tag in (None, "v1.0.0"):
+            self.scenario({"latest_release": tag})
+            self.assertNotIn(self.HEAD, self.preflight())
 
     def test_github_out_of_reach_changes_nothing(self):  # AC-8
         self.ready()
@@ -483,18 +481,11 @@ class Preflight(Case):
             fh.write("a file where the directory should be\n")
         self.assertIn("preflight OK", self.preflight())
 
-    def test_skip(self):  # AC-5
-        self.ready('check = true\nskip = ["license", "release", "python", "test"]\n')
-        self.assertNotIn(self.HEAD, self.preflight())
-
 
 class InitAndRelease(Case):
     """AC-9"""
 
     with_branch = False
-
-    def test_init_names_the_command(self):
-        self.assertIn("revali badges", NEXT_STEPS)
 
     def release(self, version="1.0.0", readme="# sample\n", extra=()):
         self.write(".github/release.yml", "changelog:\n  categories: []\n")

@@ -77,6 +77,10 @@ long word (a URL) and text that is not wrapped at 100 columns or less. The list 
 reminder: it never stops preflight and does not change the exit code. `revali run` prints
 it too, but goes on to the review, so run `revali preflight` before a later round as well.
 
+With `[badges] check = true` preflight also names the README badges that do not match the
+project, each once. Whether to change the README is up to you
+([configuration.md](configuration.md), README badges).
+
 Each acceptance criterion is one bullet, `- AC-n: text`, with at least one
 such line and at least eight characters of text in each. A note may stand in
 parentheses before the colon (`- AC-2 (PR #30 F1): text`), and the text goes

@@ -24,6 +24,7 @@ from revali.config import (
     BadgesCfg,
     ConfigError,
     load_badges_config,
+    unknown_skips,
     user_home,
 )
 from revali.procs import ProcError
@@ -94,10 +95,19 @@ def images(text: str) -> List[Image]:
         attrs = {a[0].lower(): a[1] or a[2] or a[3] for a in HTML_ATTR.findall(m.group(0))}
         if attrs.get("src"):
             found.append((m.start(), attrs.get("alt", ""), attrs["src"]))
-    return [
+    shown = [
         Image(page.count("\n", 0, at) + 1, alt, url.replace("&amp;", "&"))
         for at, alt, url in sorted(found)
     ]
+    return [image for image in shown if _parses(image.url)]
+
+
+def _parses(url: str) -> bool:
+    """False for an address no browser opens either, such as `https://[your-host]/badge.svg`."""
+    try:
+        return bool(urlsplit(url))
+    except ValueError:
+        return False
 
 
 BADGE_HOST = re.compile(
@@ -108,7 +118,8 @@ CI_HOST = re.compile(r"(?:travis-ci\.(?:org|com)|circleci\.com|appveyor\.com|dev
 PACKAGES = r"(?:pypi|npm|crates|gem|nuget|packagist|conda|hackage|maven-central|docker)"
 LICENSE_URL = re.compile(r"/license/|/%s/l/" % PACKAGES, re.I)
 RELEASE_URL = re.compile(r"/(?:v/)?(?:release|tag)/|/%s/v/" % PACKAGES, re.I)
-CI_URL = re.compile(r"/github/(?:actions/)?workflow/status/", re.I)
+# a workflow's status: GitHub's own badge, by file or by name, or through shields.io
+CI_STATUS = re.compile(r"/workflows/[^/]+/badge\.svg|/github/(?:actions/)?workflow/status/", re.I)
 COVERAGE = re.compile(r"codecov|coveralls|coverage|\bcov\b", re.I)
 # a workflow of a GitHub repository, as its own badge or through shields.io
 WORKFLOW_BADGE = re.compile(
@@ -118,7 +129,7 @@ WORKFLOW_BADGE = re.compile(
 )
 
 
-TEST_NAME = re.compile(r"(?i)(?<![a-z])(?:tests?|ci|builds?|checks?)(?![a-z])")
+TEST_NAME = re.compile(r"(?i)(?<![a-z])(?:(?:py|unit)?tests?|ci|builds?|checks?)(?![a-z])")
 
 
 def is_badge(image: Image) -> bool:
@@ -140,12 +151,18 @@ def workflow_of(image: Image, owner: str, name: str) -> str:
 def kinds_shown(image: Image, owner: str, name: str, workflows: Sequence[str]) -> Set[str]:
     """Which of the four kinds a badge shows, whatever its service and style. `workflows`:
     the files that run on a push, whose badge shows `test` whatever it is called."""
-    if not is_badge(image):
+    if not is_badge(image) or COVERAGE.search(image.text + image.url):
         return set()
     parts, text = urlsplit(image.url), image.text.lower()
     path = unquote(parts.path) + "/"
+    tests = bool(re.search(r"\b(?:tests?|ci|builds?)\b", text))
+    if CI_HOST.search(parts.netloc.lower()) or CI_STATUS.search(path):
+        # the result of a run, called by the name of what ran ("Python package", "Release")
+        ours = WORKFLOW_BADGE.match(image.url)
+        named = workflow_of(image, owner, name) in workflows if ours else "/badge.svg" not in path
+        return {TEST} if tests or named else set()
     fixed = bool(image.static)
-    found = set()
+    found = {TEST} if tests else set()
     if re.search(r"\blicen[cs]e", text) or (not fixed and LICENSE_URL.search(path)):
         found.add(LICENSE)
     if re.search(r"\bpython\b", text) or "/pyversions/" in path:
@@ -156,13 +173,6 @@ def kinds_shown(image: Image, owner: str, name: str, workflows: Sequence[str]) -
         or parts.netloc.lower() == "badge.fury.io"
     ):
         found.add(RELEASE)
-    if not COVERAGE.search(text + image.url) and (
-        re.search(r"\b(?:tests?|ci|builds?)\b", text)
-        or CI_HOST.search(parts.netloc.lower())
-        or workflow_of(image, owner, name) in workflows
-        or (CI_URL.search(path) and not WORKFLOW_BADGE.match(image.url))
-    ):
-        found.add(TEST)
     return found
 
 
@@ -192,7 +202,7 @@ def stale_python(image: Image, spec: str) -> str:
     """The Python version a badge with fixed words names and the project does not start at:
     the lowest one in it, compared as far as the badge writes it. "" when it fits."""
     lowest = lowest_python(spec)
-    if not lowest or not re.search(r"\bpython\b", image.static.lower()):
+    if not lowest or not re.search(r"\bpython\b", image.text.lower()):
         return ""
     named = re.findall(r"(?<![\d.])\d+\.\d+(?:\.\d+)?", image.static)
     if not named:
@@ -209,26 +219,27 @@ FAMILY = re.compile(
 )
 
 
-def _license(words: str) -> Tuple[str, str]:
-    """(family, version without trailing zeros) of a license's name; "" for what is unknown."""
-    m = FAMILY.search(words)
-    if not m:
-        return "", ""
-    number = re.search(r"\d+(?:\.\d+)*", words[m.end() :])
-    return m.group(1).lower(), re.sub(r"(?:\.0)+$", "", number.group(0)) if number else ""
+def _licenses(words: str) -> Set[Tuple[str, str]]:
+    """(family, version without trailing zeros) of every license the words name."""
+    found, parts = set(), FAMILY.split(words)  # text, family, text, family, text, ...
+    for family, rest in zip(parts[1::2], parts[2::2], strict=True):
+        number = re.search(r"\d+(?:\.\d+)*", rest)
+        version = re.sub(r"(?:\.0)+$", "", number.group(0)) if number else ""
+        found.add((family.lower(), version))
+    return found
 
 
 def stale_license(image: Image, spdx: str) -> str:
-    """The license a badge with fixed words names when it is another than the project's;
-    "" when it is the same, or when either is none this module knows."""
+    """What a badge with fixed words says when none of the licenses it names is the project's;
+    "" when one is, or when either side is none this module knows."""
     if not re.search(r"\blicen[cs]e", image.text.lower()):
         return ""
     words = re.sub(r"(?i)^\W*licen[cs]e\W*", "", image.static)
-    (here, shown), (family, version) = _license(words), _license(spdx)
-    if not here or not family:
+    shown, ours = _licenses(words), _licenses(spdx)
+    if not shown or not ours:
         return ""
-    other = here != family or (shown and version and shown != version)
-    return words if other else ""
+    fits = (a == c and (b == d or not b or not d) for a, b in shown for c, d in ours)
+    return "" if any(fits) else words
 
 
 # ---- what the project has ----------------------------------------------------
@@ -270,6 +281,15 @@ def _lets_in(patterns: List[str], branch: str) -> bool:
     return inside
 
 
+def _flow_push(value: str, branch: str) -> bool:
+    """`runs_on_push` for the settings of `push` written in braces on one line."""
+    for key, inside in (("branches", True), ("branches-ignore", False)):
+        m = re.search(r"\b%s\s*:\s*\[([^\]]*)\]" % key, value)
+        if m:
+            return _lets_in(_items(m.group(1)), branch) is inside
+    return not re.search(r"\btags", value)
+
+
 def runs_on_push(text: str, branch: str) -> bool:
     """Whether a workflow file runs on a push to `branch`. Reads the `on:` block only, in the
     forms GitHub's documentation uses; there is no YAML parser in the standard library."""
@@ -281,16 +301,15 @@ def runs_on_push(text: str, branch: str) -> bool:
         return False
     value = heads[at].group(1).strip()
     if value.startswith("{"):
-        return bool(re.search(r"\bpush\b", value)) and not (
-            re.search(r"\btags", value) and "branches" not in value
-        )
+        at = value.find("push")
+        return at >= 0 and _flow_push(value[at:].split("}")[0], branch)
     if value:
         return "push" in _items(value)
     after = lines[at + 1 :]
     end = (n for n, line in enumerate(after) if not _indent(line) and not line.startswith("- "))
     push = next((c for c in _children(after[: next(end, None)]) if c[0] == "push"), None)
-    if push is None:
-        return False
+    if push is None or push[1].startswith("{"):
+        return push is not None and _flow_push(push[1], branch)
     limits = {}
     for key, inline, more in _children(push[2]):
         limits[key] = _items(inline) if inline else [c[0] for c in _children(more)]
@@ -308,6 +327,10 @@ def workflow_files(root: str) -> List[str]:
     return sorted(f for f in os.listdir(path) if f.lower().endswith((".yml", ".yaml")))
 
 
+def _markdown(path: str) -> bool:
+    return path.lower().endswith((".md", ".markdown"))
+
+
 def find_readme(root: str) -> str:
     """The page GitHub shows for the repository, relative to its root, "" for none."""
     for directory in README_DIRS:
@@ -316,7 +339,7 @@ def find_readme(root: str) -> str:
         pages = [n for n in names if re.match(r"readme(\.[a-z]+)?$", n, re.I)]
         pages = [n for n in pages if os.path.isfile(os.path.join(path, n))]
         if pages:
-            best = min(pages, key=lambda n: not n.lower().endswith(".md"))
+            best = min(pages, key=lambda n: not _markdown(n))
             return posixpath.join(directory, best)
     return ""
 
@@ -375,10 +398,8 @@ class Report:
     readme: str = ""
     items: List[Item] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
-    unchecked: Set[str] = field(default_factory=set)  # kinds nothing could be said about
 
     def leave_out(self, kind: str, why: str) -> None:
-        self.unchecked.add(kind)
         self.notes.append("%s: not checked: %s" % (kind, why))
 
 
@@ -423,9 +444,8 @@ class _Look:
     def run(self) -> Report:
         self.report.readme = find_readme(self.root)
         readme = self.report.readme
-        if readme and not readme.lower().endswith(".md"):
+        if readme and not _markdown(readme):
             self.report.notes.append("%s is not Markdown, so it was not checked" % readme)
-            self.report.unchecked.update(BADGE_KINDS, self.cfg.tools)
             return self.report
         if readme:
             self.images = images(_read(self.root, readme))
@@ -569,7 +589,7 @@ def record_path(repo: gitops.RepoInfo) -> str:
 
 def _printed_before(repo: gitops.RepoInfo) -> List[str]:
     try:
-        with open(record_path(repo), encoding="utf-8") as fh:
+        with open(record_path(repo), encoding="utf-8", newline="") as fh:
             keys = json.load(fh)["shown"]
         return [k for k in keys if isinstance(k, str)]
     except (OSError, ValueError, KeyError, TypeError):
@@ -610,12 +630,10 @@ def remind(
             )
             for item in new:
                 say("  - %s: %s%s" % (item.kind, item.text, ": " + item.line if item.line else ""))
-        here = [i.key for i in report.items]
-        # of a kind that was not checked this time nothing is known, so nothing is forgotten
-        unchecked = [k for k in before if k.split("|")[1:2] and k.split("|")[1] in report.unchecked]
-        kept = [k for k in unchecked if k not in here]
-        if sorted(here + kept) != sorted(before):
-            write_json_atomic(record_path(repo), {"shown": here + kept}, retry_s=0)
+        # nothing is taken off: another branch may still have a difference this one has not
+        first = [i.key for i in report.items if i.key not in before]
+        if first:
+            write_json_atomic(record_path(repo), {"shown": before + first}, retry_s=0)
     except (OSError, gitops.GitError, ProcError) as exc:
         log("README badges: not checked this time: %s" % _reason(exc))
 
@@ -633,7 +651,7 @@ def _print(report: Report) -> None:
             print("  %s: %s" % (item.kind, item.text))
             if item.line:
                 print("    %s" % item.line)
-    if not report.items and not (report.readme and not report.readme.lower().endswith(".md")):
+    if not report.items and (not report.readme or _markdown(report.readme)):
         print("badges: nothing to add or correct in %s" % readme)
     for note in report.notes:
         print("note: %s" % note)
@@ -652,6 +670,8 @@ def cmd_badges(args) -> int:
         for problem in exc.problems:
             print("ERROR: %s" % problem)
         return EXIT_ERROR
+    for problem in unknown_skips(cfg):
+        print("note: %s" % problem)
     try:
         repo = gitops.gh_repo_info(root)
     except (gitops.GhError, ProcError) as exc:
@@ -684,7 +704,7 @@ def after_first_release(root: str, tag: str) -> None:
         found = _Look(root, cfg, repo, None)
         found.report.readme = find_readme(root)
         if found.report.readme:
-            if not found.report.readme.lower().endswith(".md"):
+            if not _markdown(found.report.readme):
                 return
             found.images = images(_read(root, found.report.readme))
         found.release(tag)

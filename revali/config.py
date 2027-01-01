@@ -470,7 +470,6 @@ def _single_component(value: str) -> bool:
 def _badges_problems(badges: BadgesCfg) -> List[str]:
     """`[badges]`: tools whose name can stand in a badge, `skip` only what there is to skip."""
     problems = []
-    tools = []
     for tool in badges.tools:
         if (
             not isinstance(tool, str)
@@ -484,15 +483,21 @@ def _badges_problems(badges: BadgesCfg) -> List[str]:
                 "'|' or surrounding spaces, and none of %s (got %r)"
                 % (", ".join(BADGE_KINDS), tool)
             )
-        else:
-            tools.append(tool.lower())
-    for name in badges.skip:
-        if not isinstance(name, str) or name.lower() not in BADGE_KINDS + tuple(tools):
-            problems.append(
-                "badges.skip names %s, which is not one of %s or a tool in badges.tools"
-                % (name, ", ".join(BADGE_KINDS))
-            )
+    if not all(isinstance(name, str) for name in badges.skip):
+        problems.append("badges.skip must list names")
     return problems
+
+
+def unknown_skips(badges: BadgesCfg) -> List[str]:
+    """A name in `[badges] skip` that skips nothing: a typo, or a tool only another user's
+    configuration names, so it is said and stops nothing."""
+    known = BADGE_KINDS + tuple(tool.lower() for tool in badges.tools)
+    return [
+        "badges.skip names %s, which is not one of %s or a tool in badges.tools; it skips nothing"
+        % (name, ", ".join(BADGE_KINDS))
+        for name in badges.skip
+        if name.lower() not in known
+    ]
 
 
 def _pr_problems(pr: PrCfg) -> List[str]:
@@ -853,6 +858,7 @@ def parse_project_config(
 
     if problems:
         raise ConfigError(problems)
+    warnings.extend(unknown_skips(badges))
     return Config(
         project=project,
         review=review,
