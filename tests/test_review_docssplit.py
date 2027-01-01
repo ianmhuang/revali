@@ -24,6 +24,8 @@ DOCS = (
     "overview.md",
     "commands.md",
     "development.md",
+    "getting-started.md",
+    "author-tools.md",
 )
 
 
@@ -133,7 +135,8 @@ class DocsHoldTheFormerSections(unittest.TestCase):
         self.assertIn("A run that stops without a result", whole)  # a dead run
         self.assertIn("status: draft", h2(text, "Workflow"))
         self.assertIn(
-            "[templates/revali.toml](../templates/revali.toml)", h2(text, "Project setup")
+            "[templates/revali.toml](../templates/revali.toml)",
+            h2(read("docs", "getting-started.md"), "Project setup"),
         )
 
     def test_sandbox_doc(self):

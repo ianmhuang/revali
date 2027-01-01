@@ -73,6 +73,8 @@ not know stops `preflight` and `run`; `init` still completes, taking `[paths]` f
 `defaults.toml` that does not load stops every command that reads it (all but `version`,
 and `stats` when the user's file sets `history_path`) with an ERROR line naming the file.
 
+[Back to top](#configuration)
+
 ## Keys for the whole project
 
 Unknown keys are errors in every layer. `[review] engine` and
@@ -136,6 +138,8 @@ project's own `[validate] prompt` gets the diagnosis prompt's placeholders
 leaves that text out. With more than one platform listed, the sandbox
 labels, logs and diagnosis files carry the platform's name
 ([docs/files.md](files.md)).
+
+[Back to top](#configuration)
 
 ## Validation
 
@@ -229,6 +233,8 @@ PR comment and the `ACTION NEEDED` summary; `revali merge` comments on
 every one a branch commit references with `Fixes #n` or another closing keyword (see
 [docs/side-effects.md](side-effects.md)). False opens nothing.
 
+[Back to top](#configuration)
+
 ## Lint and format
 
 `[project] lint` is one shell line (`ruff check . && black --check .`, say)
@@ -256,6 +262,8 @@ earlier rounds' files placed back for the round. `{files}` is required, so
 the line touches nothing else; preflight stops with exit 2 without it. The line's exit code is logged,
 not judged; lint decides. With `lint` empty the format line still runs and
 nothing checks its result; preflight's empty-lint note says so.
+
+[Back to top](#configuration)
 
 ## Where the review files go
 
@@ -297,6 +305,8 @@ A commit-mode run that finds that directory non-empty (rounds in archive
 mode, then a `reset` and the key switched) logs the files it will never
 use, on `run --dry-run` too; delete the directory yourself, or they move
 to `archive_dir` with the rest at merge.
+
+[Back to top](#configuration)
 
 ## What the Reviewer sees
 
@@ -369,6 +379,8 @@ A project's own `[review] prompt` also needs `$real_step_section` and
 `$real_tests_section`, which carry the rules for an AC marked `(real)`
 ([workflow.md](workflow.md)) whatever `doc_roots` says; without them such an
 AC is reviewed like any other.
+
+[Back to top](#configuration)
 
 ## Models
 
@@ -460,6 +472,8 @@ of a session's model usage are the CLI's own helper calls: the model that
 did the work, recorded as `model_actual` and checked for a fallback, is
 picked among the other rows.
 
+[Back to top](#configuration)
+
 ## Credentials in the environment
 
 **Credentials in the environment.** A session, and every question preflight asks an engine's
@@ -489,6 +503,8 @@ it never gets. revali's own `git`,
 `gh` and lint commands and the sandbox runs get your whole environment, as they need it. The
 rule goes by names only: a credential in a variable of another name, or inside a value (a proxy
 URL with a password), reaches the sessions, and so does what the claude engine keeps.
+
+[Back to top](#configuration)
 
 ## The API key switch
 
@@ -556,6 +572,8 @@ The runs' summaries (`READY TO MERGE`, `revali status`, and a `run: API key` lin
 there are any, comes between the two) count the branch's sessions on the key and what they
 cost. When the session on the key reports no cost (a timeout), the login attempt's cost is
 still counted, and the tools charge the key session its cap on top of it.
+
+[Back to top](#configuration)
 
 ## The agy engine
 
@@ -701,6 +719,8 @@ On agy:
   the resumed turn gets what is left of it.
 - An `AGY_ERROR` line on agy's standard error stops the session, even beside an answer.
 
+[Back to top](#configuration)
+
 ## The codex engine
 
 The codex engine (`engine = "codex"` in `[review]`, `[validate]` or both) runs a session with
@@ -779,6 +799,8 @@ On codex:
 - Checked with codex 0.179.0 on Windows and, the sandbox only, in WSL. Not checked: macOS, and
   a Codex installed on Linux by other means than npm.
 
+[Back to top](#configuration)
+
 ## What revali's sessions load
 
 `[review] user_context` and `[review] cache_ttl` apply to every
@@ -820,6 +842,8 @@ prompt and the answer are the same, and a session's calls are seconds apart, so 
 read what they wrote. `cache_ttl = "default"` adds nothing: the engine's own default, or the
 user's environment, decides.
 
+[Back to top](#configuration)
+
 ## Required CI checks
 
 `revali merge` waits until no check of the PR is pending, and a skipped
@@ -859,6 +883,8 @@ to fail when one failed, and to be skipped itself on a draft, or it would pass t
       - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
 ```
+
+[Back to top](#configuration)
 
 ## Release labels
 
@@ -908,6 +934,8 @@ defaults:
 | `release: skip-changelog` | `skip-changelog` | left out of the notes |
 | (a PR revali did not open) | none of these | Other Changes |
 
+[Back to top](#configuration)
+
 ## README badges
 
 `revali badges` compares the project with its README and prints what to add
@@ -941,6 +969,8 @@ the default branch. It also works without a `revali.toml`.
   three is in [templates/badges.toml](../templates/badges.toml); any other name gets a plain
   grey badge without a link.
 
+[Back to top](#configuration)
+
 ## Document length
 
 `[docs] check` (default `true`): preflight names the text a change puts over the lengths in
@@ -966,3 +996,5 @@ reports), `run --dry-run` and `preflight` with exit 1, "REVALI_DISABLE is
 set; revali is switched off on this machine", and makes `reset` leave the
 reviewer's leftover test files for you to delete. `wait`, `status`, `stop`,
 `clean`, `merge` and `archive` do not read it.
+
+[Back to top](#configuration)

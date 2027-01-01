@@ -219,7 +219,7 @@ class Docs(unittest.TestCase):
     """AC-7."""
 
     def test_workflow_says_init_asks_and_agents_ask_the_user(self):
-        text = _read("docs/workflow.md")
+        text = _read("docs/getting-started.md")
         setup = text[text.index("## Project setup") :]
         self.assertIn("asks which author tools", setup)
         self.assertIn("ask the user which author tools", setup)

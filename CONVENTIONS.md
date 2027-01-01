@@ -100,6 +100,9 @@ sentence and gives what they cannot: a reason, an exception. What matters comes 
 - A change that makes a diagram wrong corrects or removes it.
 - A new feature gets a row, an item or a section of its own, not one more sentence in an existing
   paragraph.
+- A page with a list of links to its own sections has a line `Back to top`, a link to its title, at
+  its end and after every section over 200 words. A page without such a list has none. The README
+  has it after Getting started, after Commands and at its end.
 
 [tests/test_doc_style.py](tests/test_doc_style.py) checks the length, in words:
 

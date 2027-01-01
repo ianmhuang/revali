@@ -75,6 +75,8 @@ with the commit resolved on the host first, so a linked worktree added on
 Windows (whose `.git` file names a Windows path that git inside WSL cannot
 read) validates like the primary tree.
 
+[Back to top](#sandbox)
+
 ## Which tests run
 
 A
@@ -182,6 +184,8 @@ written counts as a session stopped from outside only when it is the last
 row; a broken row with rows after it means the results file is damaged,
 and the run stops with exit 1 saying so.
 
+[Back to top](#sandbox)
+
 ## Limits on processes and file size
 
 A wsl or ssh sandbox caps the size of a file a step writes (`ulimit -f
@@ -210,6 +214,8 @@ processes already fill the limit. A host whose hard limit is below
 the process limit to root (or to a user with `CAP_SYS_RESOURCE`), so
 `max_procs` has no effect when the sandbox runs as root. The local runner
 sets neither limit.
+
+[Back to top](#sandbox)
 
 ## The local runner
 
@@ -246,6 +252,8 @@ port, key-only login); on Ubuntu 24.04 `Port` in `sshd_config` is ignored
 while `ssh.socket` is active, so disable the socket and enable `ssh.service`
 if the port does not change.
 
+[Back to top](#sandbox)
+
 ## Cleaning up
 
 Every runner cleans up after its session: the local runner's worktree and
@@ -275,3 +283,5 @@ directories (the layout of that time).
 A Windows host over ssh has not been run end to end: the `windows`
 platform, alone or listed with `linux`, has only been exercised with the
 test suite's stand-ins for ssh and for the sandbox.
+
+[Back to top](#sandbox)

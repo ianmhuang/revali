@@ -40,6 +40,7 @@ _QUOTE = re.compile(r"(?:>\s*)+")
 _HEADING = re.compile(r"#{1,6}\s")
 _RULE = re.compile(r"(?:=+|-{3,}|\*{3,}|_{3,})$")  # also the line under a heading
 _ADDRESS = re.compile(r"\[(?!\^)[^\]]+\]:\s+\S")  # a link's address on a line of its own
+_JUMP = re.compile(r"\W*\[[^\]]+\]\(#[^)\s]*\)\W*")  # a link within the page, alone: back to top
 _RAW = re.compile(r"<(script|style|pre|textarea)\b", re.I)
 _DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?$|\|\s*:?-+:?\s*\|$")
 _CELL = re.compile(r"(?<!\\)\|")
@@ -64,7 +65,8 @@ def size(text: str) -> int:
 
 def blocks(text: str) -> List[Block]:
     """The paragraphs, list items, table cells and diagrams of a page. Left out are front matter,
-    headings, code, HTML that shows no text, and the marker of an item or a quotation."""
+    headings, code, HTML that shows no text, a paragraph that is only a link within the page
+    (`Back to top`), and the marker of an item or a quotation."""
     lines = [x.rstrip() for x in text.lstrip("\ufeff").replace("\r\n", "\n").split("\n")]
     found: List[Block] = []
     held: List[str] = []
@@ -78,7 +80,8 @@ def blocks(text: str) -> List[Block]:
         nonlocal kind
         if kind:
             joined = " ".join(" ".join(held).split())
-            found.append(Block(kind, start, size(joined), section, joined))
+            if kind != "paragraph" or not _JUMP.fullmatch(joined):
+                found.append(Block(kind, start, size(joined), section, joined))
         held.clear()
         kind = ""
 
