@@ -283,7 +283,7 @@ class Docs(unittest.TestCase):
         with open(os.path.join(here, "defaults.toml"), "rb") as fh:
             self.assertIs(tomllib.load(fh)["validate"]["parallel_baseline"], True)
         self.assertIn("parallel_baseline", self.read("templates/revali.toml"))
-        self.assertIn("parallel_baseline", self.read("docs/configuration.md"))
+        self.assertIn("parallel_baseline", self.read("docs/configuration/validation.md"))
 
     def test_side_effects_name_the_push_on_failure(self):
         text = " ".join(self.read("docs/side-effects.md").split())

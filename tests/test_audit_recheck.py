@@ -117,7 +117,7 @@ class Configuration(unittest.TestCase):
     """AC-4"""
 
     def test_labels_revali_creates_and_does_not(self):
-        text = flat("docs", "configuration.md")
+        text = flat("docs", "configuration", "validation.md")
         text += flat("docs", "configuration", "pull-requests.md")
         self.assertIn("(revali does not create `bug`)", text)
         self.assertNotIn("revali creates no label", text)
@@ -129,7 +129,9 @@ class Configuration(unittest.TestCase):
         self.assertIn("so those keys are accepted and never apply", text)
 
     def test_closing_keywords(self):
-        self.assertIn("`Fixes #n` or another closing keyword", flat("docs", "configuration.md"))
+        self.assertIn(
+            "`Fixes #n` or another closing keyword", flat("docs", "configuration", "validation.md")
+        )
 
 
 class SideEffects(unittest.TestCase):

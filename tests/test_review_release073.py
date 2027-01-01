@@ -58,7 +58,7 @@ CORRECTED = (
     ("README.md",),
     ("docs", "workflow.md"),
     ("docs", "sandbox.md"),
-    ("docs", "configuration.md"),
+    ("docs", "configuration", "validation.md"),
     ("templates", "change.md"),
     ("skill", "SKILL.md"),
 )

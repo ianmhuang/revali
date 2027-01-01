@@ -95,9 +95,10 @@ class Configuration(unittest.TestCase):
         )
 
     def test_issue_rule(self):
-        self.assertNotIn("One validation opens one issue for all such failures", self.doc)
-        self.assertIn("each diagnosis opens at most one issue", self.doc)
-        self.assertIn("an open issue in the repository with exactly the same title", self.doc)
+        doc = text("docs/configuration/validation.md")
+        self.assertNotIn("One validation opens one issue for all such failures", doc)
+        self.assertIn("each diagnosis opens at most one issue", doc)
+        self.assertIn("an open issue in the repository with exactly the same title", doc)
 
     def test_revali_disable(self):
         self.assertNotIn("switches revali off entirely", self.doc)

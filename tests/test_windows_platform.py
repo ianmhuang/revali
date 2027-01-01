@@ -247,7 +247,8 @@ class Docs(unittest.TestCase):
         self.assertIn("`windows`", text)
         self.assertIn("`linux`", text)
         self.assertIn('runner = "wsl"', text)
-        self.assertIn("first platform", text)
+        validation = self.read("docs", "configuration", "validation.md")
+        self.assertIn("first platform", validation)
 
     def test_template_comment_names_windows(self):
         line = [

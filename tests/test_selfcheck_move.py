@@ -513,7 +513,7 @@ class Docs(unittest.TestCase):
         self.assertIn("held/", files)
         self.assertIn("selfcheck-checked.md", files)
         self.assertIn("selfcheck-r<n>.md", files)
-        configuration = read(os.path.join(ROOT, "docs", "configuration.md"))
+        configuration = read(os.path.join(ROOT, "docs", "configuration", "review.md"))
         self.assertNotIn("The file is not in the\nReviewer prompt.", configuration)
         self.assertIn("out of the repository", configuration)
         side = read(os.path.join(ROOT, "docs", "side-effects.md"))

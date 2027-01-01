@@ -296,7 +296,7 @@ class NotInThePrompt(SelfcheckCase):
 class Docs(unittest.TestCase):
     def test_the_docs_describe_the_file_and_the_keys(self):
         # AC-8
-        configuration = read(os.path.join(ROOT, "docs", "configuration.md"))
+        configuration = read(os.path.join(ROOT, "docs", "configuration", "review.md"))
         self.assertIn("selfcheck_min_lines", configuration)
         self.assertIn("`[review] selfcheck`", configuration)
         files = read(os.path.join(ROOT, "docs", "files.md"))

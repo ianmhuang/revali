@@ -94,7 +94,8 @@ this), and says so in the log, in `tests.md` and in the PR comment; a fix
 round, an author commit or a rewritten history brings the full suite back.
 Test files of the suite that check the test files themselves, listed in `[validate]
 guard_tests`, are added to validation's `{files}` after the reviewer's files, so they run
-next to the new tests in either case ([configuration.md](configuration.md)).
+next to the new tests in either case
+([docs/configuration/validation.md](configuration/validation.md#guard_tests)).
 
 ## The rerun on the base
 

@@ -9,7 +9,7 @@ table](#keys-that-are-not-in-defaultstoml).
 ## `[project]`
 
 More in [Keys for the whole project](../configuration.md#keys-for-the-whole-project) and
-[Lint and format](../configuration.md#lint-and-format).
+[Lint and format](validation.md#lint-and-format).
 
 | Key | Default | What it does |
 |---|---|---|
@@ -26,8 +26,8 @@ More in [Keys for the whole project](../configuration.md#keys-for-the-whole-proj
 
 ## `[review]`
 
-More in [What the Reviewer sees](../configuration.md#what-the-reviewer-sees),
-[Where the review files go](../configuration.md#where-the-review-files-go) and
+More in [What the Reviewer sees](review.md#what-the-reviewer-sees),
+[Where the review files go](review.md#where-the-review-files-go) and
 [Models](../configuration.md#models).
 
 | Key | Default | What it does |
@@ -59,7 +59,7 @@ More in [What the Reviewer sees](../configuration.md#what-the-reviewer-sees),
 
 ## `[validate]`
 
-More in [Validation](../configuration.md#validation). `engine`, `model`, `effort`, `budget_usd`,
+More in [Validation](validation.md). `engine`, `model`, `effort`, `budget_usd`,
 `budget_tokens`, `prompt` and `schema` are for the session that diagnoses a failure.
 
 | Key | Default | What it does |

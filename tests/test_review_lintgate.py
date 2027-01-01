@@ -267,7 +267,7 @@ class Docs(unittest.TestCase):
         ]
         self.assertEqual(len(template), 1)
         self.assertIn("reviewer", template[0])  # AC-9
-        config = repo_file("docs/configuration.md")
+        config = repo_file("docs/configuration/validation.md")
         self.assertIn("[project] lint", config)
         self.assertIn("reviewer's tests", config)  # AC-9
 

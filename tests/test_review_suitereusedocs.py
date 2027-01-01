@@ -37,7 +37,7 @@ class TheKeyIsDeclared(unittest.TestCase):
         self.assertIn("#", line[0])
 
     def test_configuration_md_documents_it(self):
-        text = read("docs", "configuration.md")
+        text = read("docs", "configuration", "validation.md")
         self.assertIn("reuse_baseline", text)  # AC-4
         idx = text.index("reuse_baseline")
         around = text[max(0, idx - 200) : idx + 900]

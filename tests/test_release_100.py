@@ -289,11 +289,12 @@ class AuditLow(Needles):
 
     def test_configuration(self):
         self.all_in(
-            (
-                "name the guards added to `new_test` (also when an earlier step failed",
-                "a `run:` line with the tokens without a price, when there are any, comes between",
-            ),
+            ("a `run:` line with the tokens without a price, when there are any, comes between",),
             flat("docs", "configuration.md"),
+        )
+        self.assertIn(
+            "name the guards added to `new_test` (also when an earlier step failed",
+            flat("docs", "configuration", "validation.md"),
         )
 
     def test_side_effects(self):

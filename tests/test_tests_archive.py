@@ -645,7 +645,7 @@ class Docs(unittest.TestCase):
     def test_the_docs_describe_the_mode(self):
         # AC-9
         for rel in (
-            ("docs", "configuration.md"),
+            ("docs", "configuration", "review.md"),
             ("docs", "files.md"),
             ("docs", "side-effects.md"),
             ("docs", "overview.md"),
@@ -654,7 +654,7 @@ class Docs(unittest.TestCase):
             text = read(os.path.join(ROOT, *rel))
             self.assertIn('tests = "archive"', text, rel)
             self.assertIn(".revali/<branch>/tests/", text, rel)
-        config = " ".join(read(os.path.join(ROOT, "docs", "configuration.md")).split())
+        config = " ".join(read(os.path.join(ROOT, "docs", "configuration", "review.md")).split())
         self.assertIn("never commits a test file", config)
         self.assertIn("does not restart the review", config)
         self.assertIn("cannot change while a branch has review rounds", config)

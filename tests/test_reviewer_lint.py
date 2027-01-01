@@ -230,7 +230,7 @@ class Docs(unittest.TestCase):
             if "lint =" in line
         ][0]
         self.assertIn("reviewer", template_line.lower())
-        self.assertIn("reviewer's tests", read_repo_file("docs/configuration.md"))
+        self.assertIn("reviewer's tests", read_repo_file("docs/configuration/validation.md"))
         steps = read_repo_file("docs/commands.md").split("What a run does")[1].split("\n\n")[0]
         self.assertIn("lint", steps)  # AC-9
 

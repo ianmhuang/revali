@@ -503,7 +503,7 @@ class Docs(unittest.TestCase):
             return " ".join(fh.read().split())
 
     def test_configuration(self):
-        text = self.read("docs", "configuration.md")
+        text = self.read("docs", "configuration", "validation.md")
         self.assertIn("every listed platform", text)
         self.assertNotIn("not validated", text)
         self.assertIn("smoke run", text)

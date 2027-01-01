@@ -32,7 +32,8 @@ A project that uses revali:
 At every third release, every document a reader can reach is checked against the code.
 Review covers the documents a change touches, those that link to a file it changes, and those
 whose code spans name a file it changes or a word on a line it adds or removes (see
-`doc_roots` in [configuration.md](configuration.md)); a statement elsewhere that has gone stale is only
+`doc_roots` in [docs/configuration/review.md](configuration/review.md#doc_roots)); a statement
+elsewhere that has gone stale is only
 caught by reading each document against the code, which is what the audit does. Such
 statements pile up slowly, so the audit, one session per document, waits for the third
 release instead of running before each one.

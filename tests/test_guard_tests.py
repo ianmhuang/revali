@@ -180,7 +180,7 @@ class Documented(unittest.TestCase):  # AC-6
             with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
                 return " ".join(fh.read().split())
 
-        conf = flat("docs", "configuration.md")
+        conf = flat("docs", "configuration", "validation.md")
         for needle in (
             "`[validate] guard_tests` (default `[]`)",
             "whether it runs `test` or reuses the baseline",
