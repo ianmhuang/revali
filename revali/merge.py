@@ -7,7 +7,7 @@ import stat
 import time
 from typing import Dict, List, Optional, Tuple
 
-from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, changedoc, gitops, issues, mergetext
+from revali import EXIT_ACTION, EXIT_ERROR, EXIT_OK, changedoc, cijobs, gitops, issues, mergetext
 from revali.config import ConfigError, load_project_config
 from revali.preflight import Stop
 from revali.procs import RETRY_WAIT_S, ProcError, one_line, resolve, run, run_retry
@@ -206,7 +206,7 @@ def _ask_checks(
     """(checks, "") from one `gh pr checks`, or (None, what went wrong)."""
     try:
         res = run(
-            resolve("gh") + ["pr", "checks", str(pr_number), "--json", "name,state,bucket"],
+            resolve("gh") + ["pr", "checks", str(pr_number), "--json", "name,state,bucket,link"],
             cwd=cwd,
             log=log.detail if log else None,
             timeout=120,
@@ -227,31 +227,56 @@ def _ask_checks(
     return items, ""
 
 
-def _waiting_for(buckets: Dict[str, List[str]], required: List[str]) -> List[str]:
-    """What the merge still waits for: the pending checks and, with `required`, each of those
-    names that is not reported as passed, every entry then followed by its state."""
-    pending = buckets.get("pending", [])
+def _waiting_for(
+    buckets: Dict[str, List[str]], required: List[str], jobs: cijobs.NoMachine
+) -> List[str]:
+    """What the merge still waits for: the pending checks, those no machine took and, with
+    `required`, each of those names that is not reported as passed, every entry then followed
+    by its state."""
+    pending, idle = buckets.get("pending", []), buckets.get("idle", [])
+    idle_labels = {n: "%s (%s)" % (n, jobs.label(n)) for n in idle}
     if not required:
-        return pending
+        return pending + list(idle_labels.values())
     waiting = []
     for name in dict.fromkeys(required):
         # two workflows may report one name, and then both must have passed
         states = [bucket for bucket, names in buckets.items() if name in names]
         if not states:
             waiting.append("%s (not reported)" % name)
+        elif name in idle_labels:
+            waiting.append(idle_labels[name])
         elif "pending" in states:
             waiting.append("%s (pending)" % name)
         elif states != ["pass"]:
             waiting.append("%s (skipped)" % name)  # failed and cancelled ended the merge
+    waiting += [label for n, label in idle_labels.items() if n not in required]
     return waiting + ["%s (pending)" % n for n in pending if n not in required]
 
 
+def _unverified(checks: List[dict], buckets: Dict[str, List[str]], jobs: cijobs.NoMachine):
+    """The checks no machine has taken by now: without a result, or started again and queued."""
+    queued = [
+        str(c.get("name", "?"))
+        for c in checks
+        if str(c.get("state", "")).upper() == "QUEUED" and str(c.get("name", "?")) in jobs.again
+    ]
+    return list(dict.fromkeys(buckets.get("idle", []) + queued))
+
+
 def wait_for_checks(
-    pr_number: int, cwd: str, timeout_min: int, required: List[str], log: Optional[RunLog]
+    pr_number: int,
+    cwd: str,
+    timeout_min: int,
+    required: List[str],
+    log: Optional[RunLog],
+    logs_dir: str = "",
 ) -> None:
     """Return once the PR's CI is green: nothing failed or pending, and every check named in
-    `required` passed. Without names a skipped check, or a PR without checks, is green."""
+    `required` passed. Without names a skipped check, or a PR without checks, is green. A job
+    no machine took is started again and waited for (cijobs); at the time limit it does not
+    hold the merge when `required` has names, all of them passed and it is none of them."""
     deadline = time.monotonic() + timeout_min * 60
+    jobs = cijobs.NoMachine(cwd, log, logs_dir)
     while True:
         checks = pr_checks(pr_number, cwd, log)
         if not checks and not required:
@@ -261,15 +286,34 @@ def wait_for_checks(
         buckets: Dict[str, List[str]] = {}
         for c in checks:
             buckets.setdefault(str(c.get("bucket", "")).lower(), []).append(str(c.get("name", "?")))
-        failed = buckets.get("fail", []) + buckets.get("cancel", [])
-        if failed:
-            raise Stop(EXIT_ACTION, "CI checks failed: %s" % ", ".join(failed))
-        waiting = _waiting_for(buckets, required)
+        if buckets.pop("fail", []) + buckets.pop("cancel", []):
+            failed, idle = jobs.sort(
+                [c for c in checks if str(c.get("bucket", "")).lower() in ("fail", "cancel")]
+            )
+            if failed:
+                raise Stop(EXIT_ACTION, "CI checks failed: %s" % ", ".join(failed))
+            buckets["idle"] = idle
+        waiting = _waiting_for(buckets, required, jobs)
+        late = time.monotonic() >= deadline
+        unverified = _unverified(checks, buckets, jobs) if late and required else []
+        if unverified:
+            others = {b: [n for n in names if n not in unverified] for b, names in buckets.items()}
+            if not _waiting_for(others, required, jobs):
+                waiting, buckets = [], others
         if not waiting:
             if log:
                 log.stage("merge", "CI checks green: %s" % ", ".join(sum(buckets.values(), [])))
+                if unverified:
+                    log.stage(
+                        "merge",
+                        "not verified, no machine: %s"
+                        % ", ".join(
+                            "%s (started again %s)" % (n, cijobs.times(jobs.again.get(n, 0)))
+                            for n in unverified
+                        ),
+                    )
             return
-        if time.monotonic() >= deadline:
+        if late:
             if required:
                 raise Stop(
                     EXIT_ERROR,
@@ -345,7 +389,12 @@ def do_merge(cwd: str, rdir: str, state: State, log: RunLog) -> int:
 
     if cfg.merge.wait_for_checks:
         wait_for_checks(
-            state.pr_number, root, cfg.merge.checks_timeout_min, cfg.merge.required_checks, log
+            state.pr_number,
+            root,
+            cfg.merge.checks_timeout_min,
+            cfg.merge.required_checks,
+            log,
+            os.path.join(rdir, cfg.paths.logs_dir),
         )
 
     fixes = issues.referenced_issues(messages or [], state.issues)

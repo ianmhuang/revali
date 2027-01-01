@@ -29,6 +29,25 @@ The workflow must run again when the PR is marked ready, or the check stays skip
 timeout: put `ready_for_review` in the `types` of its `pull_request` trigger, which are `opened`,
 `synchronize` and `reopened` by default.
 
+### A check no machine took
+
+GitHub ends a job for which it finds no machine after about 15 minutes, as cancelled and without a step. `revali
+merge` starts such a job again ([how](../side-effects/merge.md#the-wait-for-ci)) and goes on waiting. Still without
+a result after `checks_timeout_min`:
+
+| `required_checks` | What happens |
+|---|---|
+| empty | the merge stops with exit 1 |
+| names the check | the merge stops with exit 1 |
+| names other checks, and all of them passed | the merge goes on; its output names the check after `not verified, no machine:` |
+
+- A check that runs at the time limit holds the merge like any pending one.
+- When gh cannot say whether the job ran a step, or cannot start it again, the check counts as failed (exit 2) and
+  the output says why.
+- A job that ran and failed because another got no machine, such as one that stands for the others, is a failure.
+- A job cancelled by hand before it started looks the same to revali and is started again.
+- Another CI than GitHub Actions is judged by what `gh pr checks` reports.
+
 ### A job that stands for the others
 
 Do not name a job the workflow also skips on a ready PR (tests that do not run for a change of

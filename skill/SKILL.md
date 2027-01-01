@@ -292,6 +292,9 @@ Merge without asking only when all of these hold:
   exits 1 at the timeout), so look yourself: a skipped check is fine only when
   the project's workflow skips it on purpose for this kind of change.
   Otherwise it is stop 6.
+  A job that never got a machine (cancelled, without a step) is no failure:
+  `revali merge` starts it again and waits. When that merge goes on without a
+  check, name the check in your report.
 - No finding is left unanswered.
 - No acceptance criterion is marked unverified.
 
@@ -316,7 +319,7 @@ Stop and ask the user when:
 5. revali passed with a `hint:` line about the last fix: give your verdict on each
    low finding.
 6. CI failed, or skipped a check it should have run. A job that never got a
-   machine ("not acquired by Runner") may be rerun once.
+   machine is neither (see above).
 7. A model hit its usage limit, or revali stopped with an error (exit 1) whose
    message names no fix. When it names a cause you can remove within the
    authorization (a dirty tree, a red baseline), remove it and run again once;

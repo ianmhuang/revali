@@ -56,6 +56,12 @@ DEFAULT = {
     # "conclusion"}) reported for any commit
     "commit_checks": [],
     "commit_checks_exit": 0,
+    # `api repos/{owner}/{repo}/actions/jobs/<id>`: id -> {"status", "conclusion", "steps" (their
+    # number), "created_at", "completed_at"}, and `.../actions/runs/<id>`: id -> {"status",
+    # "run_attempt"}; each `run rerun <id> --failed` that worked adds one to the attempt
+    "jobs": {},
+    "runs": {},
+    "rerun_exit": 0,
     # `release view <tag>`: tag -> URL of the Releases that exist; any other tag is not found
     "releases": {},
     "release_view_exit": 0,  # a failure other than not found
@@ -100,6 +106,19 @@ def log(argv):
             with open(body_path, "r", encoding="utf-8") as fh:
                 entry["body"] = fh.read()
     fakelog.record(path, entry)
+
+
+def reruns(number, add=0):
+    """How often run `number` was started again, counted in a file beside the scenario."""
+    path = os.environ.get("REVALI_FAKE_SCENARIO", "") + ".reruns_" + number
+    count = 0
+    if os.path.isfile(path):
+        with open(path, "r", encoding="utf-8") as fh:
+            count = int(fh.read())
+    if add:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(str(count + add))
+    return count + add
 
 
 def main(argv):
@@ -160,6 +179,22 @@ def main(argv):
                 print(json.dumps({k: item.get(k) for k in ("name", "status", "conclusion")}))
         else:
             print(json.dumps({"total_count": len(runs), "check_runs": runs}))
+        return 0
+    if argv[:1] == ["api"] and len(argv) > 1 and "/actions/" in argv[1]:
+        kind, number = argv[1].rsplit("/", 2)[1:]
+        found = sc[kind].get(number)
+        if found is None:
+            print("gh: Not Found (HTTP 404)", file=sys.stderr)
+            return 1
+        if kind == "runs":
+            found = dict(found, run_attempt=found["run_attempt"] + reruns(number))
+        print(json.dumps(found))
+        return 0
+    if argv[:2] == ["run", "rerun"]:
+        if int(sc["rerun_exit"]):
+            print("gh_stub: run rerun failed (HTTP 403)", file=sys.stderr)
+            return int(sc["rerun_exit"])
+        reruns(argv[2], add=1)
         return 0
     if argv[:2] == ["release", "view"]:
         if int(sc["release_view_exit"]):

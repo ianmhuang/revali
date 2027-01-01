@@ -17,8 +17,8 @@ flowchart TB
     title --> text[Write the commit's text]
     text -- "it may hold<br>a credential" --> two
     text --> ci{The CI checks}
-    ci -- "failed or cancelled" --> two
-    ci -- "still pending<br>at the time limit" --> one
+    ci -- "failed or cancelled,<br>but not for want of a machine" --> two
+    ci -- "still without a result<br>at the time limit" --> one
     ci -- "passed, or none" --> merge[gh pr merge]
     merge -- "the PR is not merged" --> one
     merge -- "merged" --> after[Comment on fixed issues,<br>update the local tree,<br>archive the review files]
@@ -57,6 +57,15 @@ exit 1.
 The checks `[merge] required_checks` names (none by default) must have passed: one that is skipped or not
 reported is waited for like a pending one, also when the PR reports no checks. A `gh pr checks` that fails,
 for another reason than a PR without checks, is tried once more and then ends the merge with exit 1.
+
+A GitHub Actions job that ended without running a step got no machine: it has no result and is not a failure.
+
+revali reads the job and its workflow run (`gh api`). Once the run has ended, and when nothing else in the CI
+failed, it starts the jobs that did not pass again: `gh run rerun <id> --failed`, once per attempt. The first rerun
+comes at once, each later one no sooner than 1, 2, 4, 8 and at last 15 minutes after the one before.
+
+What the merge does with such a check at the time limit is in
+[docs/configuration/pull-requests.md](../configuration/pull-requests.md#a-check-no-machine-took).
 
 ### The merge and the local tree
 

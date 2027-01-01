@@ -100,6 +100,7 @@ and reads back only what a sandbox leaves and `wsl-retries.log`.
 | `pr-body.md` | the PR body as last sent | once a run has opened or updated the PR |
 | `comment-review-<round>.md`, `comment-validate-<validation>.md` | each PR comment as sent | after that round or validation |
 | `merge-body.md` | the merge commit's text | once `revali merge` has made it; not with `[merge] method = "rebase"`, nor when the branch's commits could not be read |
+| `ci-no-machine.jsonl` | one line per CI job and attempt that got no machine: the check, the workflow run, the job, when it was created and when it ended | once `revali merge` has met one |
 | `issue-...` | the texts sent to an issue | see [Issue texts](#issue-texts) |
 
 `wait` reads `wsl-retries.log`: it shows the count and the latest line while the run
