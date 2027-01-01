@@ -174,11 +174,11 @@ class Files(unittest.TestCase):
     def test_review_json_reader(self):
         self.assertIn(
             "the `.json` also the next round's Reviewer prompt (prior findings)",
-            flat("docs", "files.md"),
+            flat("docs", "files", "branch.md"),
         )
 
     def test_state_json_readers(self):
-        text = flat("docs", "files.md")
+        text = flat("docs", "files", "branch.md")
         self.assertIn(
             "`wait`, `status`, `preflight`, `stop`, `reset`, the next `run`, `merge`, `archive`",
             text,
@@ -190,17 +190,20 @@ class Files(unittest.TestCase):
 
     def test_platform_entry_fields(self):
         self.assertIn(
-            "its own name, result, failed step, cause, `introduced_by`", flat("docs", "files.md")
+            "its own name, result, failed step, cause, `introduced_by`",
+            flat("docs", "files", "state.md"),
         )
         # round 1 F7: every value validate.INTRODUCED_BY allows, and the empty one
         self.assertIn(
             "`introduced_by` (branch, base or unknown, from the diagnosis; empty without one)",
-            flat("docs", "files.md"),
+            flat("docs", "files", "state.md"),
         )
 
     def test_history_row_fields(self):
         self.assertIn(
-            "every row carries `at`, `revali_version`, `prompt_version`", flat("docs", "files.md")
+            "| `at`, `revali_version`, `prompt_version` | the time, and the revali and Reviewer "
+            "prompt that wrote the row | always |",
+            flat("docs", "files", "user.md"),
         )
 
 

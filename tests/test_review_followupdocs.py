@@ -1,4 +1,4 @@
-"""The documentation side of fix/issue-followups: `docs/files.md` names both issue files by
+"""The documentation side of fix/issue-followups: `docs/files/branch.md` names both issue files by
 the number each carries (AC-2); the README diagram, role table, "What a run does" paragraph
 and Status paragraph reflect PR #28 to #33 while the README stays a front page (AC-6)."""
 
@@ -25,7 +25,7 @@ def table_rows(text):
 
 class FilesMd(unittest.TestCase):
     def setUp(self):
-        self.text = repo_file("docs", "files.md")
+        self.text = repo_file("docs", "files", "branch.md")
         self.rows = table_rows(self.text)
 
     def row_with(self, needle):
@@ -58,7 +58,7 @@ class WriteRetryKey(unittest.TestCase):
     write waiting for a reader, and every place that describes the key says so."""
 
     def test_files_md_state_row_names_both_directions(self):
-        rows = table_rows(repo_file("docs", "files.md"))
+        rows = table_rows(repo_file("docs", "files", "branch.md"))
         row = next(r for r in rows if r[0].startswith("`state.json`"))
         note = row[-1]
         self.assertIn("write_retry_s", note)

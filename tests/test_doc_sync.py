@@ -27,6 +27,9 @@ KEY_DOCS = [
     "docs/configuration/agy.md",
     "docs/configuration/codex.md",
     "docs/files.md",
+    "docs/files/branch.md",
+    "docs/files/state.md",
+    "docs/files/user.md",
 ]
 KEY_TEMPLATES = ["templates/revali.toml", "templates/user-config.toml"]
 # a key that is meant to stay out of the documentation, with the reason

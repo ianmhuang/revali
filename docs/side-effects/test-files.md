@@ -113,10 +113,11 @@ restored from HEAD instead.
 
 ### Files that are restored
 
-In the first three cases of the table (`reset` also from a state file with fields of the wrong type, when the
-fields this cleanup reads are intact: [docs/files.md](../files.md)), a tracked file of the
-reviewer's own from an earlier round that the session modified or
-deleted is restored from HEAD as well, and the log names it.
+In the first three cases of the table (`reset` also from a state file with fields of the wrong type, when
+the fields this cleanup reads are intact:
+[docs/files/state.md](../files/state.md#editing-statejson-by-hand)), a tracked file of the reviewer's own
+from an earlier round that the session modified or deleted is restored from HEAD as well, and the log names
+it.
 
 revali cannot tell who changed such a file: after an interrupted round, until the next `run` or `reset` has
 cleaned up, an uncommitted change to one of the reviewer's files is restored whoever made it, so commit or

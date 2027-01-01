@@ -1,4 +1,4 @@
-"""The configuration, side effects, workflow, sandbox and releasing pages in parts.
+"""The configuration, side effects, workflow, sandbox, releasing and files pages in parts.
 docs/configuration/keys.md has every key of defaults.toml with its default (AC-3), the sections
 that moved are still found at their old addresses (AC-4), and a directory under docs/ is listed
 on the page of its name (AC-5)."""
@@ -96,6 +96,15 @@ RELEASING_MOVED = (
     "Releasing from another branch",
 )
 RELEASING = RELEASING_MOVED + ("Release notes for a project that uses revali",)
+FILES_MOVED = (
+    "The files of a branch",
+    "Issues, the archive and locks",
+    "Logs and tests",
+    "Sandbox, history and badges",
+    "Stages",
+    "Editing `state.json` by hand",
+)
+FILES = FILES_MOVED + ("Setup files", "Checklists, prompts and documents")
 
 
 def defaults():
@@ -195,6 +204,7 @@ class Places(unittest.TestCase):
             ("workflow", WORKFLOW, WORKFLOW_MOVED),
             ("sandbox", SANDBOX, SANDBOX_MOVED),
             ("releasing", RELEASING, RELEASING_MOVED),
+            ("files", FILES, FILES_MOVED),
         ):
             text = read("docs/%s.md" % name)
             titles = [t for _, level, t in headings(text) if level == 2]

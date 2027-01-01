@@ -308,10 +308,13 @@ class AuditLow(Needles):
         )
 
     def test_files(self):
-        text = flat("docs", "files.md")
+        user = flat("docs", "files", "user.md")
+        self.assertIn(
+            "[tools/bench_case.py](../../tools/bench_case.py), which builds a benchmark case", user
+        )
+        text = flat("docs", "files", "branch.md")
         self.all_in(
             (
-                "[tools/bench_case.py](../tools/bench_case.py), which builds a benchmark case",
                 "`<label>.sh`",
                 "`<label>-<step>.cmd`",
                 "`pr-body.md`",
@@ -320,7 +323,7 @@ class AuditLow(Needles):
             ),
             text,
         )
-        self.assertNotIn("nothing in revali reads it", text)
+        self.assertNotIn("nothing in revali reads it", text + user)
 
     def test_the_windows_runner(self):
         self.all_in(

@@ -22,7 +22,7 @@ list:
 - Times add up, and so do costs: each diagnosis has its own `[validate] budget_usd`, so one validation
   can spend up to that budget times the number of failing platforms.
 - With more than one platform listed, the sandbox labels, logs and diagnosis files carry the platform's
-  name ([docs/files.md](../files.md)).
+  name ([docs/files/branch.md](../files/branch.md#sandbox-sessions)).
 
 The diagnosis prompt and the issue for a bug the base already had name the platform and the runner that
 failed, with one platform listed too. With more than one, the prompt also lists how the others of the

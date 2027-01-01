@@ -280,7 +280,7 @@ class Trailers(Case):
         self.assertIn(
             "`Revali-Engine: <engine>`", read_file(ROOT, "docs", "side-effects", "test-files.md")
         )
-        self.assertIn("the `engine`", read_file(ROOT, "docs", "files.md"))
+        self.assertIn("the `engine`", read_file(ROOT, "docs", "files", "branch.md"))
 
 
 class BenchEffortsFromTheEngine(BenchCase):

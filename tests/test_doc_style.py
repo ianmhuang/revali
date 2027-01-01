@@ -29,7 +29,6 @@ ADVICE = dict(
 RECORD = {
     "CONVENTIONS.md": {"item": 276},
     "docs/commands.md": {"paragraph": 128},
-    "docs/files.md": {"paragraph": 190, "cell": 729, "page": 1114},
     "docs/overview.md": {"item": 8, "cell": 46, "diagram": 21},
 }
 

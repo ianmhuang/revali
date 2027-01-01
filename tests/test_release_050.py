@@ -205,12 +205,13 @@ class OtherDocuments(unittest.TestCase):
         )
 
     def test_files_md_sandbox_logs(self):
-        text = flat("docs", "files.md")
-        self.assertIn(
-            "`<label>.results` (the step results the wsl or ssh sandbox script writes and "
-            "revali reads back), `<label>-clone.log` (the script's clone and checkout)",
-            text,
-        )
+        text = flat("docs", "files", "branch.md")
+        for row in (
+            "| `<label>.results` | the step results the sandbox script writes and revali reads "
+            "back | wsl and ssh |",
+            "| `<label>-clone.log` | the script's clone and checkout | wsl and ssh |",
+        ):
+            self.assertIn(row, text)
 
 
 if __name__ == "__main__":

@@ -294,7 +294,7 @@ class ConfigAndDocsDescribeIt(unittest.TestCase):
         self.assertIn("{files}", sandbox)  # AC-7
         self.assertIn("new_test", sandbox)
         self.assertIn("skipped", sandbox)  # the no-file case
-        files = self.read("docs", "files.md")
+        files = self.read("docs", "files", "user.md")
         self.assertIn("stage_s", files)  # AC-7: the history row fields
         self.assertIn("sandbox_s", files)
 

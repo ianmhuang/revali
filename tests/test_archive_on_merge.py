@@ -236,7 +236,7 @@ class ArchiveOnMerge(ArchiveCase):
 class DocsAndPrompt(unittest.TestCase):
     def test_the_docs_describe_the_key(self):
         # AC-7
-        files = read(os.path.join(ROOT, "docs", "files.md"))
+        files = read(os.path.join(ROOT, "docs", "files", "user.md"))
         self.assertIn("archive_dir", files)
         self.assertIn("revali merge", files)
         self.assertNotIn("when the merge removes it", files)

@@ -68,7 +68,7 @@ push ends the run with exit 1.
 
 Before every Reviewer session (not in a dry run) revali moves your `.revali/<branch>/selfcheck.md`, when
 there is one, out of the repository to `~/.revali/held/<key>/`, so the Reviewer's tools do not find it in the
-working tree ([docs/files.md](../files.md)).
+working tree ([docs/files/branch.md](../files/branch.md#the-self-check)).
 
 | Then | What happens to it |
 |---|---|

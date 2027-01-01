@@ -509,8 +509,9 @@ class Docs(unittest.TestCase):
         self.assertIn("smoke run", text)
 
     def test_files(self):
-        text = self.read("docs", "files.md")
+        text = self.read("docs", "files", "state.md")
         self.assertIn("`platforms`", text)
+        text = self.read("docs", "files", "branch.md")
         self.assertIn("validate-r<round>-<platform>", text)  # PR #77 F4: <n> was ambiguous
         self.assertIn("diagnose-<validation>-<platform>.raw.json", text)
 

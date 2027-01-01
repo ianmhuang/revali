@@ -366,7 +366,7 @@ class Configuration(IssueCase):
             effects = fh.read()
         self.assertIn("gh issue create", effects)
         self.assertIn("gh issue comment", effects)
-        with open(os.path.join(ROOT, "docs", "files.md"), "r", encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "files", "branch.md"), "r", encoding="utf-8") as fh:
             files = fh.read()
         self.assertIn("templates/issue.md", files)
         self.assertIn("issues", files)

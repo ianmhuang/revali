@@ -64,9 +64,8 @@ then and cannot tell.
 
 ## Stages
 
-The stage in `state.json` moves like this; `wait` returns the exit code of the
-stage a run ended in, `status` prints the stage, and [docs/files.md](../files.md) says
-what each one means:
+The stage in `state.json` moves like this; `wait` returns the exit code of the stage a run ended in,
+`status` prints the stage, and [docs/files/state.md](../files/state.md#stages) says what each one means:
 
 ```mermaid
 stateDiagram-v2
@@ -99,7 +98,7 @@ What the diagram leaves out:
 - `revali archive` records `merged` or `closed` from any stage once the branch has a PR.
 - `revali merge` also merges from the stage a later run stopped in before its `pr` stage (`error`, `stopped`,
   `needs_action`, or `preflight` after `run --dry-run`) while HEAD is still the commit the last validation
-  passed on ([docs/files.md](../files.md)).
+  passed on ([docs/files/state.md](../files/state.md#stages)).
 
 ## The order of a run
 

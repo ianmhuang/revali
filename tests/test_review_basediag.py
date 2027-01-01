@@ -177,7 +177,7 @@ class ConfigAndDocs(unittest.TestCase):
         self.assertIn("base-r", sandbox)
         self.assertIn("introduced_by", sandbox)
         self.assertIn("rerun_on_base", sandbox)
-        files = repo_file("docs", "files.md")
+        files = repo_file("docs", "files", "branch.md")
         self.assertIn("Base rerun", files)
         self.assertIn("base-r", files)
 

@@ -115,12 +115,12 @@ class HistoryRows(unittest.TestCase):
     """AC-5"""
 
     def test_which_commands_write_a_row(self):
-        doc = text("docs/files.md")
+        doc = text("docs/files/user.md")
         self.assertNotIn("one row per `run` that started, `merge`, `stop` or `archive`", doc)
         for phrase in (
-            "but not a finished `run --dry-run`",
+            "| `run --dry-run` | it finished |",
             "a stop before `gh pr merge` (a dirty tree, HEAD moved, failed or pending CI) included",
-            "not one that found nothing to stop",
+            "| `stop` | it found nothing to stop",
             "even when the move of the state directory then fails",
         ):
             self.assertIn(phrase, doc)
