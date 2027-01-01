@@ -162,7 +162,7 @@ still missing run:
 
 | What failed | What exists by then | The same command again |
 |---|---|---|
-| a check, the notes, or writing them to a temporary file | nothing | starts over |
+| getting the notes, or writing them to a temporary file | nothing | starts over |
 | `git tag` | nothing | starts over |
 | `git push origin` | the tag, here | makes the checks again, CI included, then pushes and publishes |
 | `gh release create` | the tag, here and on origin | makes the checks again without CI, then publishes |

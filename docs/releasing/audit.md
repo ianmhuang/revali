@@ -110,8 +110,10 @@ It does not start, and nothing is written, when:
 - a flag is wrong, `--only` names an unknown document, or `--out` or `--resume` refuses
   its directory
 - it is not in a git repository, or the configuration has a problem
-- the engine's executable is missing, or the engine reports tokens and no price, so a
-  budget in dollars cannot hold its sessions; neither stops a `--dry-run`
+- the claude executable is missing; a `--dry-run` runs without it
+- the engine is agy or codex, which report tokens and no price, so a budget in dollars
+  cannot hold their sessions; a `--dry-run` runs when that engine's executable and login
+  are there
 - with `[review] user_context = false`, the user's Claude Code settings set a login key
   a session would lose: the check of `revali run`
   ([docs/configuration/models.md](../configuration/models.md#what-is-checked-first)),

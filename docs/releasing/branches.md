@@ -26,10 +26,9 @@ How a reviewed change gets from `develop` to the tag on `main`:
 flowchart TB
     change["a change, reviewed by revali"] -->|revali merge| develop["develop: base_branch"]
     develop -->|release pull request| merge["a merge commit on main: release_branch"]
-    merge -->|revali release| check{"is its second parent on origin/develop, with the same tree?"}
+    merge -->|revali release| check{"is it a merge of two parents, the second on origin/develop with the same tree?"}
     check -->|yes| tag["the tag and the GitHub Release, on the merge commit"]
     check -->|no| refused["refused, exit 2: nothing is tagged"]
-    refused -->|bring it to develop first| develop
 ```
 
 - The release pull request is merged with a merge commit. Its second parent is the side
@@ -58,8 +57,8 @@ HEAD has to be a merge commit of exactly two parents whose second parent is in
 | a commit was made straight on `main` below the merge, or the merge commit itself changed something (a conflict resolution) | `differs from the side it merged`; the message names the paths that differ (the first five, then a count of the rest) | bring it to `develop` first |
 | the checkout does not fetch `develop` | `origin/develop is missing` | [set the branch](#a-checkout-of-one-branch) |
 
-The fix goes to `develop` by a cherry-pick or a merge of `main` into `develop`, and
-comes back in the next release pull request.
+In the second and third case the fix goes to `develop` by a cherry-pick or a merge of
+`main` into `develop`, and comes back in the next release pull request.
 
 ## A checkout of one branch
 
