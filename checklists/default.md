@@ -26,3 +26,9 @@ confidential material as item 3 describes, in which case they are `security`.
    reads) is a finding. The change that releases a version may carry
    `skip-changelog` also when it fixes documents a user reads (the audit's
    findings), since the release's changelog section records those fixes.
+10. Documents the diff writes show what they can as a table (things with
+   several properties), a list (steps, conditions) or a small diagram
+   (branches, several parties) instead of long prose, and a diagram the
+   change makes wrong is corrected or removed. A finding here names the
+   form to use, leaves alone text the diff does not touch, and is low,
+   never medium or high for this alone. The project's conventions win.

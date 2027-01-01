@@ -104,6 +104,10 @@ paragraph of `What` and of `Why` goes into the merge commit: start each with one
 read on its own, and put a list below it. Commit everything on the feature branch (with the
 user's go-ahead when their rules require one for commits).
 
+Before you write or change a document people read, read `writing-documents.md` beside this
+file (skill/writing-documents.md): which content becomes a table, a list or a diagram, and
+how long text may get. The project's own rules win.
+
 When an AC asks for a try on the real thing, do it before the user asks for the
 review, and record in `What` what you used and what came out, compared with the
 result the AC expects: that it ran without an error is not enough. Try it again
@@ -133,7 +137,8 @@ update a statement your change has made stale (and commit), leave the ones it ha
 not. The Reviewer gets the full list: these, any past the 10, and the related
 documents you did change. Preflight also names, at most 10, the lines of
 prose you left longer than the text around them: rewrap those paragraphs and
-commit. With `[badges] check = true` it may also name README badges that do not
+commit. It names new text in Markdown files that is too long to read as well (at
+most 10, `[docs] check`): give it the form the line suggests. With `[badges] check = true` it may also name README badges that do not
 match the project. Each is named once, so pass it on to the user, and change the
 README only when they want it. Run preflight again after you fix a round's
 findings, before the next `run`.

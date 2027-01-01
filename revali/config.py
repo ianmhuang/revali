@@ -24,7 +24,7 @@ TOOL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS_FILE = os.path.join(TOOL_ROOT, "defaults.toml")
 PROJECT_FILE = "revali.toml"
 USER_DIR_ENV = "REVALI_HOME"
-SECTIONS = ("project", "review", "validate", "merge", "paths", "pr", "badges", "engines")
+SECTIONS = ("project", "review", "validate", "merge", "paths", "pr", "badges", "docs", "engines")
 BADGE_KINDS = ("license", "test", "release", "python")  # what `[badges] skip` names, beside tools
 # the one key of the repository's local file, and the engine it belongs to
 LOCAL_ENGINE, LOCAL_KEY = "claude", "api_key_env"
@@ -207,6 +207,11 @@ class BadgesCfg:
 
 
 @dataclass
+class DocsCfg:
+    check: bool = False  # preflight names new text in Markdown files that is too long to read
+
+
+@dataclass
 class Config:
     project: ProjectCfg
     review: ReviewCfg
@@ -216,6 +221,7 @@ class Config:
     engines: Dict[str, EngineCfg]
     pr: PrCfg = field(default_factory=PrCfg)
     badges: BadgesCfg = field(default_factory=BadgesCfg)
+    docs: DocsCfg = field(default_factory=DocsCfg)
     path: str = ""
     warnings: List[str] = field(default_factory=list)
 
@@ -369,6 +375,7 @@ def _check_layer(sections: dict, label: str, problems: list) -> List[str]:
     _fill(PathsCfg, sections.get("paths", {}), "%s: paths" % label, problems, bad)
     _fill(PrCfg, sections.get("pr", {}), "%s: pr" % label, problems, bad)
     _fill(BadgesCfg, sections.get("badges", {}), "%s: badges" % label, problems, bad)
+    _fill(DocsCfg, sections.get("docs", {}), "%s: docs" % label, problems, bad)
     scalars, tables = _split_validate(sections.get("validate", {}))
     _fill(ValidateCfg, scalars, "%s: validate" % label, problems, bad)
     for pname, table in tables.items():
@@ -404,6 +411,7 @@ def merge_layers(*layers: dict) -> dict:
         "paths": {},
         "pr": {},
         "badges": {},
+        "docs": {},
         "engines": {},
         "_platforms": {},
     }
@@ -412,7 +420,7 @@ def merge_layers(*layers: dict) -> dict:
     for layer in layers:
         if not layer:
             continue
-        for name in ("project", "review", "merge", "paths", "pr", "badges"):
+        for name in ("project", "review", "merge", "paths", "pr", "badges", "docs"):
             merged[name].update(layer.get(name, {}))
         scalars, tables = _split_validate(layer.get("validate", {}))
         merged["validate"].update(scalars)
@@ -627,6 +635,7 @@ def parse_project_config(
     paths = _fill(PathsCfg, merged["paths"], "paths", quiet)
     pr = _fill(PrCfg, merged["pr"], "pr", quiet)
     badges = _fill(BadgesCfg, merged["badges"], "badges", quiet)
+    docs = _fill(DocsCfg, merged["docs"], "docs", quiet)
     validate = _fill(ValidateCfg, merged["validate"], "validate", quiet)
     for pname, table in merged["_platforms"].items():
         validate.platforms[pname] = _fill(
@@ -863,6 +872,7 @@ def parse_project_config(
         engines=engines,
         pr=pr,
         badges=badges,
+        docs=docs,
         path=path,
         warnings=warnings,
     )

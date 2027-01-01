@@ -8,92 +8,33 @@ import glob
 import os
 import re
 import unittest
-from collections import namedtuple
 
+from revali import doclength
+from revali.doclength import blocks, page_words
 from tests.helpers import ROOT
 
-LIMITS = {"paragraph": 80, "item": 60, "cell": 40, "section": 300, "diagram": 25, "page": 1500}
+LIMITS = dict(doclength.LIMITS, section=300, diagram=25)
 LONG_PAGE = 1500  # words from which a page needs a summary and a list of its sections
 SUMMARY, CONTENTS = "In short", "On this page"
 SUMMARY_MAX, SECTION_MAX = 150, 1000
-ADVICE = {
-    "paragraph": "make it a list (steps, conditions), a table (things with several properties) or "
-    "a diagram (branches, several parties), or give it its own section",
-    "item": "keep the point here and move the details to a table or a section of their own",
-    "cell": "keep the fact here and move the details below the table",
-    "section": "turn prose into a table or a list, or split the section with a heading",
-    "diagram": "let each diagram answer one question: split it",
-    "page": "split the page by topic, and leave the old page as the index of the new ones",
-}
+ADVICE = dict(
+    doclength.ADVICE,
+    section="turn prose into a table or a list, or split the section with a heading",
+    diagram="let each diagram answer one question: split it",
+)
 # The words (lines for a diagram) over each limit when the limits came, per page. A number only
 # goes down; raising one, or adding one, needs the user's approval.
 RECORD = {
-    "CONVENTIONS.md": {"item": 279},
-    "docs/commands.md": {"paragraph": 129},
-    "docs/configuration.md": {"paragraph": 3245, "item": 788, "section": 659, "page": 7774},
-    "docs/files.md": {"paragraph": 191, "cell": 749, "page": 1140},
-    "docs/overview.md": {"item": 8, "cell": 47, "diagram": 21},
-    "docs/releasing.md": {"paragraph": 822, "item": 200, "cell": 24, "section": 397, "page": 1335},
-    "docs/sandbox.md": {"paragraph": 1331, "section": 20, "page": 1159},
-    "docs/side-effects.md": {"paragraph": 36, "item": 3036, "section": 1647, "page": 3326},
-    "docs/workflow.md": {"paragraph": 3286, "item": 7, "section": 384, "page": 5371},
+    "CONVENTIONS.md": {"item": 276},
+    "docs/commands.md": {"paragraph": 128},
+    "docs/configuration.md": {"paragraph": 3181, "item": 747, "page": 7675, "section": 609},
+    "docs/files.md": {"paragraph": 190, "cell": 735, "page": 1120},
+    "docs/overview.md": {"item": 8, "cell": 46, "diagram": 21},
+    "docs/releasing.md": {"paragraph": 816, "item": 197, "cell": 24, "page": 1322, "section": 390},
+    "docs/sandbox.md": {"paragraph": 1317, "page": 1138, "section": 20},
+    "docs/side-effects.md": {"paragraph": 36, "item": 3021, "page": 3309, "section": 1630},
+    "docs/workflow.md": {"paragraph": 3141, "item": 7, "page": 5330, "section": 369},
 }
-
-Block = namedtuple("Block", "kind line size section")
-
-
-def blocks(text):
-    """The paragraphs, list items, table cells and diagrams of a page, with their first line,
-    their size (words; lines for a diagram) and the number of the heading they stand under.
-    Code blocks are left out, and the marker of an item or a quotation is no word."""
-    found, words, kind, start, section = [], 0, "", 0, 0
-    fence = diagram = None
-    listed = False  # in a list: an indented paragraph belongs to its item
-
-    def close():
-        nonlocal words, kind
-        if kind:
-            found.append(Block(kind, start, words, section))
-        words, kind = 0, ""
-
-    for no, line in enumerate(text.splitlines(), 1):
-        bare = line.strip()
-        if line.startswith(("|", "```")):
-            listed = False
-        if bare.startswith("```"):
-            if fence is None:
-                close()
-                fence, diagram = no, bare == "```mermaid"
-            else:
-                if diagram:
-                    found.append(Block("diagram", fence, no - fence - 1, section))
-                fence = None
-        elif fence is not None:
-            continue
-        elif re.match(r"#{1,6} ", line):
-            close()
-            section += 1
-            listed = False
-        elif not bare:
-            close()
-        elif bare.startswith("|"):
-            close()
-            for cell in re.split(r"(?<!\\)\|", bare.strip("|")):
-                if not re.fullmatch(r"\s*:?-+:?\s*", cell):
-                    found.append(Block("cell", no, len(cell.split()), section))
-        else:
-            item = re.match(r"(?:[-*+]|\d+[.)]) ", bare)
-            if item:
-                close()
-                kind, start, listed = "item", no, True
-            elif not kind:
-                listed = listed and line.startswith(" ")
-                if line.startswith("    ") and not listed:
-                    continue  # indented code
-                kind, start = "paragraph", no
-            words += len(re.sub(r"^(?:>\s*)+", "", bare[item.end() :] if item else bare).split())
-    close()
-    return found
 
 
 def headings(text):
@@ -106,10 +47,6 @@ def headings(text):
         if m and not fence:
             found.append((no, len(m.group(1)), m.group(2).strip()))
     return found
-
-
-def page_words(found):
-    return sum(b.size for b in found if b.kind != "diagram")
 
 
 def over_limits(text, whole_page=True):
