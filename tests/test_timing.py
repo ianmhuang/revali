@@ -118,8 +118,8 @@ def _plat(new_test, test="run-all"):
 class HistoryDocs(unittest.TestCase):
     def test_files_md_states_the_precision(self):
         # fix/timing-precision AC-5
-        with open(os.path.join(ROOT, "docs", "files.md"), encoding="utf-8") as fh:
-            row = next(line for line in fh if line.startswith("| run history |"))
+        with open(os.path.join(ROOT, "docs", "files", "user.md"), encoding="utf-8") as fh:
+            row = next(line for line in fh if line.startswith("| `stage_s`, `sandbox_s` |"))
         self.assertIn("rounded to the millisecond", row)
 
 

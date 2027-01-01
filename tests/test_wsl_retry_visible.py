@@ -266,7 +266,7 @@ class Docs(unittest.TestCase):
             return fh.read()
 
     def test_files_md_lists_the_record(self):
-        self.assertIn("wsl-retries.log", self.read(os.path.join("docs", "files.md")))
+        self.assertIn("wsl-retries.log", self.read(os.path.join("docs", "files", "branch.md")))
 
     def test_sandbox_md_says_where_retries_show(self):
         text = " ".join(self.read(os.path.join("docs", "sandbox", "wsl.md")).split())

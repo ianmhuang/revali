@@ -509,7 +509,7 @@ class NothingChangesWithoutTheFile(MoveCase):
 class Docs(unittest.TestCase):
     def test_the_docs_describe_the_move(self):
         # AC-5
-        files = read(os.path.join(ROOT, "docs", "files.md"))
+        files = read(os.path.join(ROOT, "docs", "files", "branch.md"))
         self.assertIn("held/", files)
         self.assertIn("selfcheck-checked.md", files)
         self.assertIn("selfcheck-r<n>.md", files)

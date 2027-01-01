@@ -112,8 +112,10 @@ It does not start, and nothing is written, when:
 - it is not in a git repository, or the configuration has a problem
 - the claude executable is missing; a `--dry-run` runs without it
 - the engine is agy or codex, which report tokens and no price, so a budget in dollars
-  cannot hold their sessions; a `--dry-run` runs when that engine's executable and login
-  are there
+  cannot hold their sessions; a `--dry-run` starts, and still makes that engine's own
+  checks, its executable and login among them
+  ([docs/configuration/agy.md](../configuration/agy.md#what-it-reads-and-what-preflight-checks),
+  [docs/configuration/codex.md](../configuration/codex.md#what-preflight-tries))
 - with `[review] user_context = false`, the user's Claude Code settings set a login key
   a session would lose: the check of `revali run`
   ([docs/configuration/models.md](../configuration/models.md#what-is-checked-first)),

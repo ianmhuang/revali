@@ -292,7 +292,9 @@ class DiagnosisPrompt(ArchiveCase):
                 self.assertFalse(self.exists(rel))
 
     def test_files_md_says_so(self):
-        self.assertIn("named to the diagnosis session by that path", flat("docs", "files.md"))
+        self.assertIn(
+            "named to the diagnosis session by that path", flat("docs", "files", "branch.md")
+        )
 
     def test_releasing_names_the_released_list(self):
         # PR #100 follow-up: the release updates test_changelog's RELEASED too

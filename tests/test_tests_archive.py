@@ -646,7 +646,7 @@ class Docs(unittest.TestCase):
         # AC-9
         for rel in (
             ("docs", "configuration", "review.md"),
-            ("docs", "files.md"),
+            ("docs", "files", "branch.md"),
             ("docs", "side-effects", "test-files.md"),
             ("docs", "overview.md"),
             ("templates", "revali.toml"),

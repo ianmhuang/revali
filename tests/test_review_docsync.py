@@ -29,6 +29,9 @@ KEY_DOCS = (
     "docs/configuration/agy.md",
     "docs/configuration/codex.md",
     "docs/files.md",
+    "docs/files/branch.md",
+    "docs/files/state.md",
+    "docs/files/user.md",
 )
 KEY_TEMPLATES = ("templates/revali.toml", "templates/user-config.toml")
 SPAN = re.compile(r"`[^`\n]*`")
@@ -207,8 +210,8 @@ class ThisRepository(unittest.TestCase):
 
     def test_every_stage_is_named_in_backticks_in_docs(self):
         docs = [
-            read("docs/" + os.path.basename(p))
-            for p in sorted(glob.glob(os.path.join(ROOT, "docs", "*.md")))
+            read(os.path.relpath(p, ROOT).replace(os.sep, "/"))
+            for p in sorted(glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True))
         ]
         self.assertIn("ready_to_merge", STAGES)
         spans = {span for d in docs for span in SPAN.findall(d)}

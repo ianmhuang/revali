@@ -408,7 +408,7 @@ class DocsAndSchema(unittest.TestCase):
 
     def test_docs_mention_it(self):
         self.assertIn("rerun_on_base", read("docs", "configuration", "validation.md"))  # AC-8
-        self.assertIn("Base rerun", read("docs", "files.md"))
+        self.assertIn("Base rerun", read("docs", "files", "branch.md"))
         sandbox = read("docs", "sandbox", "session.md")
         self.assertIn("base", sandbox)
         self.assertIn("introduced_by", sandbox)

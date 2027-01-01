@@ -37,9 +37,9 @@ with its reason (`reviewer test` or `[review] exclude`).
 
 `[review] selfcheck` (default `false`) and `[review] selfcheck_min_lines` (default 300) are about the
 Developer's AC self-check, `.revali/<branch>/selfcheck.md` (its format is in
-[docs/files.md](../files.md)). Preflight checks the file before the first review round only, for a change
-that is not `kind: docs` and has at least `selfcheck_min_lines` lines by preflight's own count (the
-`diff:` line); `revali preflight` and `run --dry-run` check it the same way.
+[docs/files/branch.md](../files/branch.md#the-self-check)). Preflight checks the file before the first
+review round only, for a change that is not `kind: docs` and has at least `selfcheck_min_lines` lines by
+preflight's own count (the `diff:` line); `revali preflight` and `run --dry-run` check it the same way.
 
 | The file | What preflight does |
 |---|---|
@@ -51,7 +51,8 @@ that is not `kind: docs` and has at least `selfcheck_min_lines` lines by preflig
 
 The file is not in the Reviewer prompt, and revali moves it out of the repository before every Reviewer
 session, whatever `selfcheck` is set to, so the Reviewer's tools do not find it in the working tree
-([docs/files.md](../files.md) says where it goes and how it comes back for the archive).
+([docs/files/branch.md](../files/branch.md#the-self-check) says where it goes and how it comes back for
+the archive).
 
 ### `doc_roots`
 

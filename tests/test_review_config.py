@@ -218,8 +218,10 @@ class HistoryFileEndToEnd(RepoCase):
 
 class ReadmeAdditions(unittest.TestCase):
     def setUp(self):
-        with open(os.path.join(ROOT, "docs", "files.md"), "r", encoding="utf-8") as fh:
-            self.files_doc = fh.read()
+        self.files_doc = ""
+        for page in ("files.md", "files/branch.md", "files/state.md", "files/user.md"):
+            with open(os.path.join(ROOT, "docs", page), "r", encoding="utf-8") as fh:
+                self.files_doc += fh.read()
         with open(
             os.path.join(ROOT, "docs", "configuration", "models.md"), "r", encoding="utf-8"
         ) as fh:

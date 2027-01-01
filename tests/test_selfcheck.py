@@ -299,7 +299,7 @@ class Docs(unittest.TestCase):
         configuration = read(os.path.join(ROOT, "docs", "configuration", "review.md"))
         self.assertIn("selfcheck_min_lines", configuration)
         self.assertIn("`[review] selfcheck`", configuration)
-        files = read(os.path.join(ROOT, "docs", "files.md"))
+        files = read(os.path.join(ROOT, "docs", "files", "branch.md"))
         self.assertIn("selfcheck.md", files)
         self.assertIn("not met", files)
         template = read(os.path.join(ROOT, "templates", "revali.toml"))

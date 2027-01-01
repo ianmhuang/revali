@@ -289,7 +289,7 @@ class AfterReady(RepoCase):
 
     def test_the_stage_table_says_when_merge_may_run(self):
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "docs", "files.md"), encoding="utf-8") as fh:
+        with open(os.path.join(here, "docs", "files", "state.md"), encoding="utf-8") as fh:
             row = [line for line in fh if line.startswith("| `ready_to_merge` |")][0]
         self.assertIn("stopped before its `pr` stage", row)
         self.assertIn("validation <n> still stands for HEAD <sha>", row)

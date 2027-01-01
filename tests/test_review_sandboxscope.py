@@ -256,14 +256,14 @@ class ReadmeLayoutTests(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(ROOT, "docs", "sandbox", "wsl.md"), encoding="utf-8") as fh:
             self.text = fh.read()
-        with open(os.path.join(ROOT, "docs", "files.md"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "files", "user.md"), encoding="utf-8") as fh:
             self.text += fh.read()
         with open(os.path.join(ROOT, "docs", "side-effects", "run.md"), encoding="utf-8") as fh:
             self.effects = fh.read()
 
     def section(self, text, heading):
         start = text.index(heading)
-        end = text.find("\n# Files\n", start + 1)
+        end = text.find("\n# Files outside the project\n", start + 1)
         return text[start : end if end >= 0 else len(text)]
 
     def test_files_table_and_sandbox_section_show_the_branch_level(self):

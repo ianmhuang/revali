@@ -421,7 +421,7 @@ class Docs(unittest.TestCase):
         self.assertIn("first non-empty line", self.read("sandbox/session.md"))
 
     def test_files_md(self):
-        self.assertIn("<label>-<id>", self.read("files.md"))
+        self.assertIn("<label>-<id>", self.read("files/user.md"))
 
 
 if __name__ == "__main__":

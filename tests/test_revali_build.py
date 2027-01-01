@@ -294,7 +294,7 @@ class Docs(unittest.TestCase):
         self.assertIn("revali_build", text)
 
     def test_files_names_the_history_field(self):
-        self.assertIn("revali_build", self.read("files.md"))
+        self.assertIn("revali_build", self.read("files/user.md"))
 
 
 if __name__ == "__main__":

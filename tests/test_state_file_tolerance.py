@@ -185,7 +185,7 @@ class OthersStillRefuse(StateFileCase):
 
     def test_the_page_describes_both(self):
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "docs", "files.md"), encoding="utf-8") as fh:
+        with open(os.path.join(here, "docs", "files", "state.md"), encoding="utf-8") as fh:
             text = " ".join(fh.read().split())
         self.assertIn("byte order mark", text)
         self.assertIn("reads the fields that are well formed", text)

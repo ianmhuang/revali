@@ -313,7 +313,7 @@ class Docs(unittest.TestCase):
     """AC-7."""
 
     def test_files_md(self):
-        with open(os.path.join(ROOT, "docs", "files.md"), "r", encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "files", "user.md"), "r", encoding="utf-8") as fh:
             self.assertIn("history.jsonl.lock", fh.read())
 
 

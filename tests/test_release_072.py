@@ -175,7 +175,7 @@ class AuditLows(unittest.TestCase):
         self.assertIn("for a detached run, to logs/run.log", shown)
 
     def test_files_wsl_retries(self):
-        text = flat("docs", "files.md")
+        text = flat("docs", "files", "branch.md")
         self.assertIn("one line per retry of a wsl call", text)
         self.assertNotIn("one line per wsl call the run retried", text)
 

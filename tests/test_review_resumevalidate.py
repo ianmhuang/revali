@@ -209,7 +209,7 @@ class Documented(unittest.TestCase):
         self.assertIn(
             "validation", readme.split("without a result", 1)[1][:1500]
         )  # AC-6: the resume, nearby
-        self.assertIn("write_retry_s", self.read("docs", "files.md"))
+        self.assertIn("write_retry_s", self.read("docs", "files", "branch.md"))
         self.assertIn("write_retry_s", self.read("defaults.toml"))  # AC-6: the constant
         self.assertIn("write_retry_s", self.read("templates", "user-config.toml"))
 
