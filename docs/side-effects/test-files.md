@@ -5,8 +5,10 @@ deletes after a review that did not finish. Read this if you keep files of your 
 
 ## The Reviewer's test files
 
-A round with a verdict commits the reviewer's test files into `test_dir`: only new files and the files the
-reviewer wrote in an earlier round. The commit has these trailers:
+A round that ends with APPROVE or CHANGES_REQUESTED commits the reviewer's test files into `test_dir`, only
+new files and the files the reviewer wrote in an earlier round, and pushes the commit. The exceptions are
+[a NEEDS_INFO round](#after-a-needs_info-round) and [archive mode](#in-archive-mode). The commit has these
+trailers:
 
 | Trailer | Value |
 |---|---|
@@ -36,11 +38,11 @@ Two checks follow a reviewer attempt:
 
 | What the reviewer changed | What revali does |
 |---|---|
-| any other tracked file under `test_dir`, modified or deleted | restores it from HEAD (`git checkout HEAD -- <path>`, index and working tree) before the commit and sends the reviewer back with the names already taken |
+| a tracked file under `test_dir` that is not the reviewer's own, modified or deleted | restores it from HEAD (`git checkout HEAD -- <path>`, index and working tree) before the commit and sends the reviewer back with the names already taken |
 | anything outside `test_dir` | undoes it and stops the run with exit 1, "the reviewer modified files outside <test_dir> (reverted)" |
 
-The reviewer is sent back once per round, for this or any other reason. After that the run ends with exit 1 and
-no test commit.
+The reviewer is sent back once per round, whatever the reason. When a protected test file is changed again on
+the attempt after that, the run ends with exit 1 and no test commit.
 
 The check outside `test_dir` comes first, after every attempt that gave a usable answer, and covers any change outside `test_dir`
 and the state directory that `git status` reports:

@@ -1,7 +1,7 @@
 # What a run does to the repository and the PR
 
-Everything `revali run` changes outside the Reviewer's test files, in the order it happens. The test files
-are in [docs/side-effects/test-files.md](test-files.md), the comments and issues in
+What `revali run` changes outside the Reviewer's test files, grouped by topic. The test files are in
+[docs/side-effects/test-files.md](test-files.md), the comments and issues in
 [docs/side-effects.md](../side-effects.md#comments-on-the-pr).
 
 ## Before the review
@@ -45,11 +45,12 @@ tree. Codex itself keeps its login, logs and caches in that home
 |---|---|---|
 | preflight has passed | `git push -u origin <branch>` | the run ends with exit 1 |
 | after the push, when there is no open PR | `gh pr create --draft` | the run ends with exit 1 |
+| a round has committed the Reviewer's test files (not in [archive mode](test-files.md#in-archive-mode)) | `git push -u origin <branch>` again | the run ends with exit 1 |
 | after a NEEDS_INFO or CHANGES_REQUESTED round, when validation starts, after a failed validation and after a passing one | `gh pr edit <n> --body-file <file>`, the status table in the PR body | a warning |
 | a validation has passed | `gh pr ready <n>`, which takes the PR out of draft | a warning |
 
 The last two only report. A failure of either, a `gh` that times out or cannot be started included, is a
-warning in the log and the run goes on. A dry run does none of the four.
+warning in the log and the run goes on. A dry run does none of the five.
 
 With `[validate] parallel_baseline` (the default) the push happens while the baseline is still running. A
 branch whose existing suite fails can then be left pushed with its draft PR open; the run still ends with

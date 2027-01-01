@@ -255,7 +255,7 @@ class EmptyLine(RepoCase):
 
 class Docs(unittest.TestCase):
     def test_side_effects_lists_the_lint_run_and_its_bounce(self):
-        bullets = repo_file("docs/side-effects/run.md").split("\n- ")
+        bullets = repo_file("docs/side-effects/run.md").split("\n### ")
         lint = [b for b in bullets if "[project] lint" in b]
         self.assertEqual(len(lint), 1, bullets)  # AC-9
         self.assertIn("sent back once", lint[0])

@@ -276,7 +276,7 @@ class ReadmeLayoutTests(unittest.TestCase):
 
     def test_what_revali_does_says_merge_holds_the_tree_lock(self):
         section = self.section(self.effects, "# What a run does to the repository and the PR")
-        lock = [p for p in section.split("\n- ") if "tree.lock" in p]
+        lock = [p for p in section.split("\n### ") if "tree.lock" in p]
         self.assertEqual(len(lock), 1, section)
         self.assertIn("`merge`", lock[0])
         self.assertIn("lock", lock[0])

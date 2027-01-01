@@ -394,7 +394,8 @@ class SideEffectsStateTheRule(unittest.TestCase):
         path = os.path.join(os.path.dirname(HERE), "docs", "side-effects", "test-files.md")
         with open(path, "r", encoding="utf-8") as fh:
             text = fh.read()
-        bullets = [b for b in text.split("\n- ") if "Revali-Round" in b and "test_dir" in b]
+        bullets = [b for b in text.split("\n### ") if b.startswith("Whose a file is\n")]
+        bullets = [b for b in bullets if "Revali-Round" in b and "test_dir" in b]
         self.assertTrue(bullets, "the trailer bullet is missing from test-files.md")
         bullet = bullets[0]
         self.assertIn("added a path", bullet)

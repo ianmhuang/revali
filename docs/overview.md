@@ -34,7 +34,7 @@ Claude Code and agy (the Antigravity CLI, Gemini models) are supported in either
 | An independent review of the diff, the documents related to it and the earlier reviewer tests it changes, with acceptance tests written from the criteria | [docs/workflow.md](workflow.md#why-separate-sessions) |
 | Sandbox validation of the new tests and the existing suite through WSL, ssh or a local worktree, on each listed platform (`linux`, `windows`) | [docs/sandbox.md](sandbox.md) |
 | A diagnosis of each failure (code, test or environment, from the branch or the base) and a GitHub issue for a bug the base already had | [docs/configuration/validation.md](configuration/validation.md#issue_on) |
-| A draft PR whose title and release label follow change.md, with each round's review as a comment (a summary when the repository is not private) | [docs/side-effects.md](side-effects.md) |
+| A draft PR whose title and release label follow change.md, with each round's review as a comment (a summary when the repository is not private) | [docs/side-effects/run.md](side-effects/run.md#title-labels-and-format), [docs/side-effects.md](side-effects.md#comments-on-the-pr) |
 | A merge only after READY TO MERGE: it waits for CI, merges by `[merge] method`, comments on the issues its validations opened or reused that a branch commit says it fixes, and archives the review files | [docs/side-effects.md](side-effects.md) |
 | Release notes grouped by the PRs' release labels | [docs/releasing.md](releasing.md#release-notes-for-a-project-that-uses-revali) |
 | Several agent sessions on one repository, one worktree each | [docs/workflow.md](workflow.md#several-agents-on-one-repository) |
