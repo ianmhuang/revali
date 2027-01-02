@@ -74,6 +74,8 @@ starting git, the fakes and revali itself. So, for the author's and the reviewer
   release major is in [docs/releasing/release.md](docs/releasing/release.md#the-steps), step 3.
 - Every git or GitHub side effect the tool performs is listed in
   [docs/side-effects.md](docs/side-effects.md) or on a page under `docs/side-effects/` it leads to.
+  [tests/test_docs_complete.py](tests/test_docs_complete.py) fails on a `git` or `gh` command that is
+  missing there, and on a preflight reminder that the workflow page or the skill does not list.
 
 ## Writing documents
 These are the rules of [skill/writing-documents.md](skill/writing-documents.md), which every project
