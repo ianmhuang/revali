@@ -21,8 +21,9 @@ In a test built on `RepoCase` ([tests/helpers.py](../tests/helpers.py)):
 - revali's calls of the fake `gh` start no process: the test process answers them with the code the program
   runs. A test that sets another `REVALI_GH_CMD`, or replaces `subprocess.run` or `subprocess.Popen`, gets what
   it asked for.
-- revali does not pause before it tries a failed command again. A test of the pause itself sets
-  `real_pause = True` on its class.
+- revali does not take the 3-second pause before it tries a failed `git` or `gh` command again. A test of the
+  pause itself sets `real_pause = True` on its class. The pause before a repeated `wsl.exe` call is another one
+  and stays: such a test sets `wsl_retry_wait_s = 0`.
 
 ## revali's own CI
 

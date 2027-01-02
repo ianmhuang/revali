@@ -123,8 +123,11 @@ def _ended_child(pid):
     """Whether pid is a child of this process that has ended. It stays there, and alive to
     `os.kill(pid, 0)`, until this process collects it, which is left to the test. In use
     `revali stop` is no parent of the run it ends."""
-    if not hasattr(os, "waitid"):  # Windows, and macOS before Python 3.13
+    if os.name == "nt":  # an ended process is not alive there
         return False
+    if not hasattr(os, "waitid"):  # macOS before Python 3.13
+        state = _RUN(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+        return state.stdout.strip().startswith("Z")
     try:
         return bool(os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT))
     except OSError:

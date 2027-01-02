@@ -262,10 +262,6 @@ class RealPause(unittest.TestCase):
                 self.assertIn("not greater than or equal to 1.0", result.failures[0][1])
 
 
-WAITID = hasattr(os, "waitid")
-
-
-@unittest.skipUnless(WAITID or os.name == "nt", "macOS has os.waitid since Python 3.13")
 class EndedChild(RepoCase):
     """AC-6"""
 
@@ -288,9 +284,17 @@ class EndedChild(RepoCase):
             self.assertLess(time.monotonic(), deadline)
             time.sleep(0.01)
         # revali's own answer is what it was: on Windows an ended child is not alive
-        self.assertEqual(procs.pid_alive(proc.pid), WAITID)
-        self.assertEqual(proc.wait(), -signal.SIGTERM if WAITID else 1)
+        self.assertEqual(procs.pid_alive(proc.pid), os.name != "nt")
+        self.assertEqual(proc.wait(), 1 if os.name == "nt" else -signal.SIGTERM)
         self.assertTrue(pipeline.pid_alive(os.getpid()))  # no child of this process
+
+    def test_the_same_without_waitid(self):
+        # macOS before Python 3.13
+        if hasattr(os, "waitid"):
+            waitid = os.waitid
+            self.addCleanup(setattr, os, "waitid", waitid)
+            del os.waitid
+        self.test_an_ended_child_is_not_alive_and_can_still_be_collected()
 
     def test_stop_goes_on_when_the_process_has_ended(self):
         proc = self.child()
