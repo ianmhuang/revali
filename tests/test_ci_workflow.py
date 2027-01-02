@@ -258,6 +258,17 @@ class SuiteEnvironment(unittest.TestCase):
         code = [ln for ln in self.text.splitlines() if not ln.lstrip().startswith("#")]
         self.assertEqual([ln for ln in code if re.search(r"\b(TEMP|TMP|TMPDIR):", ln)], [])
 
+    def test_windows_has_short_file_names_there(self):
+        # review round 1 F2: without them the tests of a short temp path skip
+        names = [step.split("\n", 1)[0] for step in self.steps]
+        at = names.index("name: short file names in RUNNER_TEMP")
+        self.assertLess(at, names.index("name: suite"))
+        self.assertIn("if: runner.os == 'Windows'\n", self.steps[at])
+        self.assertIn(
+            "run: fsutil 8dot3name set (Split-Path -Qualifier $env:RUNNER_TEMP) 0\n",
+            self.steps[at],
+        )
+
     def test_macos_and_ubuntu_run_two_workers_for_each_cpu(self):
         # AC-4; AC-5: not on Windows
         step = self.step("RUN_PARALLEL_JOBS")

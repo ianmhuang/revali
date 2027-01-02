@@ -48,6 +48,24 @@ class Refused(unittest.TestCase):
                     self.assertIn(part, errors[0])
 
 
+class Clock:
+    """The time module as pipeline.py sees it: only its own sleep moves the clock."""
+
+    def __init__(self):
+        self.now = 1000.0
+        self.slept = []
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
 class Accepted(RepoCase):
     def test_the_deadline_is_the_time_given(self):
         for value, seconds in ACCEPTED.items():
@@ -63,13 +81,13 @@ class Accepted(RepoCase):
         code, out, slept = self.wait_on_a_live_run("0")
         self.assertEqual(code, 4, out)
         self.assertIn("still running (pid 4321)", out)
-        slept.assert_not_called()
+        self.assertEqual(slept, [])
 
     def test_a_wait_that_sleeps_is_seen(self):
         # the check above holds only while this one sees the sleep of `revali wait` itself
-        code, out, slept = self.wait_on_a_live_run("0.01s")
+        code, out, slept = self.wait_on_a_live_run("3s")
         self.assertEqual(code, 4, out)
-        slept.assert_called()
+        self.assertEqual(slept, [2.0, 1.0])
 
     def wait_on_a_live_run(self, timeout):
         """(exit code, output, the sleeps of pipeline.py). Another part of the process sleeps
@@ -79,12 +97,11 @@ class Accepted(RepoCase):
             time.sleep(0)
             return 4321
 
-        clock = mock.Mock(wraps=time)
-        clock.sleep = mock.Mock()
+        clock = Clock()
         with mock.patch.object(pipeline, "owner_alive", side_effect=alive):
             with mock.patch.object(pipeline, "time", clock):
                 code, out = run_cli(["wait", "--timeout", timeout])
-        return code, out, clock.sleep
+        return code, out, clock.slept
 
 
 if __name__ == "__main__":

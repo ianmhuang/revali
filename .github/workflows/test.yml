@@ -155,6 +155,12 @@ jobs:
         run: |
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      # that drive makes no 8.3 names (REVALI~1) until told to, and the tests of a short temp path
+      # would skip; fsutil says 0 for on
+      - name: short file names in RUNNER_TEMP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: fsutil 8dot3name set (Split-Path -Qualifier $env:RUNNER_TEMP) 0
       # counted first, so that a count that fails ends the job
       - name: two workers per CPU
         if: runner.os != 'Windows'
