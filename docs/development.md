@@ -10,6 +10,7 @@ python tests/fixtures/make_sample_repo.py "<dir>"   # throwaway sample project
 python tools/backfill_archive.py owner/name         # rebuild the archive of PRs merged before archive_dir existed
 python tools/review_bench.py --dry-run              # the reviewer benchmark over bench/cases/; without --dry-run it spends and needs --budget-usd (or --budget-tokens, bench/README.md)
 python tools/bench_case.py --list <repo archive>    # the rounds a benchmark case can be built from (bench/README.md)
+python tools/line_coverage.py                      # which lines of revali/ the suite runs (below); --root DIR measures another checkout
 python tools/doc_audit.py --dry-run                 # the documentation audit; without --dry-run it spends and needs --budget-usd (docs/releasing/audit.md)
 ```
 
@@ -51,6 +52,20 @@ Every leg runs as jobs in parallel, each one shard of the suite (`RUN_PARALLEL_S
   measured times.
 - A leg's time depends on the runner it lands on, so every leg prints the CPU model and the logical processor
   count before the suite ([.github/runner_facts.py](../.github/runner_facts.py)).
+
+## How much of revali the tests run
+
+On 2027-01-02 the suite ran 96.7% of the lines of `revali/` (12,960 of 13,406), on Linux with Python 3.14, at
+commit `e9d548f` (#218).
+
+`python tools/line_coverage.py` measures it again and lists the lines that did not run. It needs Python 3.12 or
+newer, and takes as long as the suite.
+
+- A line that only a process started by a test runs counts as run.
+- The figure says that a line ran, not that a test checks what it does.
+- Code for another system than the one measured on counts as not run: on Linux, the Windows branches.
+- It is no limit: CI does not measure it, and nothing fails when it drops. Compare it before and after a change
+  to the tests themselves.
 
 ## Measuring the Reviewer
 
