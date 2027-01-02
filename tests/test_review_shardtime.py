@@ -5,8 +5,8 @@ records for it (a class the file does not list: its test count times the median 
 test of the listed ones) and places the classes heaviest first onto the least loaded shard
 or worker. A file that gives no weights leaves the split by test count, and fails nothing.
 `--durations-out FILE` writes the seconds of each class the run ran. The repository commits
-such a file, and CI runs the Windows leg as eight shards
-(six until ci-windows-8-shards).
+such a file, and CI runs the Windows leg as eleven shards
+(six until ci-windows-8-shards, eight until ci-faster-jobs).
 
 The script is driven in a fresh interpreter against throwaway trees. Where it matters that a
 test ran, and in which worker, each test of the tree appends its process id to a file named
@@ -502,19 +502,21 @@ class Committed(unittest.TestCase):
 
     # ubuntu-shards AC-2 (author's change), review F1: renamed from
     # test_the_windows_leg_is_six_shard_jobs_and_ubuntu_stays; ci-windows-8-shards AC-6
-    # (author's change), renamed from ..._is_six_shard_jobs_and_ubuntu_two_per_version
-    def test_the_windows_leg_is_eight_shard_jobs_and_ubuntu_two_per_version(self):
-        self.assertEqual(self.values, ["%d/8" % k for k in range(1, 9)])
+    # (author's change), renamed from ..._is_six_shard_jobs_and_ubuntu_two_per_version;
+    # ci-faster-jobs AC-7 (author's change), renamed from ..._is_eight_shard_jobs_...
+    def test_the_windows_leg_is_eleven_shard_jobs_and_ubuntu_two_per_version(self):
+        self.assertEqual(self.values, sorted("%d/11" % k for k in range(1, 12)))
         for leg in self.windows:
             self.assertEqual((leg["os"], leg["python"]), ("windows-latest", "3.x"))
         # macos-ci AC-4 (author's change): the two macOS shard jobs, apart from "others";
-        # macos-three-shards AC-2 (author's change): three
+        # macos-three-shards AC-2 (author's change): three; ci-faster-jobs AC-7 (author's change):
+        # five
         macos = [leg for leg in self.legs if leg.get("os", "").startswith("macos")]
         self.assertEqual(
             sorted(macos, key=lambda leg: leg["shard"]),
             [
-                {"os": "macos-latest", "python": "3.x", "shard": str(k), "shards": "3"}
-                for k in (1, 2, 3)
+                {"os": "macos-latest", "python": "3.x", "shard": str(k), "shards": "5"}
+                for k in range(1, 6)
             ],
         )
         others = [leg for leg in self.legs if leg not in self.windows and leg not in macos]
@@ -563,7 +565,7 @@ class Committed(unittest.TestCase):
         per_test = statistics.median(listed[name] / counts[name] for name in listed)
         weight = {name: listed.get(name, counts[name] * per_test) for name in counts}
         loads = [sum(weight[name] for name in {class_of(t) for t in part}) for part in self.parts]
-        self.assertEqual(len(loads), 8)  # ci-windows-8-shards AC-6 (author's change): was 6
+        self.assertEqual(len(loads), 11)  # ci-faster-jobs AC-7 (author's change): was 8
         # each class went onto the least loaded shard, so no shard is ahead of another by
         # more than one class; and with this many classes the heaviest is close to the mean
         self.assertLessEqual(max(loads) - min(loads), max(weight.values()) + 1e-6, loads)

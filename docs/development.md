@@ -26,10 +26,12 @@ Every leg runs as jobs in parallel, each one shard of the suite (`RUN_PARALLEL_S
 
 | System | Jobs | What is different there |
 |---|---|---|
-| Ubuntu | two for each Python version | lint runs on the first 3.x job only |
-| Windows | eight | the real `git.exe` is before Git for Windows' launcher on PATH, which saves a process on every git call |
-| macOS | three | GNU coreutils are installed first, since the sandbox runs each step under `timeout` |
+| Ubuntu | two for each Python version | two workers per CPU; lint runs on the first 3.x job only |
+| Windows | eleven | the tests' temporary files go to `RUNNER_TEMP`, on a faster drive than `TEMP`, where short (8.3) file names are turned on; the real `git.exe` is before Git for Windows' launcher on PATH, which saves a process on every git call |
+| macOS | five | two workers per CPU; GNU coreutils are installed first, since the sandbox runs each step under `timeout` |
 
+- The 20 jobs, 5 of them macOS, are all a free GitHub account runs at once, so two runs at the same time wait
+  for each other.
 - The shards are balanced by the seconds per test class recorded in
   [tests/durations.json](../tests/durations.json) (the runner's docstring says how to refresh it).
 - [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the same seconds add up to more than the

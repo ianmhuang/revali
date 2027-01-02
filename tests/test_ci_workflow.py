@@ -2,10 +2,19 @@
 
 import os
 import re
+import subprocess
+import sys
+import tempfile
+import textwrap
 import tomllib
 import unittest
 
-from tests.helpers import ROOT
+from tests.helpers import FAKE_BIN, ROOT, rmtree_force
+
+if FAKE_BIN not in sys.path:
+    sys.path.insert(0, FAKE_BIN)
+
+import hostbash  # noqa: E402  (the bash the suite's stubs use: Git Bash on Windows)
 
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "test.yml")
 
@@ -13,6 +22,9 @@ WORKFLOW = os.path.join(ROOT, ".github", "workflows", "test.yml")
 def read(*parts: str) -> str:
     with open(os.path.join(ROOT, *parts), "r", encoding="utf-8", newline="") as fh:
         return fh.read()
+
+
+WORKFLOW_TEXT = read(".github", "workflows", "test.yml")
 
 
 def block(text: str, key: str) -> str:
@@ -57,15 +69,16 @@ class Workflow(unittest.TestCase):
         # AC-2; ci/windows-job AC-1 added the Windows leg; ci-windows-shards AC-3 runs it as
         # four shards, ci-shard-time AC-6 as six; macos-ci AC-2 adds macOS as two,
         # macos-three-shards AC-1 makes it three; ubuntu-shards AC-1 runs each Ubuntu leg
-        # as two; ci-windows-8-shards AC-1 runs Windows as eight
+        # as two; ci-windows-8-shards AC-1 runs Windows as eight; ci-faster-jobs AC-1 runs
+        # Windows as eleven and macOS as five
         target = tomllib.loads(read("pyproject.toml"))["tool"]["black"]["target-version"]
         self.assertEqual(target, ["py311"])
         self.assertEqual(
             [(leg["os"], leg["python"]) for leg in legs(self.text)],
             [("ubuntu-latest", "3.11")] * 2
             + [("ubuntu-latest", "3.x")] * 2
-            + [("windows-latest", "3.x")] * 8
-            + [("macos-latest", "3.x")] * 3,
+            + [("windows-latest", "3.x")] * 11
+            + [("macos-latest", "3.x")] * 5,
         )
         self.assertRegex(self.text, r"fail-fast:\s*false")
 
@@ -74,8 +87,9 @@ class Workflow(unittest.TestCase):
         # ci-windows-shards AC-3, AC-4: shards 1..N of one N, each once, only on Windows;
         # the suite step hands the leg's shard to the runner, and the job name shows it.
         # macos-ci AC-2: macOS the same way, as two; macos-three-shards AC-1: as three.
-        # ci-windows-8-shards AC-1: Windows as eight
-        for system, n in (("windows", 8), ("macos", 3)):
+        # ci-windows-8-shards AC-1: Windows as eight; ci-faster-jobs AC-1: Windows as eleven,
+        # macOS as five
+        for system, n in (("windows", 11), ("macos", 5)):
             these = [leg for leg in legs(self.text) if leg["os"].startswith(system)]
             self.assertEqual({leg.get("shards") for leg in these}, {str(n)}, system)
             self.assertEqual(
@@ -103,13 +117,13 @@ class Workflow(unittest.TestCase):
         # ci-windows-shards AC-4: the check above, fed a workflow whose shards are wrong
         good = self.text
         broken = {
-            "a shard missing": good.replace("shard: 8\n", "shard: 3\n"),
-            "two Ns": good.replace("shards: 8\n", "shards: 5\n", 1),
-            # macos-ci AC-2; macos-three-shards AC-1: the macOS shards are 1..3 of 3
+            "a shard missing": good.replace("shard: 11\n", "shard: 3\n"),
+            "two Ns": good.replace("shards: 11\n", "shards: 5\n", 1),
+            # macos-ci AC-2; macos-three-shards AC-1: the macOS shards are 1..N of N
             "a macOS shard missing": good.replace(
-                "shard: 3\n            shards: 3\n", "shard: 2\n            shards: 3\n"
+                "shard: 5\n            shards: 5\n", "shard: 2\n            shards: 5\n"
             ),
-            "two macOS Ns": good.replace("shards: 3\n", "shards: 2\n", 1),
+            "two macOS Ns": good.replace("shards: 5\n", "shards: 2\n", 1),
             # ubuntu-shards AC-1
             "a Ubuntu 3.11 shard missing": good.replace(
                 'python: "3.11"\n            shard: 2\n', 'python: "3.11"\n            shard: 1\n'
@@ -187,7 +201,116 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("user.name", self.text)
 
 
+# the step's `python` on a machine with CPUS processors; CPUS=broken: one that does not start
+FAKE_PYTHON = """python() {
+    [ "$CPUS" = broken ] && return 3
+    "$REAL_PYTHON" -c "import os, sys; os.cpu_count = lambda: $CPUS; exec(sys.argv[2])" "$@" \\
+        | tr -d '\\r'
+}
+"""
+
+
+class SuiteEnvironment(unittest.TestCase):
+    """ci-faster-jobs AC-3 to AC-5: what the steps before the suite write to GITHUB_ENV, which
+    the suite step gets. Their scripts are run with bash, as the runner runs them."""
+
+    def setUp(self):
+        self.text = read(".github", "workflows", "test.yml")
+        self.steps = re.split(r"^      - ", self.text.split("    steps:\n", 1)[1], flags=re.M)
+        self.tmp = tempfile.mkdtemp(prefix="revali ci env ")
+        self.addCleanup(rmtree_force, self.tmp)
+
+    def step(self, writes):
+        """The one step that writes the variable, which comes before the suite."""
+        found = [i for i, step in enumerate(self.steps) if "%s=" % writes in step]
+        self.assertEqual(len(found), 1, "steps that write %s" % writes)
+        suite = [i for i, step in enumerate(self.steps) if step.startswith("name: suite\n")]
+        self.assertLess(found[0], suite[0])
+        return self.steps[found[0]]
+
+    def written(self, step, prefix="", **env):
+        """(exit code, lines in GITHUB_ENV) of the step's script."""
+        bash = hostbash.find_bash()
+        if not bash:
+            self.skipTest(hostbash.missing_message())
+        out = os.path.join(self.tmp, "github_env")
+        open(out, "w").close()
+        script = textwrap.dedent(step.split("run: |\n", 1)[1])
+        res = subprocess.run(
+            [bash, "-e", "-c", prefix + script],
+            env=dict(os.environ, GITHUB_ENV=out.replace("\\", "/"), **env),
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        with open(out, "r", encoding="utf-8") as fh:
+            return res.returncode, fh.read().splitlines()
+
+    def test_windows_puts_the_suites_temp_files_in_runner_temp(self):
+        # AC-3
+        step = self.step("TEMP")
+        self.assertIn("if: runner.os == 'Windows'\n", step)
+        self.assertEqual(
+            self.written(step, RUNNER_TEMP="D:\\a\\_temp"),
+            (0, ["TEMP=D:\\a\\_temp", "TMP=D:\\a\\_temp"]),
+        )
+        # and no other way to move them, for any system
+        code = [ln for ln in self.text.splitlines() if not ln.lstrip().startswith("#")]
+        self.assertEqual([ln for ln in code if re.search(r"\b(TEMP|TMP|TMPDIR):", ln)], [])
+
+    def test_windows_has_short_file_names_there(self):
+        # review round 1 F2: without them the tests of a short temp path skip
+        names = [step.split("\n", 1)[0] for step in self.steps]
+        at = names.index("name: short file names in RUNNER_TEMP")
+        self.assertLess(at, names.index("name: suite"))
+        self.assertIn("if: runner.os == 'Windows'\n", self.steps[at])
+        self.assertIn(
+            "run: fsutil 8dot3name set (Split-Path -Qualifier $env:RUNNER_TEMP) 0\n",
+            self.steps[at],
+        )
+
+    def test_macos_and_ubuntu_run_two_workers_for_each_cpu(self):
+        # AC-4; AC-5: not on Windows
+        step = self.step("RUN_PARALLEL_JOBS")
+        self.assertIn("if: runner.os != 'Windows'\n", step)
+        for cpus, jobs in ((1, 2), (3, 6), (4, 8), (None, 2)):
+            with self.subTest(cpus=cpus):
+                self.assertEqual(
+                    self.written(step, FAKE_PYTHON, CPUS=str(cpus), REAL_PYTHON=sys.executable),
+                    (0, ["RUN_PARALLEL_JOBS=%d" % jobs]),
+                )
+        code = [ln for ln in self.text.splitlines() if not ln.lstrip().startswith("#")]
+        self.assertEqual(len([ln for ln in code if "RUN_PARALLEL_JOBS" in ln]), 1)
+
+    def test_a_count_that_fails_stops_the_job(self):
+        # AC-4: an empty value would run one worker per CPU and say nothing
+        step = self.step("RUN_PARALLEL_JOBS")
+        code, lines = self.written(step, FAKE_PYTHON, CPUS="broken", REAL_PYTHON=sys.executable)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(lines, [])
+
+
 class Docs(unittest.TestCase):
+    def test_the_comments_and_docs_give_the_jobs_of_each_system(self):
+        # ci-faster-jobs AC-10
+        count = {
+            system: len([leg for leg in legs(WORKFLOW_TEXT) if leg["os"].startswith(system)])
+            for system in ("windows", "macos")
+        }
+        words = {3: "three", 5: "five", 8: "eight", 11: "eleven"}
+        windows, macos = words[count["windows"]], words[count["macos"]]
+        comment = " ".join(WORKFLOW_TEXT.split("\nname:", 1)[0].replace("\n#", " ").split())
+        self.assertIn("%s on Windows and %s on macOS" % (windows, macos), comment)
+        runner = " ".join(read("tests", "run_parallel.py").split())
+        self.assertIn("%s on Windows, %s on macOS" % (windows, macos), runner)
+        guide = read("docs", "development.md")
+        self.assertIn("| Windows | %s |" % windows, guide)
+        self.assertIn("| macOS | %s |" % macos, guide)
+        for where, text in (("workflow", comment), ("run_parallel.py", runner), ("docs", guide)):
+            with self.subTest(where=where):
+                self.assertIn("two workers per CPU", text)
+                self.assertIn("RUNNER_TEMP", text)
+
     def test_conventions_and_workflow_doc_name_the_ci(self):
         # AC-7; macos-ci AC-6: macOS joined Linux and Windows (this test asserted that the
         # docs did not claim macOS while CI had no macOS leg)

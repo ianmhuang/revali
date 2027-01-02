@@ -260,14 +260,15 @@ class CCase(unittest.TestCase):
         pass
 """
 
-NO_SHARD_IN_WORKERS = """
+NO_VARIABLE_IN_WORKERS = """
 import os
 import unittest
 
 
 class EnvCase(unittest.TestCase):
-    def test_the_shard_variable_stops_at_the_runner(self):
+    def test_the_runners_variables_stop_at_the_runner(self):
         self.assertNotIn("RUN_PARALLEL_SHARD", os.environ)
+        self.assertNotIn("RUN_PARALLEL_JOBS", os.environ)
 """
 
 
@@ -362,9 +363,9 @@ class Shards(unittest.TestCase):
                     self.assertIn(repr(bad), out)
                     self.assertNotIn("worker(s)", out)
 
-    def test_the_variable_is_not_passed_to_the_workers(self):
-        t = self.tree(test_env=NO_SHARD_IN_WORKERS)
-        code, out = t.run(env={SHARD_ENV: "1/1"})
+    def test_the_variables_are_not_passed_to_the_workers(self):
+        t = self.tree(test_env=NO_VARIABLE_IN_WORKERS)
+        code, out = t.run(env={SHARD_ENV: "1/1", "RUN_PARALLEL_JOBS": "2"})
         self.assertEqual(code, 0, out)
         self.assertRegex(last_lines(out)[0], r"^Ran 1 tests in .*\(shard 1 of 1\)$")
 
@@ -381,12 +382,12 @@ class Shards(unittest.TestCase):
         everything = listed(res.stdout)
         self.assertGreater(len(everything), 1000)
         weights = class_weights(everything, load_durations(os.path.join(ROOT, "tests", DURATIONS)))
-        for n in range(1, 10):
+        for n in range(1, 13):
             for how, w in (("count", None), ("time", weights)):
                 with self.subTest(n=n, by=how):
                     parts = [select_shard(everything, k, n, w) for k in range(1, n + 1)]
                     self.assertEqual(sorted(t for part in parts for t in part), sorted(everything))
-                    if n <= 8:  # every shard CI runs (eight, ci-windows-8-shards) has work
+                    if n <= 11:  # every shard CI runs (eleven, ci-faster-jobs) has work
                         self.assertTrue(all(parts))
 
 

@@ -1,10 +1,11 @@
 """fix/short-path-temp (M3.2.2): with the temp directory reached through an 8.3 short path, as
-on GitHub's Windows runners (`C:\\Users\\RUNNER~1\\...`), RepoCase works in the long form of
+TEMP is on GitHub's Windows runners (`C:\\Users\\RUNNER~1\\...`; revali's own CI uses RUNNER_TEMP
+since ci-faster-jobs, a path without one), RepoCase works in the long form of
 its directory (AC-1), and `gitops.is_linked_worktree` answers the same for a short and a long
 path to one checkout (AC-3).
 
 8.3 names exist only on Windows volumes that generate them; every test here skips
-elsewhere."""
+elsewhere. On GitHub's Windows runners it fails: the workflow turns them on."""
 
 import os
 import tempfile
@@ -43,6 +44,8 @@ class ShortTempCase(RepoCase):
         self.addCleanup(rmtree_force, long_dir)
         short = short_path(long_dir)
         if not short:
+            if os.name == "nt" and os.environ.get("GITHUB_ACTIONS") == "true":
+                self.fail("no 8.3 name for %s: see test.yml, short file names" % long_dir)
             self.skipTest("no 8.3 name for %s" % long_dir)
         self.short_temp = short
         saved = tempfile.tempdir

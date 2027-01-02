@@ -120,21 +120,23 @@ class Legs(WorkflowCase):
         # ci-shard-time AC-6 (author's change): six; macos-ci AC-2 (author's change): two
         # macOS jobs on the latest 3.x; macos-three-shards AC-2 (author's change): three;
         # ubuntu-shards AC-2 (author's change): two jobs for each Ubuntu leg;
-        # ci-windows-8-shards AC-6 (author's change): eight Windows jobs
+        # ci-windows-8-shards AC-6 (author's change): eight Windows jobs;
+        # ci-faster-jobs AC-7 (author's change): eleven Windows and five macOS jobs
         self.assertCountEqual(
             [(leg.get("os"), leg.get("python")) for leg in self.legs],
             [("ubuntu-latest", pinned), ("ubuntu-latest", "3.x")]
             * 2  # ubuntu-shards AC-2 (author's change)
-            + [("windows-latest", "3.x")] * 8
-            + [("macos-latest", "3.x")] * 3,  # macos-three-shards AC-2 (author's change)
+            + [("windows-latest", "3.x")] * 11
+            + [("macos-latest", "3.x")] * 5,
         )
 
     def test_lint_stays_on_the_one_ubuntu_leg(self):
         # AC-1: the Windows leg carries no lint marker; the steps that install or run the
         # linters are guarded by a marker only ubuntu / 3.x has. ci-windows-shards (author's
         # change): four Windows jobs, each carrying only its shard keys besides os / python;
-        # ci-shard-time AC-6 (author's change): six; ci-windows-8-shards AC-6: eight
-        self.assertEqual(len(self.windows), 8, "eight Windows shards")
+        # ci-shard-time AC-6 (author's change): six; ci-windows-8-shards AC-6: eight;
+        # ci-faster-jobs AC-7 (author's change): eleven
+        self.assertEqual(len(self.windows), 11, "eleven Windows shards")
         for leg in self.windows:
             self.assertEqual(sorted(leg), ["os", "python", "shard", "shards"])
         markers = {k for leg in self.legs for k in leg if k not in ("os", "python") + SHARD_KEYS}
@@ -152,8 +154,9 @@ class Legs(WorkflowCase):
         # AC-1: one unconditional suite step shared by every leg, nothing that skips a leg
         # or lets it fail quietly, and fail-fast stays false (ci-windows-shards, author's
         # change: the leg is four shard jobs; ci-shard-time AC-6, author's change: six;
-        # ci-windows-8-shards AC-6, author's change: eight)
-        self.assertEqual(len(self.windows), 8, "eight Windows shards")
+        # ci-windows-8-shards AC-6, author's change: eight; ci-faster-jobs AC-7, author's
+        # change: eleven)
+        self.assertEqual(len(self.windows), 11, "eleven Windows shards")
         suite = self.suite_steps()
         self.assertEqual(len(suite), 1, "one suite step")
         self.assertNotIn("if", suite[0])

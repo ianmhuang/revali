@@ -16,18 +16,19 @@ summary) reprinted. A worker that ends without writing its result (crash, kill) 
 reported as one error carrying its exit code, and its tests still count in `Ran N`.
 Exit 0 when everything passed, 1 otherwise. Standard library only.
 
-N is `-j`, else the environment variable RUN_PARALLEL_JOBS (a machine whose disk, not
-its CPUs, bounds the suite sets it once instead of editing the committed `test` line),
-else the CPU count. `--list` prints the collected test ids and exits; `-s DIR -t DIR`
-change the discovery start and top-level directories (the defaults are this repository's
-`tests/` and root).
+N is `-j`, else the environment variable RUN_PARALLEL_JOBS (a machine whose disk, not its
+CPUs, bounds the suite sets it once instead of editing the committed `test` line), else
+the CPU count. CI sets it to two workers per CPU on macOS and Ubuntu, and on Windows moves
+the tests' temporary files to RUNNER_TEMP (.github/workflows/test.yml). `--list` prints
+the collected test ids and exits; `-s DIR -t DIR` change the discovery start and top-level
+directories (the defaults are this repository's `tests/` and root).
 
 `--shard K/N`, else the environment variable RUN_PARALLEL_SHARD, runs only shard K of N:
 the collected classes are split into N shards the way they are split over workers, so N
 runs with K = 1..N on the same tree run every test exactly once (CI runs every leg this
-way: two jobs per Ubuntu Python version, eight on Windows, three on macOS). A module that
-does not import is reported by shard 1 only. The variable is not passed on to the workers,
-so a test that starts this runner itself is not sharded by it.
+way: two jobs per Ubuntu Python version, eleven on Windows, five on macOS). A module that
+does not import is reported by shard 1 only. Neither variable is passed on to the workers,
+so a test that starts this runner itself is not sharded by it and has its own worker count.
 
 Classes are placed by weight, heaviest first onto the least loaded worker or shard. The
 weight is a class's seconds in `durations.json` in the start directory. A class the file
@@ -352,7 +353,9 @@ def main(argv=None) -> int:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"  # the logs are read back as UTF-8
     env["PYTHONUTF8"] = "1"
-    env.pop(SHARD_ENV, None)  # this run's shard, not the shard of a runner a test starts
+    # this run's shard and worker count, not those of a runner a test starts
+    env.pop(SHARD_ENV, None)
+    env.pop(JOBS_ENV, None)
     buckets = shard(ids, args.jobs, weights)
     seconds: Dict[str, float] = {}
     silent = 0  # workers that ended without writing their result

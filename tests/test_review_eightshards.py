@@ -3,10 +3,11 @@
 AC-1: the workflow's matrix, read from its text with the standard library (no YAML library),
 holds eight `windows-latest` jobs whose shard is 1..8 of 8, beside the four Ubuntu and three
 macOS shard jobs it had; lint is on one Ubuntu job, push is the only trigger and `fail-fast`
-is false.
+is false. Since ci-faster-jobs (AC-7, author's change) Windows is eleven jobs, 1..11 of 11,
+and macOS five; the classes keep their names, which tests/durations.json records.
 
 AC-2, AC-4: each Windows job's `RUN_PARALLEL_SHARD` value is handed to
-`tests/run_parallel.py --list` on this repository. The eight lists are the whole suite, no
+`tests/run_parallel.py --list` on this repository. The lists are the whole suite, no
 test twice and no list empty, and by the seconds `tests/durations.json` records the heaviest
 list is at most 1.1 times their mean.
 
@@ -34,7 +35,7 @@ RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 WORKFLOW = os.path.join(ROOT, ".github", "workflows", "test.yml")
 COMMITTED = os.path.join(ROOT, "tests", "durations.json")
 VAR = "RUN_PARALLEL_SHARD"
-EIGHT = ["%d/8" % k for k in range(1, 9)]
+ELEVEN = sorted("%d/11" % k for k in range(1, 12))
 # the classes the suite collected when the file was recorded (change.md, What)
 RECORDED_CLASSES = 1696
 
@@ -122,22 +123,22 @@ def recorded():
 
 
 class EightWindowsJobs(unittest.TestCase):
-    """AC-1: eight Windows shard jobs, and the rest of the workflow as it was."""
+    """AC-1: the Windows shard jobs, and the rest of the workflow as it was."""
 
     def setUp(self):
         self.text = workflow_text()
         self.legs = matrix_legs(self.text)
         self.windows = on(self.legs, "windows")
 
-    def test_the_windows_leg_is_shards_one_to_eight_of_eight(self):
+    def test_the_windows_leg_is_shards_one_to_eleven_of_eleven(self):
         self.assertEqual(
             sorted(self.windows, key=lambda leg: int(leg.get("shard", "0"))),
             [
-                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "8"}
-                for k in range(1, 9)
+                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "11"}
+                for k in range(1, 12)
             ],
         )
-        self.assertEqual(shard_values(self.windows), EIGHT)
+        self.assertEqual(shard_values(self.windows), ELEVEN)
         # the job hands its two matrix values to the runner as K/N
         env = [ln.strip() for ln in code_lines(self.text) if ln.strip().startswith(VAR + ":")]
         self.assertEqual(len(env), 1, env)
@@ -148,7 +149,7 @@ class EightWindowsJobs(unittest.TestCase):
         )
 
     def test_the_other_jobs_are_the_ones_there_were(self):
-        self.assertEqual(len(self.windows), 8, self.windows)
+        self.assertEqual(len(self.windows), 11, self.windows)
         self.assertEqual(
             on(self.legs, "ubuntu"),
             [
@@ -167,15 +168,15 @@ class EightWindowsJobs(unittest.TestCase):
         self.assertEqual(
             on(self.legs, "macos"),
             [
-                {"os": "macos-latest", "python": "3.x", "shard": str(k), "shards": "3"}
-                for k in (1, 2, 3)
+                {"os": "macos-latest", "python": "3.x", "shard": str(k), "shards": "5"}
+                for k in range(1, 6)
             ],
         )
-        # four Ubuntu, eight Windows and three macOS jobs, and no other
-        self.assertEqual(len(self.legs), 15, self.legs)
+        # four Ubuntu, eleven Windows and five macOS jobs, and no other
+        self.assertEqual(len(self.legs), 20, self.legs)
 
     def test_lint_the_trigger_and_fail_fast_stay(self):
-        self.assertEqual(len(self.windows), 8, self.windows)
+        self.assertEqual(len(self.windows), 11, self.windows)
         lint = [leg for leg in self.legs if "lint" in leg]
         self.assertEqual(
             [(leg["os"], leg["python"], leg["lint"], leg.get("shard")) for leg in lint],
@@ -191,7 +192,7 @@ class EightWindowsJobs(unittest.TestCase):
 
 
 class EightShards(unittest.TestCase):
-    """AC-2, AC-4: what the eight Windows jobs run, taken from the runner's `--list`."""
+    """AC-2, AC-4: what the Windows jobs run, taken from the runner's `--list`."""
 
     @classmethod
     def setUpClass(cls):
@@ -199,8 +200,8 @@ class EightShards(unittest.TestCase):
         cls.everything = listed()
         cls.parts = [listed(value) for value in cls.values]
 
-    def test_the_eight_jobs_run_every_test_once_and_none_is_empty(self):
-        self.assertEqual(self.values, EIGHT)
+    def test_the_eleven_jobs_run_every_test_once_and_none_is_empty(self):
+        self.assertEqual(self.values, ELEVEN)
         self.assertGreater(len(self.everything), 1000)
         empty = [v for v, part in zip(self.values, self.parts, strict=True) if not part]
         self.assertEqual(empty, [])
@@ -211,14 +212,14 @@ class EightShards(unittest.TestCase):
         self.assertEqual({name: n for name, n in homes.items() if n != 1}, {})
 
     def test_no_job_is_the_whole_suite(self):
-        # a value the runner ignored would list everything eight times over
-        self.assertEqual(self.values, EIGHT)
+        # a value the runner ignored would list everything eleven times over
+        self.assertEqual(self.values, ELEVEN)
         for value, part in zip(self.values, self.parts, strict=True):
             with self.subTest(shard=value):
                 self.assertLess(len(part), len(self.everything))
 
     def test_the_heaviest_job_is_within_a_tenth_of_the_mean(self):
-        self.assertEqual(self.values, EIGHT)
+        self.assertEqual(self.values, ELEVEN)
         data = recorded()
         counts = Counter(class_of(tid) for tid in self.everything)
         seconds = {name: float(data[name]) for name in counts if name in data}
@@ -228,7 +229,7 @@ class EightShards(unittest.TestCase):
         per_test = statistics.median(seconds[name] / counts[name] for name in seconds)
         weight = {name: seconds.get(name, counts[name] * per_test) for name in counts}
         loads = [sum(weight[name] for name in {class_of(t) for t in part}) for part in self.parts]
-        self.assertEqual(len(loads), 8)
+        self.assertEqual(len(loads), 11)
         mean = sum(loads) / len(loads)
         self.assertGreater(mean, 0)
         self.assertLessEqual(max(loads), 1.1 * mean, loads)
