@@ -1,6 +1,7 @@
 """Reviewer acceptance tests for feature/stats-quality: what real runs over the sample repository
 write into their history rows: the causes of a failed validation (AC-4), the criteria (AC-5) and
-the added lines in both modes of `[review] tests` (AC-6).
+the added lines in both modes of `[review] tests` (AC-6), and what a review that starts over
+leaves for the one-round count (AC-2).
 
 On the base branch no row holds any of these fields."""
 
@@ -8,7 +9,7 @@ import os
 import unittest
 
 from revali.state import read_history
-from tests.helpers import TEST_REVIEW_MUL, approve_response, claude_entry, run_cli
+from tests.helpers import TEST_REVIEW_MUL, approve_response, claude_entry, git, run_cli
 from tests.test_every_platform import PlatformCase, diagnosis
 
 
@@ -49,6 +50,31 @@ class Causes(RowCase):
         self.assertEqual(code, 0, out)
         self.assertIn("unknown 1", out)
         self.assertIn("| 0/1 |", out)  # two rounds are not one
+
+
+class StartedOver(RowCase):
+    def test_a_round_before_a_rewrite_of_the_branch_counts(self):  # AC-2
+        finding = {
+            "id": "F1",
+            "file": "src/calc.py",
+            "line": 1,
+            "severity": "high",
+            "kind": "correctness",
+            "text": "wrong",
+            "suggestion": "fix it",
+        }
+        self.claude(
+            claude_entry(approve_response(verdict="CHANGES_REQUESTED", findings=[finding])),
+            claude_entry(),
+        )
+        self.finish(2)
+        git(["reset", "-q", "--hard", "HEAD~1"], self.repo)  # the reviewer's commit is gone
+        self.write("src/calc.py", self.read("src/calc.py") + "\n# fixed\n")
+        self.commit_all("fix")
+        self.assertEqual(self.finish(0)["rounds"], 1)  # the row counts from 1 again
+        code, out = run_cli(["stats", "--quality"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("| 0/1 |", out)
 
 
 class CriteriaAndLines(RowCase):

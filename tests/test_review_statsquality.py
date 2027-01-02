@@ -7,6 +7,7 @@ usage errors (exit 2)."""
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -151,6 +152,43 @@ class Table(StatsCase):
         self.history(old(4, "needs_action", "CHANGES_REQUESTED"))
         self.assertEqual(self.quality()["o/a"][ONE_ROUND], "-")
 
+    def rounds(self):
+        """The one-round cell, and the number of review rounds the causes come from."""
+        cells = self.quality()["o/a"]
+        return cells[ONE_ROUND], int(re.search(r"([0-9]+) rounds?", cells[CAUSES]).group(1))
+
+    def test_rounds_before_a_restart_count(self):  # AC-2
+        """`rounds` of a row starts again at 1 after a rebase or `revali reset`."""
+        sent_back = old(1, "needs_action", "CHANGES_REQUESTED", kind="feature")
+        refused = old(1, "error", "", rounds=0)
+        for name, rows in (
+            ("sent back, then passed", [sent_back, ready(1, cost_usd=2.0)]),
+            ("ready, rebased, ready again", [ready(1), ready(1, cost_usd=2.0)]),
+            ("refused in between", [sent_back, refused, ready(1, cost_usd=2.0)]),
+        ):
+            for last in ([], [old(1, cost_usd=2.0)]):  # not merged yet, and merged
+                with self.subTest(name, merged=bool(last)):
+                    self.history(*rows, *last)
+                    self.assertEqual(self.rounds(), ("0/1", 2))
+
+    def test_a_stopped_session_is_no_round(self):  # AC-2
+        """A Reviewer session that hit its usage limit, say, costs money and ends no round: the
+        row keeps the rounds and the verdict of the round before it."""
+        with self.subTest("before the second round"):
+            self.history(
+                old(1, "needs_action", "CHANGES_REQUESTED", kind="feature"),
+                old(1, "error", "CHANGES_REQUESTED", exit=1, cost_usd=1.4),
+                ready(1, rounds=2, cost_usd=2.4),
+            )
+            self.assertEqual(self.rounds(), ("0/1", 2))
+        with self.subTest("after the only round, then merged on GitHub"):
+            self.history(
+                ready(1),
+                old(1, "error", "PASS", exit=1, cost_usd=1.4),
+                old(1, cost_usd=1.4, merged_outside=True),
+            )
+            self.assertEqual(self.rounds(), ("1/1", 1))
+
     def test_wrong_types_print_as_no_data(self):  # AC-10
         fields = [name for name in NEW_FIELDS if name != "failed_causes"]
         for bad in (None, -1, 2.5, True, ["x"], {"a": 1}):
@@ -197,6 +235,13 @@ class EscapedBugs(StatsCase):
         found = self.quality("--by", "kind")
         self.assertEqual(found["feature"][ESCAPED], "1/1")
         self.assertEqual(found["fix"][ESCAPED], "0/1")
+
+    def test_a_field_taken_out_before_the_merge_does_not_count(self):  # AC-7, AC-9
+        named = ready(2, kind="fix", escaped_from=1, found_by="user", ac_gap=True)
+        self.history(ready(1), old(1), named, ready(2, kind="fix", rounds=2), old(2, rounds=2))
+        text = self.stats("--quality", "--by", "kind")
+        self.assertEqual(table(text)["feature"][ESCAPED], "0/1")
+        self.assertEqual(below(text).strip(), "")
 
     def test_an_unknown_pull_request_is_counted_below(self):  # AC-9
         self.history(ready(1), old(1))
