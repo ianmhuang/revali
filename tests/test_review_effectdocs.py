@@ -124,6 +124,35 @@ class NewCode(unittest.TestCase):
                 self.assertNotEqual(problems, [])
                 self.assertRegex(problems[0], r"^revali/new\.py:\d+: ")
 
+    def test_words_added_after_the_command_has_a_name_do_not_pass_unseen(self):
+        # the plain `git push` and `gh api` are documented or listed, so only what follows tells
+        page = "| `git push origin <branch>` |\n"
+        for source in (
+            'def f(p):\n    cmd = resolve("gh") + ["api", p]\n'
+            '    cmd += ["-X", "DELETE"]\n    run(cmd)\n',
+            'def f(b):\n    cmd = resolve("git") + ["push", "origin"]\n'
+            '    cmd += ["--delete", b]\n    run(cmd)\n',
+            'def f(p):\n    run(["gh", "api", p] + ["-X", "DELETE"])\n',
+            'def f(n):\n    gh = resolve("gh")\n    exe = gh\n    run(exe + ["pr", "close", n])\n',
+        ):
+            with self.subTest(source):
+                problems = self.check(source, page)
+                self.assertNotEqual(problems, [])
+                self.assertRegex(problems[0], r"^revali/new\.py:\d+: ")
+
+    def test_a_list_that_grows_before_it_is_run_is_read(self):
+        source = (
+            "def push(branch, more):\n"
+            '    args = ["push", "-u"]\n'
+            "    if more:\n"
+            '        args.append("%s")\n'
+            '    return run_retry(resolve("git") + args + ["origin", branch])\n'
+        )
+        page = "| `git push origin <branch>` |\n"
+        self.assertEqual(self.check(source % "--force-with-lease", page), [])
+        problems = self.check(source % "--delete", page)
+        self.assertEqual([name for _, name in named(problems)], ["git push --delete"])
+
     def test_an_api_call_that_writes_is_not_the_listed_read(self):
         for words in (
             '"--method=DELETE", path',
