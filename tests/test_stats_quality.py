@@ -92,6 +92,22 @@ class QualityTable(unittest.TestCase):
             ("ready twice", [ready(exit=0), ready(exit=0)], 2),
             ("fewer than before", [ready(rounds=3), row(rounds=1)], 4),
             ("dropped to none", [sent_back, row(verdict="", rounds=0), ready()], 2),
+            (
+                "approved, not validated, rebased",
+                [row(verdict="APPROVE", stage="error"), ready(cost_usd=2.0)],
+                2,
+            ),
+            (
+                "the Reviewer stopped twice, then a second round",
+                [
+                    sent_back,
+                    {**sent_back, "stage": "error", "cost_usd": 1.4},
+                    {**sent_back, "stage": "error", "cost_usd": 1.8},
+                    {**sent_back, "cost_usd": 1.8},  # preflight asked for something
+                    ready(rounds=2, cost_usd=2.8),
+                ],
+                2,
+            ),
             ("a run refused, then a second round", [sent_back, sent_back, ready(rounds=2)], 2),
         ]:
             with self.subTest(name):
@@ -100,10 +116,14 @@ class QualityTable(unittest.TestCase):
                 self.assertIn("(%d rounds)" % rounds, found["failed validations by cause"])
         for name, rows in [
             ("merged", [ready(exit=0), row()]),
+            (
+                "merged after a Reviewer session that stopped",
+                [ready(exit=0), ready(stage="error", cost_usd=1.4), row(cost_usd=1.4)],
+            ),
             ("merge stopped once", [ready(exit=0), ready(exit=1), row()]),
             (
                 "validated by a later run",
-                [row(verdict="APPROVE", stage="error"), ready(cost_usd=2)],
+                [row(verdict="APPROVE", stage="error"), ready()],
             ),
         ]:
             with self.subTest(name):

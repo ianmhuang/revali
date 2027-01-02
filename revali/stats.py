@@ -274,17 +274,23 @@ def _all_rounds(history: List[dict]) -> int:
 
 def _restarted(before: dict, row: dict) -> bool:
     """`row` counts its rounds anew. With the same number in both rows it does when the round
-    of `before` had its result already, and `row` has another one or has cost more."""
+    of `before` had its result already and `row` ended another one: with another result, or
+    for more money. A Reviewer session that stopped before its round ended costs money too, so
+    the cost says so only in the row of a run that ended with a result. A round approved but
+    not validated is continued for nothing, unless the validation fails and is diagnosed: such
+    a failure after a restart is not told apart, and counts as the same round."""
     count, rounds = int(before.get("rounds", 0)), int(row.get("rounds", 0))
     if rounds != count:
         return rounds < count
-    if not count or before.get("last_verdict") not in ROUND_RESULTS:
-        return False
-    return (
-        row.get("last_verdict") != before.get("last_verdict")
-        or any(row.get(key) != before.get(key) for key in ("cost_usd", "tokens"))
-        or (_ended_ready(before) and _ended_ready(row))
+    was, now = before.get("last_verdict"), row.get("last_verdict")
+    spent = row.get("stage") in ("needs_action", "ready_to_merge") and any(
+        row.get(key) != before.get(key) for key in ("cost_usd", "tokens")
     )
+    if count and was == "APPROVE":
+        return now == "PASS" and spent
+    if not count or was not in ROUND_RESULTS:
+        return False
+    return now != was or spent or (_ended_ready(before) and _ended_ready(row))
 
 
 def _ended_ready(row: dict) -> bool:
