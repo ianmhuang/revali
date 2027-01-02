@@ -112,6 +112,39 @@ class NewCode(unittest.TestCase):
         self.assertRegex(problems[0], r"add a row")
         self.assertRegex(problems[0], r"only\s+reads")
 
+    def test_a_command_built_another_way_does_not_pass_unseen(self):
+        for source in (
+            'def f(n):\n    cmd = resolve("gh")\n    cmd += ["pr", "close", n]\n    run(cmd)\n',
+            'def f(n):\n    cmd = resolve("gh")\n    cmd.extend(["pr", "close", n])\n',
+            'def f(n):\n    run([*resolve("gh"), "pr", "close", n])\n',
+            'def f(b):\n    cmd = resolve("git")\n    cmd += ["branch", "-D", b]\n    run(cmd)\n',
+        ):
+            with self.subTest(source):
+                problems = self.check(source)
+                self.assertNotEqual(problems, [])
+                self.assertRegex(problems[0], r"^revali/new\.py:\d+: ")
+
+    def test_an_api_call_that_writes_is_not_the_listed_read(self):
+        for words in (
+            '"--method=DELETE", path',
+            '"-XDELETE", path',
+            'path, "--method", "DELETE"',
+            'path, "--field=a=b"',
+            'path, "-fa=b"',
+        ):
+            with self.subTest(words):
+                problems = self.check('run(resolve("gh") + ["api", %s])\n' % words)
+                self.assertEqual(len(problems), 1, problems)
+        self.assertEqual(self.check('run(resolve("gh") + ["api", path, "--jq", ".id"])\n'), [])
+
+    def test_the_method_a_caller_passes_to_gh_api_counts(self):
+        helper = 'def ask(path, extra):\n    return run(resolve("gh") + ["api", path] + extra)\n'
+        self.assertEqual(self.check(helper + 'ask("user", ["--jq", ".login"])\n'), [])
+        problems = self.check(helper + 'ask("repos/x", ["-X", "DELETE"])\n')
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(problems[0].startswith("revali/new.py:3: "), problems)
+        self.assertIn("DELETE", problems[0])
+
 
 class NoProcess(unittest.TestCase):
     def test_the_new_tests_start_no_process(self):
