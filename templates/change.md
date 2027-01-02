@@ -56,7 +56,11 @@ status: draft
      project can notice (tests, CI, internal tooling): it is listed under
      Internal Changes, which `revali release` publishes collapsed.
      "release: skip-changelog" leaves the PR out of the notes; keep it for
-     what needs no line at all, such as a release's own version bump. -->
+     what needs no line at all, such as a release's own version bump.
+     Optional front matter of a fix for a bug an earlier pull request brought
+     in, counted by `revali stats --quality`: "escaped_from: #<number>",
+     "found_by: user" (or author, ci, review, audit, other), and "ac_gap: yes"
+     when a criterion of that pull request was wrong or missing, else "no". -->
 
 ## Request
 <the user's instruction to the author session, verbatim, in its original language>

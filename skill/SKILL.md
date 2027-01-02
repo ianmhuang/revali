@@ -51,6 +51,11 @@ project's AGENTS.md says so; see `templates/AGENTS-snippet.md`).
      user of the project can notice (tests, CI, internal tooling; listed
      collapsed), `release: skip-changelog` only for what needs no line at
      all, such as a release's own version bump. The Reviewer checks it.
+   - `escaped_from: #<number>`, `found_by: user|author|ci|review|audit|other` and
+     `ac_gap: yes|no` (each optional, `kind: fix` only): when the bug came in with an
+     earlier pull request that was merged, which one, how it was found, and whether one
+     of its criteria was wrong or missing. Leave out what you cannot tell from the
+     history; do not guess.
    - `Request`: the user's instruction to you, verbatim, original language.
    - `Goal`: what must be true when this is merged.
    - `Acceptance criteria` as `- AC-n: ...`, each an observable behaviour

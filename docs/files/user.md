@@ -62,6 +62,11 @@ When `~/.revali/config.toml` cannot be used, the row goes to the default file.
 | `issues` | how many issues revali opened, without the open ones it reused | always |
 | `tokens` | the branch's tokens without a price | above 0 |
 | `stage_s`, `sandbox_s` | the seconds each stage and each sandbox session took, rounded to the millisecond | `run` |
+| `kind` | the `kind:` of `change.md` | `run` that ended after a review round or a validation |
+| `failed_causes` | the cause of each failed platform: `test`, `code`, `env`, or `unknown` without a diagnosis | `run` whose validation failed |
+| `acs`, `acs_untested` | the acceptance criteria, and those the last round covers with no test | `run` that reached `ready_to_merge` |
+| `code_lines`, `test_lines`, `reviewer_test_lines` | the lines the change adds; the Reviewer's are among `test_lines` | the same, when git could count them |
+| `escaped_from`, `found_by`, `ac_gap` | where the bug came from ([docs/workflow.md](../workflow.md#how-good-the-changes-are)) | the same, for a fix that gives them |
 | `stage_before` | the stage recorded before the archive | `archive` |
 | `merged_outside` | `true` | `archive` of a PR merged elsewhere |
 

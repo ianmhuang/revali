@@ -58,6 +58,7 @@ It stops with exit 2, before anything is pushed, and uses no fix cycle.
 | nothing changed since a review or validation that asked for a fix | fix, commit |
 | `[review] tests` differs from the mode the branch's rounds ran in | set it back, or start a new branch for the other mode |
 | the author's `selfcheck.md` is missing an AC, cannot be read or is not UTF-8 (or is missing while `[review] selfcheck` requires it) | [docs/configuration/review.md](../configuration/review.md#selfcheck) |
+| `escaped_from`, `found_by` or `ac_gap` is wrong | [correct it](../workflow.md#how-good-the-changes-are) |
 
 ## Usage limits
 
@@ -72,8 +73,7 @@ A Reviewer session that stops because its model's usage limit is reached, or bec
 
 What the session spent is counted, and the stop itself uses no fix cycle.
 
-revali does not switch to a lower tier by itself, since the review would then run on a weaker model than the one
-configured without the user having chosen it. `--reviewer-model` is that choice, made by the user for one run
+revali does not switch to a weaker model by itself: `--reviewer-model` is that choice, made by the user for one run
 ([docs/configuration/models.md](../configuration/models.md#--reviewer-model)). With the default
 `fallback_model = "auto"` the Reviewer has no fallback, so it never runs on another model unasked.
 

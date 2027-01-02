@@ -9,8 +9,9 @@ from typing import Dict, List, Optional
 from revali.state import read_history
 
 TERMINAL = ("ready_to_merge", "merged", "needs_human")
-BY = ("month", "version")
+BY = ("month", "version", "model", "kind")
 UNKNOWN = "(unknown)"
+CAUSES = ("test", "code", "env", "unknown")  # of a failed validation, as a diagnosis names them
 # what `last_verdict` can say once round 1, and the validation after it, has a result; an
 # APPROVE row is a run that ended between the two, and a later row has the result
 ROUND_RESULTS = ("CHANGES_REQUESTED", "NEEDS_INFO", "PASS", "FAIL")
@@ -82,8 +83,30 @@ def first_round(history: List[dict]) -> str:
     return ""
 
 
+def _first_model(history: List[dict]) -> str:
+    """The model of the first review round: `models` lists them as they came in."""
+    for r in history:
+        models = r.get("models")
+        if isinstance(models, list) and models and isinstance(models[0], str):
+            return models[0]
+    return ""
+
+
+def _kind(history: List[dict]) -> str:
+    """The last `kind:` a row names, or "" when they are all from before the field."""
+    kinds = [r["kind"] for r in history if isinstance(r.get("kind"), str)]
+    return kinds[-1] if kinds else ""
+
+
 def _group(history: List[dict], by: str) -> tuple:
-    """(sort key, label) of the group the pipeline's first row puts it in."""
+    """(sort key, label) of the group the pipeline is in: by its first row for a month or a
+    version, else by `_first_model` or `_kind`; by repository when `by` is empty."""
+    if not by:
+        label = history[0].get("repo") or "(unknown repo)"
+        return (0, label), label
+    if by in ("model", "kind"):
+        label = _first_model(history) if by == "model" else _kind(history)
+        return ((0, label), label) if label else ((1,), UNKNOWN)
     if by == "month":
         day = row_date(history[0])
         if day is not None:
@@ -100,7 +123,7 @@ def _group(history: List[dict], by: str) -> tuple:
 
 
 def trend(kept: List[List[dict]], by: str) -> List[str]:
-    """One table row per month or version, oldest first."""
+    """One table row per group of `_group`; months and versions oldest first."""
     groups: Dict[tuple, List[List[dict]]] = defaultdict(list)
     for history in kept:
         groups[_group(history, by)].append(history)
@@ -160,10 +183,11 @@ def summarise(
     by: str = "",
     since: Optional[datetime.date] = None,
     repo: Optional[str] = None,
+    quality: bool = False,
 ) -> str:
     if not rows:
         return "no runs recorded yet"
-    kept = histories(rows)
+    everything = kept = histories(rows)
     lead = []
     if repo is not None:
         lead.append("repo %s" % repo)
@@ -181,8 +205,189 @@ def summarise(
             return "\n".join(lead + ["no runs match"])
     runs = [_collapse(history) for history in kept]
     counts = "history rows: %d, pipelines: %d" % (sum(len(h) for h in kept), len(runs))
+    if quality:
+        return "\n".join(lead + [counts, ""] + quality_table(kept, everything, by))
     table = trend(kept, by) if by else _by_repo(runs)
     return "\n".join(lead + [counts, ""] + table + _totals(runs))
+
+
+def quality_table(kept: List[List[dict]], everything: List[List[dict]], by: str) -> List[str]:
+    """`--quality`: one table row per group of `_group`, then the lines on escaped bugs.
+    `everything` is the whole history: a fix outside `kept` still names a pull request in it."""
+    groups: Dict[tuple, List[List[dict]]] = defaultdict(list)
+    for history in kept:
+        groups[_group(history, by)].append(history)
+    escaped = _escaped(everything)
+    out = [
+        "| %s | runs | passed in one round | failed validations by cause | criteria without a "
+        "test | test lines per code line | reviewer test lines per criterion | escaped bugs |"
+        % (by or "repo"),
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for (_, label), members in sorted(groups.items()):
+        cells = [
+            str(len(members)),
+            _one_round(members),
+            _causes(members),
+            _sums(members, "acs_untested", "acs", "%d/%d"),
+            _sums(members, "test_lines", "code_lines"),
+            _sums(members, "reviewer_test_lines", "acs"),
+            _escapes(members, escaped),
+        ]
+        out.append("| %s | %s |" % (label, " | ".join(cells)))
+    shown = {_pull(history) for history in kept}
+    inside = [fix for target, fixes in escaped.items() if target in shown for fix in fixes]
+    chosen = {id(history) for history in kept}
+    outside = sum(
+        id(fix) in chosen for target in escaped if target not in shown for fix in escaped[target]
+    )
+    return out + _escape_lines(inside, outside)
+
+
+def _pull(history: List[dict]) -> tuple:
+    """(repository in lower case, pull request number)."""
+    repo, _, number = _key(history[0])
+    return str(repo).lower(), number
+
+
+def _count(value) -> Optional[int]:
+    """A whole number from 0 up, or None."""
+    return value if type(value) is int and value >= 0 else None
+
+
+def _recorded(history: List[dict]) -> bool:
+    """Some row is from a revali that records what `--quality` shows."""
+    return bool(_kind(history))
+
+
+def _all_rounds(history: List[dict]) -> int:
+    """The review rounds of a pipeline in all. `rounds` counts from 1 again after a rebase or
+    `revali reset`, so the rounds of each count are added up."""
+    total = 0
+    before: dict = {}
+    for r in history:
+        if before and _restarted(before, r):
+            total += int(before.get("rounds", 0))
+        before = r
+    return total + int(before.get("rounds", 0))
+
+
+def _restarted(before: dict, row: dict) -> bool:
+    """`row` counts its rounds anew. With the same number in both rows it does when the round
+    of `before` had its result already and `row` ended another one: with another result, or
+    for more money. A Reviewer session that stopped before its round ended costs money too, so
+    the cost says so only in the row of a run that ended with a result. A round approved but
+    not validated is continued for nothing, unless the validation fails and is diagnosed: such
+    a failure after a restart is not told apart, and counts as the same round."""
+    count, rounds = int(before.get("rounds", 0)), int(row.get("rounds", 0))
+    if rounds != count:
+        return rounds < count
+    was, now = before.get("last_verdict"), row.get("last_verdict")
+    spent = row.get("stage") in ("needs_action", "ready_to_merge") and any(
+        row.get(key) != before.get(key) for key in ("cost_usd", "tokens")
+    )
+    if count and was == "APPROVE":
+        return now == "PASS" and spent
+    if not count or was not in ROUND_RESULTS:
+        return False
+    return now != was or spent or (_ended_ready(before) and _ended_ready(row))
+
+
+def _ended_ready(row: dict) -> bool:
+    """A run that ended ready to merge, not a later stop of `revali merge`."""
+    return row.get("stage") == "ready_to_merge" and row.get("exit") == 0
+
+
+def _one_round(members: List[List[dict]]) -> str:
+    passed = [h for h in members if any(r.get("stage") in ("ready_to_merge", "merged") for r in h)]
+    return _rate(sum(_all_rounds(h) == 1 for h in passed), len(passed))
+
+
+def _causes(members: List[List[dict]]) -> str:
+    found = dict.fromkeys(CAUSES, 0)
+    members = [h for h in members if _recorded(h)]
+    if not members:
+        return "-"
+    for r in (r for h in members for r in h):
+        causes = r.get("failed_causes")
+        for cause in causes if isinstance(causes, list) else []:
+            found[cause if isinstance(cause, str) and cause in found else "unknown"] += 1
+    rounds = sum(_all_rounds(h) for h in members)
+    return "%s (%d round%s)" % (
+        ", ".join("%s %d" % item for item in found.items()),
+        rounds,
+        "" if rounds == 1 else "s",
+    )
+
+
+def _sums(members: List[List[dict]], part: str, whole: str, form: str = "") -> str:
+    """The sum of `part` over the sum of `whole`, each from the last row of a pipeline that
+    holds both: as `form`, else divided."""
+    parts = wholes = 0
+    for history in members:
+        pairs = [(_count(r.get(part)), _count(r.get(whole))) for r in history]
+        pairs = [pair for pair in pairs if None not in pair]
+        if pairs:
+            parts += pairs[-1][0]
+            wholes += pairs[-1][1]
+    if not wholes:
+        return "-"
+    return form % (parts, wholes) if form else "%.1f" % (parts / wholes)
+
+
+def _escaped(everything: List[List[dict]]) -> Dict[tuple, List[List[dict]]]:
+    """The merged fixes of each pull request that brought a bug in."""
+    found: Dict[tuple, List[List[dict]]] = defaultdict(list)
+    for history in everything:
+        number = _last(history, "escaped_from", _count)
+        if number and history[-1].get("stage") == "merged":
+            found[_pull(history)[0], number].append(history)
+    return found
+
+
+def _last(history: List[dict], field: str, read):
+    """What `read` makes of `field` in the last row of a run that was ready to merge: a field
+    the author has taken out since is not given. None without such a row."""
+    written = [r for r in history if "acs" in r or "escaped_from" in r]
+    return read(written[-1].get(field)) if written else None
+
+
+def _escapes(members: List[List[dict]], escaped: Dict[tuple, List[List[dict]]]) -> str:
+    """Escaped bugs out of the merged changes of the group."""
+    count = merged = 0
+    for history in members:
+        fixes = len(escaped.get(_pull(history), ()))
+        count += fixes
+        merged += bool(fixes) or history[-1].get("stage") == "merged"
+    if not count and not any(_recorded(h) for h in members):
+        return "-"
+    return _rate(count, merged)
+
+
+def _escape_lines(inside: List[List[dict]], outside: int) -> List[str]:
+    """Under the table: how the bugs counted in it were found, and those it cannot place."""
+    out = []
+    if inside:
+        ways: Dict[str, int] = defaultdict(int)
+        for fix in inside:
+            ways[_last(fix, "found_by", lambda v: v if isinstance(v, str) else None) or ""] += 1
+        missing = ways.pop("", 0)
+        named = ["%s %d" % item for item in sorted(ways.items())]
+        gaps = [
+            _last(fix, "ac_gap", lambda v: v if isinstance(v, bool) else None) for fix in inside
+        ]
+        gaps = [gap for gap in gaps if gap is not None]
+        out.append(
+            "escaped bugs found by: %s; a criterion was wrong or missing: %d of %d"
+            % (
+                ", ".join(named + (["not given %d" % missing] if missing else [])),
+                sum(gaps),
+                len(gaps),
+            )
+        )
+    if outside:
+        out.append("escaped bugs from a pull request that is not in the table: %d" % outside)
+    return [""] + out if out else []
 
 
 def _by_repo(runs: List[dict]) -> List[str]:
@@ -255,5 +460,13 @@ def cmd_stats(args) -> int:
     except ConfigError:
         path = history_path(None)
     print("history: %s" % path)
-    print(summarise(read_history(path), by=args.by, since=args.since, repo=args.repo))
+    print(
+        summarise(
+            read_history(path),
+            by=args.by,
+            since=args.since,
+            repo=args.repo,
+            quality=args.quality,
+        )
+    )
     return 0
