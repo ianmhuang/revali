@@ -1,9 +1,11 @@
 """Two things reviews kept finding missing from the documents: a git or GitHub command that
 docs/side-effects.md does not list (#203, #213), and a preflight reminder that the workflow page
-or the skill does not list (#193, #196, #214). Both are read from the code. A command put
-together from values the code does not show is reported too, as one that cannot be read."""
+or the skill does not list (#193, #196, #214). Both are read from the code. Commands are read in
+the few forms that `Code` names; one written in any other way fails too, so that none is passed
+over, and is to be written in one of those forms."""
 
 import ast
+import functools
 import glob
 import os
 import re
@@ -20,6 +22,9 @@ API_METHOD = ("-X", "--method")
 API_FIELDS = ("-f", "--raw-field", "-F", "--field", "--input")  # gh then sends a POST
 API_VALUES = ("-q", "--jq", "-t", "--template", "-H", "--header", "--cache", "--hostname")
 API_VALUES += ("-p", "--preview")
+RUN = ("run", "run_retry")  # what starts a command, in revali/procs.py
+# Functions that leave a list they are given as it is; so do the ones that run it.
+LEAVE = RUN + ("join", "len", "list", "tuple")
 # Commands that change neither the repository nor anything on GitHub. `git status` and `git diff`
 # may refresh the index, as `git describe --dirty` does, which has a row because it does so in
 # another checkout than the one under review.
@@ -91,7 +96,8 @@ def word(node):
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):  # "refs/tags/%s" % tag
-        return word(node.left)
+        text = word(node.left)
+        return "<>" if text.startswith("%") else text
     if isinstance(node, ast.JoinedStr):
         return "".join(word(part) for part in node.values)
     if isinstance(node, ast.Starred):
@@ -100,33 +106,40 @@ def word(node):
 
 
 class Code:
-    """The git and gh commands in Python sources ({file name: text}).
+    """The git and gh commands in Python sources ({file name: text}), read in these forms:
 
-    A command is what is added to `resolve("git")`, or a list that starts with "git". When a
-    function adds one of its own parameters, its callers are read in its place. Any other use
-    of `resolve("git")`, or of such a function, is `unread`."""
+    - `run(resolve("git") + words)`, where `git = resolve("git")` may come first, and a list that
+      starts with "git" or "gh"
+    - `words` is a list, a sum of lists, one of two lists (`a if x else b`), or a name that is
+      given one and gets more with `+=`, `append` or `extend`
+    - `words` is a parameter: then every call of that function is read in its place
+
+    Whatever else is done with a tool, or with a function that takes `words`, is `unread`. So are
+    words the code does not show, unless the first ones name the command. For `gh api` and `git
+    push` those never do: every word counts, and the whole command has to go straight into `run`
+    or a list of commands."""
 
     def __init__(self, sources):
         self.found = []  # (command, "file:line")
         self.unread = []  # "file:line"
-        self.wrappers = (
-            []
-        )  # (function, place and name of its parameter, tool, words before and after)
+        self.wrappers = []  # (function, place and name of its parameter, tool, words before, after)
         self.nodes = []  # (file name, node, the module and functions around it, innermost last)
         self.functions = {}  # name: the definitions
         for name, text in sources.items():
             module = ast.parse(text)
-            module.names = {}
+            module.names, module.uses = {}, {}
             self._collect(name, module, (module,))
         for name, node, around in self.nodes:
             tool = self._tool(node, around)
             if tool and self._added_to(node):
-                self._command(name, node, around, tool, [], self._after(node))
-            elif tool and not self._harmless(node):
+                parts, whole = self._after(node)
+                self._command(name, node, around, tool, [], parts, self._end(whole))
+            elif tool and not self._harmless(node, tool, around) or self._hidden(node):
                 self.unread.append("%s:%d" % (name, node.lineno))
-            elif isinstance(node, ast.List) and node.elts and word(node.elts[0]) in TOOLS:
+            elif isinstance(node, (ast.List, ast.Tuple)) and node.elts:
                 words = [word(x) for x in node.elts]
-                self._add(words[0], words[1:], name, node)
+                if words[0] in TOOLS and tuple(words) != TOOLS:
+                    self._add(words[0], words[1:] + self._end(node), name, node)
         for wrapper in self.wrappers:  # grows while it is read
             self._calls(*wrapper)
 
@@ -134,7 +147,7 @@ class Code:
         self.nodes.append((name, node, around))
         self._note(node, around)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            node.names = {}
+            node.names, node.uses = {}, {}
             self.functions.setdefault(node.name, []).append(node)
             around = around + (node,)
         for child in ast.iter_child_nodes(node):
@@ -147,25 +160,56 @@ class Code:
         return isinstance(up, ast.BinOp) and isinstance(up.op, ast.Add) and up.left is node
 
     def _after(self, node):
-        """What is added to `node`: [b, c] for `node + b + c`."""
+        """What is added to `node`, and the whole sum: [b, c] and `node + b + c`."""
         parts = []
         while self._added_to(node):
             node = node.parent
             parts.append(node.right)
-        return parts
+        return parts, node
 
-    def _harmless(self, node):
-        """Whether a use of a tool runs nothing by itself: a name given to it (whose own uses are
-        looked at), a probe whose result is dropped, a comparison, or an argument for a parameter
-        that is called after the tool."""
+    @staticmethod
+    def _end(node):
+        """[] when the command `node` is complete: it is run, or put into a list of commands."""
         up = node.parent
-        if isinstance(up, ast.Assign):
-            return all(isinstance(t, ast.Name) for t in up.targets)
+        if isinstance(up, ast.Call) and up.args[:1] == [node] and called(up) in RUN + ("append",):
+            return []
+        return [REST]
+
+    def _harmless(self, node, tool, around):
+        """Whether a use of a tool runs nothing by itself: one name given to it (whose own uses
+        are looked at), a probe whose result is dropped, a comparison, or an argument for a
+        parameter that is called after the tool."""
+        up = node.parent
+        if isinstance(up, ast.Assign) and isinstance(node, ast.Call):
+            (target,) = up.targets if len(up.targets) == 1 else (None,)
+            return isinstance(target, ast.Name) and all(
+                self._tool(value, around) == tool or ast.unparse(value) == "None"
+                for value in self._values(target.id, around)[0]
+            )
         if isinstance(up, ast.Call) and node in up.args:
+            if any(isinstance(x, ast.Starred) for x in up.args):
+                return False
             made = self.functions.get(called(up), [])
             names = [self._parameters(f)[up.args.index(node) :][:1] for f in made]
-            return bool(names) and all(n and n[0] in TOOLS for n in names)
+            return bool(names) and all(n == [tool] for n in names)
         return isinstance(up, (ast.Expr, ast.Compare))
+
+    def _hidden(self, node):
+        """Whether `node` keeps a tool out of sight: `resolve` under another name, or given a
+        name that the code does not show, or a line for the shell. (An engine's `self.name` is
+        its own program.)"""
+        if isinstance(node, ast.alias):
+            return node.name == "resolve" and node.asname is not None
+        if isinstance(node, ast.Call) and called(node) == "run_shell" and node.args:
+            return re.match(r"\s*(git|gh)\b", word(node.args[0])) is not None
+        if not isinstance(node, (ast.Name, ast.Attribute)) or called(node) != "resolve":
+            return False
+        if isinstance(node, ast.Attribute) and called(node.value) != "procs":
+            return False
+        up = node.parent
+        if not isinstance(up, ast.Call) or up.func is not node or len(up.args) != 1:
+            return True
+        return word(up.args[0]).startswith("<") and ast.unparse(up.args[0]) != "self.name"
 
     @staticmethod
     def _parameters(function):
@@ -176,8 +220,11 @@ class Code:
     @staticmethod
     def _note(node, around):
         """Keep what `node` gives a name, with the function it is in, or adds to it, with every
-        function around it: the list may be one of theirs."""
+        function around it: the list may be one of theirs. A name itself is kept as a use."""
         given, added = [], []  # (name, value)
+        if isinstance(node, ast.Name):
+            for scope in around:
+                scope.uses.setdefault(node.id, []).append(node)
         if isinstance(node, ast.Assign):
             given = [(t.id, node.value) for t in node.targets if isinstance(t, ast.Name)]
         elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
@@ -187,7 +234,6 @@ class Code:
                 value = {
                     "append": ast.List(elts=node.args, ctx=ast.Load()),
                     "extend": node.args[0],
-                    "insert": node,  # before words that were read already: cannot be read
                 }.get(node.func.attr)
                 added = [(node.func.value.id, value)] if value else []
         for place, scopes, pairs in ((0, around[-1:], given), (1, around, added)):
@@ -195,13 +241,41 @@ class Code:
                 for name, value in pairs:
                     scope.names.setdefault(name, ([], []))[place].append(value)
 
-    def _values(self, name, around):
-        """What `name` is given, and what is added to it, in the function or module it is of."""
+    def _scope(self, name, around):
+        """The function or module that `name` is of, None when nothing there gives it a value."""
         for scope in reversed(around):
-            values = scope.names.get(name, ([], []))
-            if values[0] or name in self._parameters(scope):
-                return values
-        return [], []
+            if scope.names.get(name, ([], []))[0] or name in self._parameters(scope):
+                return scope
+        return None
+
+    def _values(self, name, around):
+        """What `name` is given, and what is added to it."""
+        scope = self._scope(name, around)
+        return scope.names.get(name, ([], [])) if scope else ([], [])
+
+    def _changes(self, name, around):
+        """[] when every use of the list `name` is one that `_values` shows or that leaves it as it
+        is, [REST] when one may add to it out of sight. Raises Unread for one that may change the
+        words that are there."""
+        leave = LEAVE + tuple(w[0] for w in self.wrappers)
+        out = []
+        for use in self._scope(name, around).uses.get(name, []):
+            up = use.parent
+            if isinstance(up, ast.Attribute):
+                known = up.attr in ("append", "extend") and isinstance(up.parent, ast.Call)
+                known = known and up.parent.func is up
+            elif isinstance(up, ast.Subscript):
+                known = isinstance(up.ctx, ast.Load)
+            elif isinstance(use.ctx, ast.Store):
+                known = isinstance(up, (ast.Assign, ast.AugAssign))
+            else:
+                known = True
+                adds = isinstance(up, ast.BinOp) or isinstance(up, ast.AugAssign)
+                if not adds and not (isinstance(up, ast.Call) and called(up) in leave):
+                    out = [REST]
+            if not known:
+                raise Unread
+        return out
 
     def _tool(self, node, around):
         """ "git" or "gh" when `node` is `resolve("<tool>")` or a name for it, else ""."""
@@ -248,7 +322,11 @@ class Code:
         while isinstance(part, ast.Call) and called(part) in ("list", "tuple") and part.args:
             part = part.args[0]
         at = self._parameter(part.id, around) if isinstance(part, ast.Name) else None
-        if at is None or any(self._values(part.id, around)):
+        try:
+            if at is None or any(self._values(part.id, around)):
+                raise Unread
+            after = self._changes(part.id, around) + after
+        except Unread:
             self.unread.append("%s:%d" % (name, node.lineno))
             return
         for words in readings:
@@ -271,7 +349,7 @@ class Code:
         if isinstance(node, ast.Name) and node.id not in seen:
             given, added = self._values(node.id, around)
             seen = seen + (node.id,)
-            later = []
+            later = self._changes(node.id, around) if given else []
             for value in added:
                 later += [w for words in self._rest(value, around, seen) for w in words]
             if given:
@@ -300,7 +378,10 @@ class Code:
         return len(words) >= (2 if tool == "gh" or words[:1] and words[0] in TWO_WORDS else 1)
 
     def _calls(self, wrapper, place, parameter, tool, before, after):
+        method = any(self._parameters(f)[:1] == ["self"] for f in self.functions[wrapper])
         for name, node, around in self.nodes:
+            if isinstance(node, ast.alias) and node.name == wrapper and node.asname:
+                self.unread.append("%s:%d" % (name, node.lineno))
             if not isinstance(node, (ast.Name, ast.Attribute)) or called(node) != wrapper:
                 continue
             call = node.parent
@@ -308,7 +389,8 @@ class Code:
                 self.unread.append("%s:%d" % (name, node.lineno))  # handed on, or renamed
                 continue
             named = [k.value for k in call.keywords if k.arg == parameter]
-            given = named or call.args[place : place + 1]
+            at = place - (method and isinstance(node, ast.Attribute))  # `self` is not in the call
+            given = named or call.args[at : at + 1]
             self._command(name, call, around, tool, before, given, after)
 
     @staticmethod
@@ -326,6 +408,8 @@ class Code:
                 paths.append(text)
                 continue
             if option not in API_METHOD + API_FIELDS + API_VALUES:
+                if len(text) > len(option) and not text.startswith("--"):  # `-iXDELETE`
+                    raise Unread
                 continue
             value = joined or (words.pop(0) if words else "")
             if option in API_METHOD:
@@ -350,9 +434,9 @@ class Code:
             if (tool, words[0]) == ("gh", "api"):
                 command = ["api"] + self._request(words[1:])
             elif (tool, words[0]) == ("git", "push"):
-                if REST in words:
-                    raise Unread
-                if any(w in ("--delete", "-d") or w.startswith(":") for w in words):
+                if REST in words or sum(w.startswith("<") for w in words) > 1:
+                    raise Unread  # one is the branch; another could be an option
+                if any(re.match(r":|--de|-[a-z]*d|--mirror$|--prune$", w) for w in words):
                     command = ["push", "--delete"]
         except Unread:
             self.unread.append(where)
@@ -360,13 +444,19 @@ class Code:
         self.found.append((" ".join([tool] + command), where))
 
 
+@functools.lru_cache(maxsize=None)
+def commands_of(sources):
+    return Code(dict(sources))
+
+
 def undocumented(sources, page, parts):
     """What is wrong, one line each: a command of `sources` that neither READS nor the documents
     name. `page` is docs/side-effects.md, `parts` the text of the pages under it."""
     table = "\n".join(line for line in page.splitlines() if line.startswith("|"))
-    code = Code(sources)
+    code = commands_of(tuple(sources.items()))
     out = [
-        "%s: the git or gh command here cannot be read; write its first words as a list of strings"
+        "%s: the git or gh command here cannot be read; write it in one of the forms that Code in "
+        'tests/test_docs_complete.py names, such as `run(resolve("gh") + ["pr", "view", n])`'
         % where
         for where in code.unread
     ]
@@ -471,6 +561,13 @@ class SideEffects(unittest.TestCase):
         self.assertIn("revali/new.py:1: `git gc`", self.check(source)[0])
         self.assertEqual(self.check(source, parts="It runs `git gc`."), [])
 
+    def test_every_way_to_delete_with_a_push(self):
+        for words in ('"-d", b', '"-fd", b', '"--del", b', '":%s" % b', '"--mirror"', '"--prune"'):
+            with self.subTest(words):
+                source = 'run(resolve("git") + ["push", "origin", %s])\n' % words
+                problem = self.check(source, "| `git push origin <branch>` |\n")[0]
+                self.assertIn("`git push --delete`", problem)
+
     def test_a_deleting_push_is_its_own_command(self):
         source = 'run(resolve("git") + ["push", "origin", "--delete", branch])\n'
         self.assertTrue(self.check(source, "| `git push origin <branch>` |\n"))
@@ -486,6 +583,8 @@ class SideEffects(unittest.TestCase):
             'args = ["x"]\ndef f(args):\n    run(resolve("gh") + args)\nf(["pr", "close"])\n',
             'GH = resolve("gh")\ndef f():\n    run(GH + ["pr", "close", n])\n',
             'def f():\n    gh = resolve("gh")\n    run(gh + ["pr", "close", n])\n',
+            'class A:\n    def f(self, a, b):\n        run(resolve("gh") + a)\n'
+            'x.f(["pr", "close"], [n])\n',
             'run(resolve("gh") + (["pr", "close"] if x else ["pr", "view"]))\n',
         ):
             with self.subTest(source):
@@ -554,6 +653,25 @@ class SideEffects(unittest.TestCase):
             'run(resolve("gh"))\n',
             'cmd = resolve("gh")\ncmd += ["pr", "close", n]\nrun(cmd)\n',
             'def f():\n    return procs.resolve("git")\n',
+            'def f():\n    gh = resolve("gh")\n    exe = gh\n    run(exe + ["pr", "close", n])\n',
+            'def f():\n    a = b = resolve("gh")\n',
+            "from revali.procs import resolve as find\n",
+            "find = resolve\n",
+            'run_shell("git push origin --delete %s" % branch)\n',
+            'def f(tool):\n    run(resolve(tool) + ["pr", "close", n])\n',
+            # `gh api` and `git push` with words that come after the command is put together
+            'def f():\n    cmd = resolve("gh") + ["api", path]\n    cmd += ["-X", "DELETE"]\n',
+            'def f():\n    cmd = resolve("git") + ["push", "origin"]\n    cmd += ["--delete", b]\n',
+            'def f():\n    cmd = resolve("gh") + ["api", path]\n    run(cmd + ["-X", "DELETE"])\n',
+            'run(["gh", "api", path] + ["-X", "DELETE"])\n',
+            'def f():\n    cmd = ["gh", "api", path]\n    cmd += ["-X", "DELETE"]\n    run(cmd)\n',
+            'def f(a):\n    cmd = resolve("gh") + a\n    cmd += ["-X", "PUT"]\nf(["api", path])\n',
+            'def f(a):\n    b = a\n    b += ["-XPUT"]\n    run(resolve("gh") + a)\nf(["api", p])\n',
+            'def f():\n    a = ["api", p]\n    more(a)\n    run(resolve("gh") + a)\n',
+            'def f():\n    a = ["pr", "view"]\n    a[1] = "close"\n    run(resolve("gh") + a)\n',
+            'def f():\n    a = ["pr", "view"]\n    a.insert(0, "-R")\n    run(resolve("gh") + a)\n',
+            'run(resolve("gh") + ["api", "-iXDELETE", path])\n',
+            'run(resolve("git") + ["push", "origin", option, branch])\n',
             'def f(exe, args):\n    run(exe + args)\nf(resolve("gh"), ["pr", "close"])\n',
             # a function that runs what it is given, handed on under another name
             'def f(args):\n    run(resolve("gh") + args)\ng = f\ng(["pr", "close"])\n',
