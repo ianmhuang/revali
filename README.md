@@ -139,9 +139,9 @@ must act, `3` a human must decide, `4` (`wait` only) still running.
 - [docs/workflow.md](docs/workflow.md): acceptance criteria, the stages of a run, several agents
 - [docs/commands.md](docs/commands.md): every command and option
 - [docs/configuration.md](docs/configuration.md): every key, models, platforms, release labels
-- [docs/model-comparison.md](docs/model-comparison.md): which model suits which role, measured in
-  [docs/model-measurements.md](docs/model-measurements.md) and
-  [docs/model-measurements-more.md](docs/model-measurements-more.md)
+- [docs/faster-ci.md](docs/faster-ci.md): what to do when merges wait long for your CI
+- [docs/model-comparison.md](docs/model-comparison.md): which model suits which role; the numbers:
+  [docs/model-measurements.md](docs/model-measurements.md), [docs/model-measurements-more.md](docs/model-measurements-more.md)
 - [docs/sandbox.md](docs/sandbox.md): where the tests run
 - [docs/files.md](docs/files.md): every file revali reads or writes
 - [docs/side-effects.md](docs/side-effects.md): every git and GitHub action revali takes
