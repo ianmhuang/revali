@@ -101,7 +101,7 @@ class Answers(RepoCase):
         self._scenario = {}
         self.scenario(scenario)
         out = []
-        for _ in range(2):  # the second call finds what the first one left
+        while len(out) < 2:
             if as_a_program:
                 with mock.patch.object(helpers, "answers_gh", return_value=False):
                     res = self.gh(argv, env={"GH_TOKEN": "planted", "VAULT_TOKEN": None})
@@ -113,6 +113,8 @@ class Answers(RepoCase):
             if "Traceback" in err:
                 err = err.strip().splitlines()[-1]
             out.append((res.returncode, res.stdout, err))
+            if not [name for name in os.listdir(self.tmp) if name.startswith("scenario.json.")]:
+                break  # a second call would find nothing that the first one left
         left = {}
         for name in sorted(os.listdir(self.tmp)):
             if name.startswith("scenario.json."):
@@ -127,7 +129,7 @@ class Answers(RepoCase):
             with self.subTest(argv=argv, scenario=scenario):
                 here = self.seen(scenario, argv, as_a_program=False)
                 self.assertEqual(here, self.seen(scenario, argv, as_a_program=True))
-                self.assertEqual(len(here[1]), 2)
+                self.assertEqual(len(here[1]), len(here[0]))
                 self.assertEqual(here[1][0]["planted"], ["GH_TOKEN"])
                 # an error in the stub is the same both ways, so the lines above miss it
                 broke = re.match(r"\w+Error: ", here[0][0][2])
@@ -174,6 +176,18 @@ class Answers(RepoCase):
             with self.assertRaises(procs.ExeNotFound):
                 self.gh(["api", "user"])
         self.assertIn(GH_STUB, popen.call_args.args[0])
+
+    def test_a_stand_in_that_passes_the_call_on_starts_no_gh(self):
+        # AC-1, AC-3
+        real, seen = subprocess.run, []
+
+        def run(cmd, *args, **kw):
+            seen.append(cmd)
+            return real(cmd, *args, **kw)
+
+        with mock.patch.object(subprocess, "run", run), no_process():
+            self.assertEqual(self.gh(["api", "user"]).returncode, 0)
+        self.assertEqual(len(seen), 1)
 
     def test_a_test_that_starts_the_stub_itself_gets_a_process(self):
         # AC-3: only revali's own calls are answered here

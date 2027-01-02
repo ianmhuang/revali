@@ -92,14 +92,15 @@ def claude_entry(data=None, write_tests=True, **kw):
 _RUN, _POPEN = subprocess.run, subprocess.Popen
 
 
-def answers_gh(cmd, caller):
-    """Whether `subprocess.run(cmd)` is revali asking the fake gh, and no test has replaced how a
-    process is started (its replacement is then what it gets)."""
-    return (
-        caller is procs.__dict__
-        and list(cmd[:2]) == [sys.executable, GH_STUB]
-        and subprocess.Popen is _POPEN
-    )
+def answers_gh(cmd, frame):
+    """Whether `subprocess.run(cmd)`, called in `frame`, is revali asking the fake gh: by itself,
+    or through a test's stand-in for `run` that passes the call on. Not when a test has replaced
+    `Popen`: its replacement is then what it gets."""
+    if not isinstance(cmd, list) or cmd[:2] != [sys.executable, GH_STUB]:
+        return False
+    while frame and frame.f_globals is not procs.__dict__:
+        frame = frame.f_back
+    return frame is not None and subprocess.Popen is _POPEN
 
 
 @functools.wraps(subprocess.run)
@@ -107,7 +108,7 @@ def _run(*args, **kw):
     """`subprocess.run` during a RepoCase: revali's calls of the fake gh, some 29,000 in the
     suite, are answered in this process, with the environment and the directory of the call."""
     cmd = args[0] if args else kw.get("args")
-    if not answers_gh(cmd, sys._getframe(1).f_globals):
+    if not answers_gh(cmd, sys._getframe(1)):
         return _RUN(*args, **kw)
     code, out, err = gh_stub.answer(list(cmd[2:]), kw["env"], kw.get("cwd") or "")
     # line ends as the program writes them and `text=True` reads them
