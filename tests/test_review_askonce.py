@@ -197,6 +197,8 @@ class AboutTheBase(RepoCase):
     def test_a_repository_without_a_commit(self):
         empty = os.path.join(self.tmp, "empty")
         git(["init", "-q", empty], self.tmp)
+        git(["config", "user.name", "t"], empty)
+        git(["config", "user.email", "t@example.invalid"], empty)
         os.chdir(empty)
         with self.assertRaises(gitops.GitError) as caught:
             run_cli(["preflight"])
