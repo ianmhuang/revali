@@ -140,15 +140,22 @@ time.sleep(60)
 """
 
 
-@unittest.skipUnless(
-    os.name == "nt" or hasattr(os, "waitid"), "macOS has os.waitid since Python 3.13"
-)
 class StopGoesOn(RepoCase):
     """AC-6"""
 
     with_remote = False
 
     def test_stop_waits_for_the_end_of_the_process_and_no_longer(self):
+        with self.subTest("as this Python is"):
+            self.stop_a_child()
+        if hasattr(os, "waitid"):
+            # as on macOS before Python 3.13, which the project supports too
+            self.addCleanup(setattr, os, "waitid", os.waitid)
+            del os.waitid
+            with self.subTest("without os.waitid"):
+                self.stop_a_child()
+
+    def stop_a_child(self):
         child = subprocess.Popen(
             [sys.executable, "-c", SLOW_TO_END],
             stdout=subprocess.PIPE,
