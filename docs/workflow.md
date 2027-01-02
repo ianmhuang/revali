@@ -103,7 +103,7 @@ how many there were. Compare one repository with itself when the mix of projects
 
 | Column | What it counts |
 |---|---|
-| `passed in one round` | branches with one review round in all, out of those that reached `ready_to_merge`; one approved and run again for a low finding has two |
+| `passed in one round` | branches with one review round in all, out of those that reached `ready_to_merge`; one approved and run again for a low finding has two, and rounds before a rebase or `revali reset` count too |
 | `failed validations by cause` | failed platforms by the cause the diagnosis gave, and the review rounds they came from |
 | `criteria without a test` | acceptance criteria the last round listed as not testable, out of all |
 | `test lines per code line` | added lines of tests, the Reviewer's among them, for each added line of code |
@@ -116,7 +116,8 @@ how many there were. Compare one repository with itself when the mix of projects
 - Lines below the table say how the escaped bugs were found, and how many name a pull request outside it.
 
 A fix tells where its bug came from in the front matter of `change.md`, with `kind: fix` only; each field is
-optional, and preflight stops with exit 2 on another value:
+optional. Preflight stops with exit 2 on another value or kind, and with exit 1 when `change.md` or the
+configuration has another fault too:
 
 | Field | Value |
 |---|---|

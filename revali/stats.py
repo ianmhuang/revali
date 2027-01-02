@@ -260,9 +260,41 @@ def _recorded(history: List[dict]) -> bool:
     return bool(_kind(history))
 
 
+def _all_rounds(history: List[dict]) -> int:
+    """The review rounds of a pipeline in all. `rounds` counts from 1 again after a rebase or
+    `revali reset`, so the rounds of each count are added up."""
+    total = 0
+    before: dict = {}
+    for r in history:
+        if before and _restarted(before, r):
+            total += int(before.get("rounds", 0))
+        before = r
+    return total + int(before.get("rounds", 0))
+
+
+def _restarted(before: dict, row: dict) -> bool:
+    """`row` counts its rounds anew. With the same number in both rows it does when the round
+    of `before` had its result already, and `row` has another one or has cost more."""
+    count, rounds = int(before.get("rounds", 0)), int(row.get("rounds", 0))
+    if rounds != count:
+        return rounds < count
+    if not count or before.get("last_verdict") not in ROUND_RESULTS:
+        return False
+    return (
+        row.get("last_verdict") != before.get("last_verdict")
+        or any(row.get(key) != before.get(key) for key in ("cost_usd", "tokens"))
+        or (_ended_ready(before) and _ended_ready(row))
+    )
+
+
+def _ended_ready(row: dict) -> bool:
+    """A run that ended ready to merge, not a later stop of `revali merge`."""
+    return row.get("stage") == "ready_to_merge" and row.get("exit") == 0
+
+
 def _one_round(members: List[List[dict]]) -> str:
     passed = [h for h in members if any(r.get("stage") in ("ready_to_merge", "merged") for r in h)]
-    return _rate(sum(int(h[-1].get("rounds", 0)) == 1 for h in passed), len(passed))
+    return _rate(sum(_all_rounds(h) == 1 for h in passed), len(passed))
 
 
 def _causes(members: List[List[dict]]) -> str:
@@ -274,7 +306,7 @@ def _causes(members: List[List[dict]]) -> str:
         causes = r.get("failed_causes")
         for cause in causes if isinstance(causes, list) else []:
             found[cause if isinstance(cause, str) and cause in found else "unknown"] += 1
-    rounds = sum(int(h[-1].get("rounds", 0)) for h in members)
+    rounds = sum(_all_rounds(h) for h in members)
     return "%s (%d round%s)" % (
         ", ".join("%s %d" % item for item in found.items()),
         rounds,
@@ -308,9 +340,10 @@ def _escaped(everything: List[List[dict]]) -> Dict[tuple, List[List[dict]]]:
 
 
 def _last(history: List[dict], field: str, read):
-    """What `read` makes of `field` in the last row where it is not None; None without one."""
-    values = [read(r.get(field)) for r in history]
-    return next((value for value in reversed(values) if value is not None), None)
+    """What `read` makes of `field` in the last row of a run that was ready to merge: a field
+    the author has taken out since is not given. None without such a row."""
+    written = [r for r in history if "acs" in r or "escaped_from" in r]
+    return read(written[-1].get(field)) if written else None
 
 
 def _escapes(members: List[List[dict]], escaped: Dict[tuple, List[List[dict]]]) -> str:

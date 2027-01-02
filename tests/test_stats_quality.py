@@ -3,8 +3,10 @@
 import json
 import os
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
-from revali import changedoc, gitops, quality
+from revali import changedoc, gitops, procs, quality
 from revali.state import read_history
 from revali.stats import since_date, summarise
 from tests.helpers import RepoCase, approve_response, claude_entry, run_cli
@@ -82,6 +84,31 @@ class QualityTable(unittest.TestCase):
         ]
         self.assertEqual(cells(rows, "o/r")["passed in one round"], "1/2")
 
+    def test_rounds_before_a_restart_count(self):
+        sent_back = row("a", 1, verdict="CHANGES_REQUESTED", kind="feature")
+        for name, rows, rounds in [
+            ("sent back, rebased, passed", [sent_back, ready()], 2),
+            ("sent back twice", [sent_back, {**sent_back, "cost_usd": 2.0}, ready(rounds=2)], 3),
+            ("ready twice", [ready(exit=0), ready(exit=0)], 2),
+            ("fewer than before", [ready(rounds=3), row(rounds=1)], 4),
+            ("dropped to none", [sent_back, row(verdict="", rounds=0), ready()], 2),
+            ("a run refused, then a second round", [sent_back, sent_back, ready(rounds=2)], 2),
+        ]:
+            with self.subTest(name):
+                found = cells(rows, "o/r")
+                self.assertEqual(found["passed in one round"], "0/1")
+                self.assertIn("(%d rounds)" % rounds, found["failed validations by cause"])
+        for name, rows in [
+            ("merged", [ready(exit=0), row()]),
+            ("merge stopped once", [ready(exit=0), ready(exit=1), row()]),
+            (
+                "validated by a later run",
+                [row(verdict="APPROVE", stage="error"), ready(cost_usd=2)],
+            ),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(cells(rows, "o/r")["passed in one round"], "1/1")
+
     def test_the_last_ready_row_of_a_change_counts_once(self):
         rows = [ready("a", 1, acs=4, acs_untested=1), ready("a", 1, acs=6, acs_untested=3)]
         self.assertEqual(cells(rows, "o/r")["criteria without a test"], "3/6")
@@ -147,6 +174,12 @@ class Escaped(unittest.TestCase):
         self.assertIn("not in the table: 1", text)
         rows = [row("a", 1, repo="O/R")] + self.fix(3, 1)  # upper and lower case are the same
         self.assertEqual(cells(rows, "O/R")["escaped bugs"], "1/1")
+
+    def test_a_field_taken_out_again_no_longer_counts(self):
+        fix = self.fix(3, 1)
+        again = {k: v for k, v in fix[0].items() if k != "escaped_from"}
+        rows = [row("a", 1), fix[0], again, fix[1]]
+        self.assertEqual(cells(rows, "o/r")["escaped bugs"], "0/2")
 
     def test_how_they_were_found(self):
         rows = [row("a", 1)]
@@ -275,6 +308,20 @@ class RecordedRows(RepoCase):
             and not names[-1].startswith("tests/")
             and names[-1] != "more.py"
         )
+
+    def test_lines_that_cannot_be_counted_do_not_stop_the_run(self):
+        for error in (
+            procs.ProcTimeout("git took too long"),
+            gitops.GitError("no"),
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                with mock.patch.object(quality, "added_lines", side_effect=error):
+                    ctx = SimpleNamespace(
+                        doc=changedoc.ChangeDoc(kind="docs", acs=[("AC-1", "one")])
+                    )
+                    found = quality.ready_fields(ctx, None, "", {})
+                self.assertEqual(found, {"kind": "docs", "acs": 1, "acs_untested": 1})
 
     def test_archive_mode_counts_the_reviewers_tests(self):
         toml = self.read("revali.toml")

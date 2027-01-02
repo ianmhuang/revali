@@ -9,6 +9,7 @@ from typing import Dict, Tuple
 
 from revali import gitops, testarchive
 from revali.preflight import Context
+from revali.procs import ProcError
 from revali.review import under_test_dir
 from revali.state import State, read_text
 
@@ -44,8 +45,8 @@ def ready_fields(ctx: Context, state: State, rdir: str, data: dict) -> dict:
     }
     try:
         code, tests, reviewer = added_lines(ctx, state, rdir)
-    except (gitops.GitError, OSError):
-        return out
+    except (gitops.GitError, ProcError, OSError, UnicodeDecodeError):
+        return out  # the run has passed; these numbers may not stop it
     return {**out, "code_lines": code, "test_lines": tests, "reviewer_test_lines": reviewer}
 
 
