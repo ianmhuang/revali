@@ -107,9 +107,10 @@ def _tables(path: str, text: str) -> object:
     }
 
 
-def _lint_differs(base: str, names: Sequence[str], cwd: str) -> bool:
+def _lint_differs(base: str, head: str, names: Sequence[str], cwd: str) -> bool:
     versions = []
-    for ref, path in ((base, names[0]), ("HEAD", names[-1])):
+    fork = gitops.merge_base(base, head, cwd)
+    for ref, path in ((fork, names[0]), (head, names[-1])):
         try:
             text = gitops.file_at(ref, path, cwd)
         except gitops.GitError:
@@ -121,11 +122,10 @@ def _lint_differs(base: str, names: Sequence[str], cwd: str) -> bool:
     return versions[0] != versions[1]
 
 
-def configuration(base: str, cwd: str) -> List[str]:
+def configuration(base: str, cwd: str, head: str = "HEAD") -> List[str]:
     """The CI workflow and lint configuration files the branch adds, changes or deletes."""
-    fork = gitops.git_ok(["merge-base", base, "HEAD"], cwd).stdout.strip()
     out = []
-    for _, names in gitops.name_status(base, "HEAD", cwd):
+    for _, names in gitops.name_status(base, head, cwd):
         shared = names[-1].rsplit("/", 1)[-1] in (
             "pyproject.toml",
             "setup.cfg",
@@ -133,21 +133,21 @@ def configuration(base: str, cwd: str) -> List[str]:
             "revali.toml",
         )
         if any(CI.search(n) or LINT.search(n) for n in names) or (
-            shared and _lint_differs(fork, names, cwd)
+            shared and _lint_differs(base, head, names, cwd)
         ):
             out.append(names[-1])
     return sorted(out)
 
 
-def lines(data: dict, ac_ids: Sequence[str], base: str, cwd: str) -> List[str]:
+def lines(data: dict, ac_ids: Sequence[str], base: str, cwd: str, head: str = "HEAD") -> List[str]:
     """The lines of the summary, [] when there is nothing to say."""
     out = []
     left = uncovered(data, ac_ids)
     if left:
         out += ["acceptance criteria no test covers:"] + ["  - " + line for line in left]
     try:
-        more = added(gitops.diff_text(base, "HEAD", cwd))
-        files = configuration(base, cwd)
+        more = added(gitops.diff_text(base, head, cwd))
+        files = configuration(base, cwd, head)
     except (gitops.GitError, ProcError) as exc:  # the branch is ready all the same
         why = gitops.first_line(str(exc))
         return out + ["what the branch changes was not read this time: %s" % why]

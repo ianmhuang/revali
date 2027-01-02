@@ -321,14 +321,14 @@ def _run_foreground(args) -> int:
         raise
     code = EXIT_ERROR
     try:
-        code = _pipeline(args, cwd, rdir, state, log, logs_dir)
+        code = _pipeline(args, root, rdir, state, log, logs_dir)
     finally:
         release_lock(rdir)
         release_tree_lock(tpath)
     return code
 
 
-def _pipeline(args, cwd: str, rdir: str, state: State, log: RunLog, logs_dir: str) -> int:
+def _pipeline(args, root: str, rdir: str, state: State, log: RunLog, logs_dir: str) -> int:
     started = False  # the "no result yet" mark is on disk
     try:
         # inside the try: a log write that fails here is recorded like any other error, and
@@ -341,14 +341,14 @@ def _pipeline(args, cwd: str, rdir: str, state: State, log: RunLog, logs_dir: st
         state.last_exit = -1
         state.save(rdir)
         started = True
-        return _stages(args, cwd, rdir, state, log)
+        return _stages(args, root, rdir, state, log)
     except ConfigError as exc:
         stop = Stop(EXIT_ERROR, "configuration: " + "; ".join(exc.problems))
-        stop = _stop_noted(stop, _merge_note(state, cwd))
+        stop = _stop_noted(stop, _merge_note(state, root))
         _print_stop(stop)
         return _record_stop(state, rdir, log, "error", stop, started)
     except Stop as stop:
-        stop = _stop_noted(stop, _merge_note(state, cwd))
+        stop = _stop_noted(stop, _merge_note(state, root))
         _print_stop(stop)
         return _record_stop(
             state, rdir, log, STAGE_FOR_EXIT.get(stop.exit_code, "error"), stop, started
@@ -363,7 +363,7 @@ def _pipeline(args, cwd: str, rdir: str, state: State, log: RunLog, logs_dir: st
         stop = Stop(
             EXIT_ERROR, "the run stopped with %s: %s (%s)" % (type(exc).__name__, exc, where)
         )
-        stop = _stop_noted(stop, _merge_note(state, cwd))
+        stop = _stop_noted(stop, _merge_note(state, root))
         _print_stop(stop)
         return _record_stop(state, rdir, log, "error", stop, started)
 
@@ -567,12 +567,12 @@ def _model_label(chosen) -> str:
     return chosen.model + (" (%s)" % chosen.reason if chosen.reason else "")
 
 
-def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
+def _stages(args, root: str, rdir: str, state: State, log: RunLog) -> int:
     from revali import review, validate
 
     if not state.repo:
         # so a run that stops in preflight still names its repo in history
-        state.repo = gitops.remote_repo("origin", cwd)
+        state.repo = gitops.remote_repo("origin", root)
     # the preflight clock starts here: preflight() below includes the baseline sandbox session
     # unless it runs in parallel, and the state's preflight stage is only recorded once it has
     # passed
@@ -590,7 +590,7 @@ def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
 
     cleanup_hook = review.interruption_cleanup(state, rdir, log) if not args.dry_run else None
     ctx = preflight(
-        cwd,
+        root,
         base_override=args.base or "",
         dry_run=args.dry_run,
         log=log,
@@ -599,6 +599,7 @@ def _stages(args, cwd: str, rdir: str, state: State, log: RunLog) -> int:
         tolerate=state.pending_test_files,
         reviewer_model=(getattr(args, "reviewer_model", None) or "").strip(),
         rounds_done=len(state.rounds),
+        root=root,
     )
     job = jobs[0] if jobs else None
     if job is None:
@@ -926,7 +927,8 @@ def _validate_and_finish(
         tail += "\n  " + stophint.hint_line(lows, round_no, rdir, ready=True)
     if conventions:
         tail += "\n  " + stophint.convention_hint(conventions, rdir)
-    for line in readynotes.lines(data, ctx.doc.ac_ids, ctx.base_ref, ctx.repo_root):
+    base, head = ctx.compared
+    for line in readynotes.lines(data, ctx.doc.ac_ids, base, ctx.repo_root, head):
         tail += "\n  " + line
     print(
         "READY TO MERGE: %s (PR %s)\n  review rounds: %d, fix cycles: %d, validation: %s%s\n"
@@ -959,10 +961,9 @@ def _validate_and_finish(
 def cmd_preflight(args) -> int:
     cwd = os.getcwd()
     try:
-        _, branch, rdir = _locate_run(cwd, "")
+        root, branch, rdir = _locate_run(cwd, "")
     except Stop:  # preflight below reports a repository or branch it cannot use
-        branch, rdir = "", None
-    root = gitops.repo_root(cwd)
+        root, branch, rdir = gitops.repo_root(cwd) or "", "", None
     log = RunLog(
         rdir if rdir and os.path.isdir(rdir) else None,
         verbose=args.verbose,
@@ -984,6 +985,7 @@ def cmd_preflight(args) -> int:
             log=log,
             tolerate=state.pending_test_files,
             rounds_done=len(state.rounds),
+            root=root,
         )
     except Stop as stop:
         _print_stop(stop)

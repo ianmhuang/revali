@@ -160,7 +160,7 @@ def modified_tests_value(ctx: Context, exclude: List[str], drop: Collection[str]
     test_dir = ctx.cfg.project.test_dir
     out = [
         names[0] + (" " + _omitted_mark(names) if gitops.left_out(names, exclude, drop) else "")
-        for status, names in gitops.name_status(ctx.base_ref, "HEAD", ctx.repo_root)
+        for status, names in gitops.name_status(*ctx.compared, ctx.repo_root)
         if status in ("M", "D", "R", "T") and under_test_dir(names[0], test_dir)
     ]
     return ", ".join(out) or "(none)"
@@ -177,7 +177,7 @@ def manifests_touched(ctx: Context, exclude: List[str], drop: Collection[str]) -
     RENAMED_MANIFEST, any other file by its name. A file the review's diff leaves out
     (`gitops.left_out`) is not listed."""
     out = []
-    for _status, names in gitops.name_status(ctx.base_ref, "HEAD", ctx.repo_root):
+    for _status, names in gitops.name_status(*ctx.compared, ctx.repo_root):
         if gitops.left_out(names, exclude, drop):
             continue
         if any(gitops.matches_any(n, MANIFEST_PATTERNS) for n in names):
@@ -287,7 +287,7 @@ def branch_test_commits(ctx: Context) -> Tuple[List[Tuple[str, List[str]]], Dict
     the range added the path at all."""
     tracked = set(tracked_test_files(ctx))
     test_dir = ctx.cfg.project.test_dir
-    found = gitops.trailer_commits(ctx.base_ref, "HEAD", TRAILER, ctx.repo_root)
+    found = gitops.trailer_commits(*ctx.compared, TRAILER, ctx.repo_root)
     reviewer = {sha for sha, _ in found}
     added_by: Dict[str, str] = {}  # one git call per path, whichever side owns it
     out = []
@@ -298,7 +298,7 @@ def branch_test_commits(ctx: Context) -> Tuple[List[Tuple[str, List[str]]], Dict
             if not under_test_dir(p, test_dir) or p not in tracked:
                 continue
             if p not in added_by:
-                added_by[p] = gitops.last_add_commit(ctx.base_ref, "HEAD", p, ctx.repo_root)
+                added_by[p] = gitops.last_add_commit(*ctx.compared, p, ctx.repo_root)
             if added_by[p] in reviewer:
                 paths.append(p)
             else:
@@ -468,9 +468,9 @@ def related_documents(
         exclude, drop = review_left_out(ctx)
     graph = docgraph.build(ctx.repo_root, list(ctx.cfg.review.doc_roots))
     if diff is None:
-        diff = gitops.diff_text(ctx.base_ref, "HEAD", ctx.repo_root, exclude=exclude, drop=drop)
+        diff = gitops.diff_text(*ctx.compared, ctx.repo_root, exclude=exclude, drop=drop)
     # `diff` and these paths leave out the same files (`gitops.left_out`)
-    paths = gitops.diff_paths(ctx.base_ref, "HEAD", ctx.repo_root, exclude=exclude, drop=drop)
+    paths = gitops.diff_paths(*ctx.compared, ctx.repo_root, exclude=exclude, drop=drop)
     changed = _lines_outside_tests(gitops.diff_changed_lines(diff), ctx.cfg.project.test_dir)
     return graph, docgraph.related(graph, paths, changed)
 
@@ -572,7 +572,7 @@ def build_prompt(
 ) -> str:
     cfg = ctx.cfg
     exclude, drop = review_left_out(ctx)
-    diff = gitops.diff_text(ctx.base_ref, "HEAD", ctx.repo_root, exclude=exclude, drop=drop)
+    diff = gitops.diff_text(*ctx.compared, ctx.repo_root, exclude=exclude, drop=drop)
     kind = ctx.doc.kind
     tests_required = (
         "required for kind %s" % kind

@@ -95,6 +95,15 @@ class Context:
     issue_template: str = ""  # body of the issue opened for a pre-existing bug
     reviewer_model: str = ""  # `run --reviewer-model`: this run's reviewer over [review] model
 
+    @property
+    def compared(self) -> Tuple[str, str]:
+        """The base and the head of this run's change, for gitops: the commits `check_base` saw,
+        and the run's own since, so that every step reads the same change even when the base
+        moves, and git is asked once. Their names before that."""
+        if not (self.base_sha and self.head_sha):
+            return self.base_ref, "HEAD"
+        return gitops.Commit(self.base_sha, self.base_ref), gitops.Commit(self.head_sha, "HEAD")
+
     def say(self, msg: str) -> None:
         if self.log:
             self.log.stage("preflight", msg)
@@ -257,13 +266,16 @@ def _tail(text: str, lines: int = 30) -> str:
     return "\n".join(parts[-lines:])
 
 
-def locate(cwd: str, base_override: str = "", log: Optional[RunLog] = None) -> Context:
-    """Steps that need no network: repo, config, branch, review dir. Raises Stop."""
+def locate(
+    cwd: str, base_override: str = "", log: Optional[RunLog] = None, root: str = ""
+) -> Context:
+    """Steps that need no network: repo, config, branch, review dir. `root` is the repository's
+    root when the caller has asked git for it. Raises Stop."""
     ctx = Context(cwd=cwd, log=log)
     if os.environ.get(DISABLE_ENV, "").strip() not in ("", "0", "false"):
         raise Stop(EXIT_ERROR, "%s is set; revali is switched off on this machine" % DISABLE_ENV)
 
-    root = gitops.repo_root(cwd)
+    root = root or gitops.repo_root(cwd) or ""
     if not root:
         raise Stop(EXIT_ERROR, "not inside a git repository: %s" % cwd)
     ctx.repo_root = root
@@ -466,17 +478,19 @@ def check_base(ctx: Context) -> None:
                 "could not fetch origin/%s (tried twice: %s); comparing against local %s"
                 % (ctx.base, gitops.first_line(res.text) or "exit %d" % res.returncode, ctx.base)
             )
-    if gitops.rev_parse(ref, root) is None:
+    base_sha = gitops.rev_parse(ref, root)
+    if base_sha is None:
         raise Stop(EXIT_ERROR, "base branch '%s' does not exist" % ref)
     ctx.base_ref = ref
-    if not gitops.is_ancestor(ref, "HEAD", root):
+    counts = gitops.behind_and_ahead(ref, "HEAD", root)
+    if counts is None or counts[0]:
         raise Stop(
             EXIT_ACTION,
             "branch is behind %s; rebase onto it and run again (the review restarts)" % ref,
         )
     ctx.head_sha = gitops.rev_parse("HEAD", root) or ""
-    ctx.base_sha = gitops.rev_parse(ref, root) or ""
-    if gitops.commits_between(ref, "HEAD", root) == 0:
+    ctx.base_sha = base_sha
+    if not counts[1]:
         raise Stop(EXIT_ERROR, "no commits on this branch beyond %s; nothing to review" % ref)
 
 
@@ -491,7 +505,7 @@ def review_left_out(ctx: Context) -> Tuple[List[str], FrozenSet[str]]:
     change's reviewer test included, whether it is modified, deleted or renamed; so is a
     pattern file git pairs by -M with a base file this branch deletes, even one the
     reviewer wrote on this branch."""
-    drop = gitops.added_matching(ctx.base_ref, "HEAD", ctx.repo_root, [test_pattern_glob(ctx)])
+    drop = gitops.added_matching(*ctx.compared, ctx.repo_root, [test_pattern_glob(ctx)])
     return list(ctx.cfg.review.exclude), drop
 
 
@@ -506,7 +520,7 @@ def check_diff_size(ctx: Context) -> None:
     files = []
     counted: List[Tuple[int, str, str]] = []
     left: List[Tuple[int, str, str]] = []
-    for added, deleted, names in gitops.diff_numstat(ctx.base_ref, "HEAD", ctx.repo_root):
+    for added, deleted, names in gitops.diff_numstat(*ctx.compared, ctx.repo_root):
         path = names[-1]  # a rename is listed under its new name
         why = gitops.left_out_by(names, exclude, drop)
         if why is not None:
@@ -682,7 +696,7 @@ def remind_doc_length(ctx: Context) -> None:
     try:
         was = {
             names[-1]: names[0]
-            for status, names in gitops.name_status(ctx.base_ref, "HEAD", ctx.repo_root)
+            for status, names in gitops.name_status(*ctx.compared, ctx.repo_root)
             if status != "A"
         }
         base = ""
@@ -703,8 +717,7 @@ def remind_doc_length(ctx: Context) -> None:
             old = ""
             if path in was:
                 if not base:
-                    args = ["merge-base", ctx.base_ref, "HEAD"]
-                    base = gitops.git_ok(args, ctx.repo_root).stdout.strip()
+                    base = ctx.compared[0]  # the branch is on top of it: `check_base`
                 old = gitops.file_at(base, was[path], ctx.repo_root)
             found += [(path, x) for x in doclength.grown(text, old, page)]
     except (gitops.GitError, ProcError) as exc:  # a git call that failed or timed out
@@ -744,7 +757,7 @@ def remind_long_lines(ctx: Context) -> None:
 
     found: List[Tuple[str, linewidth.LongLine]] = []
     try:
-        base = gitops.git_ok(["merge-base", ctx.base_ref, "HEAD"], ctx.repo_root).stdout.strip()
+        base = ctx.compared[0]  # the branch is on top of it: `check_base`
         ranges = gitops.changed_line_ranges(base, "HEAD", ctx.repo_root, removals=False)
     except (gitops.GitError, ProcError) as exc:  # a git call that failed or timed out
         ctx.say(
@@ -780,7 +793,7 @@ def remind_long_lines(ctx: Context) -> None:
 
 
 def check_secrets(ctx: Context) -> None:
-    text = gitops.diff_text(ctx.base_ref, "HEAD", ctx.repo_root)
+    text = gitops.diff_text(*ctx.compared, ctx.repo_root)
     hits = scan_diff(text)
     if hits:
         raise Stop(EXIT_ERROR, format_hits(hits))
@@ -827,7 +840,7 @@ def remind_test_edits(ctx: Context) -> None:
 
     head = "edits to an earlier Reviewer's test files:"
     try:
-        found = testedits.edited(ctx.base_ref, test_pattern_glob(ctx), TRAILER, ctx.repo_root)
+        found = testedits.edited(*ctx.compared, test_pattern_glob(ctx), TRAILER, ctx.repo_root)
     except (gitops.GitError, ProcError) as exc:
         ctx.say("%s not checked this time: %s" % (head, gitops.first_line(str(exc))))
         return
@@ -858,6 +871,7 @@ def preflight(
     tolerate: Sequence[str] = (),
     reviewer_model: str = "",
     rounds_done: int = 0,
+    root: str = "",
 ) -> Context:
     """Run every check. Returns a populated Context or raises Stop.
 
@@ -868,9 +882,9 @@ def preflight(
     lists the paths the clean-tree check accepts dirty (see check_tree). `reviewer_model`
     is `run --reviewer-model`, so the sessions are checked on the model they will use.
     `rounds_done` is the branch's recorded review rounds: the self-check runs before the
-    first only.
+    first only. `root` is as in `locate`.
     """
-    ctx = locate(cwd, base_override, log)
+    ctx = locate(cwd, base_override, log, root)
     ctx.reviewer_model = reviewer_model
     problems = guard_problems(ctx) + session_scope_problems(ctx)
     if problems:
@@ -944,8 +958,7 @@ def check_tree_unmoved(ctx: Context, tail: str = "nothing was committed or pushe
 def tree_moved(ctx: Context) -> str:
     """How the checked-out branch and HEAD differ from what the run expects; "" when they do
     not."""
-    branch = gitops.current_branch(ctx.repo_root)
-    head = gitops.rev_parse("HEAD", ctx.repo_root) or ""
+    branch, head = gitops.branch_and_head(ctx.repo_root)
     if branch == ctx.branch and head == ctx.head_sha:
         return ""
     return "expected branch %s at %s, found %s at %s" % (
