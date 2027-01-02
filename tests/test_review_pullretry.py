@@ -149,6 +149,8 @@ class PullCase(RepoCase):
 class RetriedPull(PullCase):
     """AC-1"""
 
+    real_pause = True  # ci/lighter-tests AC-5 (author's change)
+
     def test_one_failed_pull_is_run_again_after_a_pause_and_reads_like_a_success(self):
         tip = self.advance_origin()
         rdir = self.ready()

@@ -38,6 +38,8 @@ sys.exit(subprocess.call([%(git)r] + args))
 
 
 class FetchCase(RepoCase):
+    real_pause = True  # ci/lighter-tests AC-5 (author's change)
+
     def flaky_git(self, fails):
         """From now on revali's git fails its first `fails` fetches."""
         self.fetch_record = os.path.join(self.tmp, "fetches.jsonl")

@@ -3,9 +3,11 @@
 Env:
   REVALI_FAKE_SCENARIO  path to a JSON file (see DEFAULT below)
   REVALI_FAKE_LOG       path; every invocation's argv is appended as one JSON line
-Use via REVALI_GH_CMD="<python> <this file>".
+Use via REVALI_GH_CMD="<python> <this file>". In a `RepoCase` revali's calls of it start no process:
+tests/helpers.py hands them to `answer` below.
 """
 
+import io
 import json
 import os
 import sys
@@ -82,17 +84,17 @@ DEFAULT = {
 }
 
 
-def load_scenario():
+def load_scenario(env):
     data = dict(DEFAULT)
-    path = os.environ.get("REVALI_FAKE_SCENARIO")
+    path = env.get("REVALI_FAKE_SCENARIO")
     if path and os.path.isfile(path):
         with open(path, "r", encoding="utf-8") as fh:
             data.update(json.load(fh))
     return data
 
 
-def log(argv):
-    path = os.environ.get("REVALI_FAKE_LOG")
+def log(argv, env=os.environ, cwd=""):
+    path = env.get("REVALI_FAKE_LOG")
     if not path:
         return
     entry = {"exe": "gh", "argv": argv}
@@ -101,16 +103,16 @@ def log(argv):
             continue
         # recorded here because the caller may remove the file afterwards
         # (`merge` deletes the record directory once the PR is merged)
-        body_path = argv[argv.index(flag) + 1]
+        body_path = os.path.join(cwd, argv[argv.index(flag) + 1])
         if os.path.isfile(body_path):
             with open(body_path, "r", encoding="utf-8") as fh:
                 entry["body"] = fh.read()
-    fakelog.record(path, entry)
+    fakelog.record(path, entry, env)
 
 
-def reruns(number, add=0):
+def reruns(number, env, add=0):
     """How often run `number` was started again, counted in a file beside the scenario."""
-    path = os.environ.get("REVALI_FAKE_SCENARIO", "") + ".reruns_" + number
+    path = env.get("REVALI_FAKE_SCENARIO", "") + ".reruns_" + number
     count = 0
     if os.path.isfile(path):
         with open(path, "r", encoding="utf-8") as fh:
@@ -121,100 +123,102 @@ def reruns(number, add=0):
     return count + add
 
 
-def main(argv):
-    log(argv)
-    sc = load_scenario()
+def respond(argv, env, cwd, out, err):
+    log(argv, env, cwd)
+    sc = load_scenario(env)
     if not argv:
         return 1
     if argv[:2] == ["auth", "status"]:
         return int(sc["auth_exit"])
     if argv[:2] == ["api", "user"]:
-        print(sc["login"])
+        print(sc["login"], file=out)
         return 0
     if argv[:1] == ["api"] and len(argv) > 1 and "/labels/" in argv[1]:
         # one label looked up by name, in any case, as GitHub does
         if int(sc["label_view_exit"]):
-            print("gh_stub: label lookup failed (HTTP 502)", file=sys.stderr)
+            print("gh_stub: label lookup failed (HTTP 502)", file=err)
             return int(sc["label_view_exit"])
         import urllib.parse  # only here: it adds to the start of every other call
 
         name = urllib.parse.unquote(argv[1].rsplit("/", 1)[1])
         if name.lower() not in {n.lower() for n in sc["labels"]}:
-            print("gh: Not Found (HTTP 404)", file=sys.stderr)
+            print("gh: Not Found (HTTP 404)", file=err)
             return 1
-        print(json.dumps({"name": name}))
+        print(json.dumps({"name": name}), file=out)
         return 0
     if argv[:1] == ["api"] and len(argv) > 1 and argv[1].endswith(("/license", "/releases/latest")):
         if int(sc["badge_api_exit"]):
-            print("gh_stub: %s failed (HTTP 502)" % argv[1], file=sys.stderr)
+            print("gh_stub: %s failed (HTTP 502)" % argv[1], file=err)
             return int(sc["badge_api_exit"])
         tag = sc["latest_release"]
         data = sc["license"] if argv[1].endswith("/license") else tag and {"tag_name": tag}
         if not data:
-            print("gh: Not Found (HTTP 404)", file=sys.stderr)
+            print("gh: Not Found (HTTP 404)", file=err)
             return 1
-        print(json.dumps(data))
+        print(json.dumps(data), file=out)
         return 0
     if argv[:1] == ["api"] and any("releases/generate-notes" in a for a in argv):
         if int(sc["generate_notes_exit"]):
-            print("gh_stub: generate-notes failed (HTTP 502)", file=sys.stderr)
+            print("gh_stub: generate-notes failed (HTTP 502)", file=err)
             return int(sc["generate_notes_exit"])
         if sc["generate_notes_raw"] is not None:
-            print(sc["generate_notes_raw"])
+            print(sc["generate_notes_raw"], file=out)
             return 0
         fields = dict(a.split("=", 1) for a in argv if "=" in a and not a.startswith("-"))
         tag = fields.get("tag_name", "")
         body = sc["generated_notes"]
         if body is None:
             body = "## What's Changed\n* a change for %s\n" % tag
-        print(json.dumps({"name": tag, "body": body}))
+        print(json.dumps({"name": tag, "body": body}), file=out)
         return 0
     if argv[:1] == ["api"] and any("/check-runs" in a for a in argv):
         if int(sc["commit_checks_exit"]):
-            print("gh_stub: check-runs failed (HTTP 502)", file=sys.stderr)
+            print("gh_stub: check-runs failed (HTTP 502)", file=err)
             return int(sc["commit_checks_exit"])
         runs = sc["commit_checks"]
         if "--jq" in argv:  # `.check_runs[] | {...}`: one compact object per line, every page
             for item in runs:
-                print(json.dumps({k: item.get(k) for k in ("name", "status", "conclusion")}))
+                print(
+                    json.dumps({k: item.get(k) for k in ("name", "status", "conclusion")}), file=out
+                )
         else:
-            print(json.dumps({"total_count": len(runs), "check_runs": runs}))
+            print(json.dumps({"total_count": len(runs), "check_runs": runs}), file=out)
         return 0
     if argv[:1] == ["api"] and len(argv) > 1 and "/actions/" in argv[1]:
         kind, number = argv[1].rsplit("/", 2)[1:]
         found = sc[kind].get(number)
         if found is None:
-            print("gh: Not Found (HTTP 404)", file=sys.stderr)
+            print("gh: Not Found (HTTP 404)", file=err)
             return 1
         if kind == "runs":
-            found = dict(found, run_attempt=found["run_attempt"] + reruns(number))
-        print(json.dumps(found))
+            found = dict(found, run_attempt=found["run_attempt"] + reruns(number, env))
+        print(json.dumps(found), file=out)
         return 0
     if argv[:2] == ["run", "rerun"]:
         if int(sc["rerun_exit"]):
-            print("gh_stub: run rerun failed (HTTP 403)", file=sys.stderr)
+            print("gh_stub: run rerun failed (HTTP 403)", file=err)
             return int(sc["rerun_exit"])
-        reruns(argv[2], add=1)
+        reruns(argv[2], env, add=1)
         return 0
     if argv[:2] == ["release", "view"]:
         if int(sc["release_view_exit"]):
-            err = sc["release_view_error"] or "gh_stub: release view failed (HTTP 502)"
-            print(err, file=sys.stderr)
+            message = sc["release_view_error"] or "gh_stub: release view failed (HTTP 502)"
+            print(message, file=err)
             return int(sc["release_view_exit"])
         if argv[2] not in sc["releases"]:
-            print("release not found", file=sys.stderr)
+            print("release not found", file=err)
             return 1
-        print(sc["releases"][argv[2]])
+        print(sc["releases"][argv[2]], file=out)
         return 0
     if argv[:2] == ["release", "create"]:
         if int(sc["release_create_exit"]):
-            print("gh_stub: release create failed (HTTP 502)", file=sys.stderr)
+            print("gh_stub: release create failed (HTTP 502)", file=err)
             return int(sc["release_create_exit"])
-        print("%s/releases/tag/%s" % (sc["url"], argv[2]))
+        print("%s/releases/tag/%s" % (sc["url"], argv[2]), file=out)
         return 0
     if argv[:2] == ["repo", "view"]:
         if int(sc["repo_view_exit"]):
-            print("gh_stub: repo view failed (HTTP 502)", file=sys.stderr)
+            print("gh_stub: repo view failed (HTTP 502)", file=err)
             return int(sc["repo_view_exit"])
         print(
             json.dumps(
@@ -225,32 +229,33 @@ def main(argv):
                     "defaultBranchRef": {"name": sc["default_branch"]},
                     "url": sc["url"],
                 }
-            )
+            ),
+            file=out,
         )
         return 0
     if argv[:2] == ["pr", "list"]:
         state = argv[argv.index("--state") + 1] if "--state" in argv else "open"
-        print(json.dumps(sc["prs_open"] if state == "open" else sc["prs_all"]))
+        print(json.dumps(sc["prs_open"] if state == "open" else sc["prs_all"]), file=out)
         return 0
     if argv[:2] == ["pr", "create"]:
-        print(sc["pr_create"]["url"])
+        print(sc["pr_create"]["url"], file=out)
         return 0
     if argv[:2] == ["pr", "view"]:
         if int(sc["pr_view_exit"]):
-            print("gh_stub: pr view failed", file=sys.stderr)
+            print("gh_stub: pr view failed", file=err)
             return int(sc["pr_view_exit"])
         labels = [{"name": n} for n in sc["pr_labels"]]
         seen = dict(sc["pr_create"], title=sc["pr_title"], labels=labels)
         if sc["pr_commits"] is not None:
             seen.update(author={"login": sc["pr_author"]}, commits=sc["pr_commits"])
-        print(json.dumps(seen))
+        print(json.dumps(seen), file=out)
         return 0
     if argv[:2] == ["pr", "comment"]:
         return int(sc["comment_exit"])
     if argv[:2] == ["pr", "checks"]:
         seq = sc.get("checks_sequence")
         if seq:
-            idx_path = os.environ.get("REVALI_FAKE_SCENARIO", "") + ".checks_idx"
+            idx_path = env.get("REVALI_FAKE_SCENARIO", "") + ".checks_idx"
             idx = 0
             if os.path.isfile(idx_path):
                 with open(idx_path, "r", encoding="utf-8") as fh:
@@ -261,21 +266,21 @@ def main(argv):
         else:
             checks = sc["checks"]
         if isinstance(checks, dict):
-            print(checks.get("stdout", ""), end="")
-            print(checks.get("error", ""), file=sys.stderr)
+            print(checks.get("stdout", ""), end="", file=out)
+            print(checks.get("error", ""), file=err)
             return int(checks.get("exit", 0))
         if not checks:
-            print("no checks reported on the '%s' branch" % "x", file=sys.stderr)
+            print("no checks reported on the '%s' branch" % "x", file=err)
             return 1
-        print(json.dumps(checks))
+        print(json.dumps(checks), file=out)
         return 0
     if argv[:2] == ["pr", "edit"]:
         if "--title" in argv and int(sc["title_edit_exit"]):
-            print("gh_stub: pr edit --title failed", file=sys.stderr)
+            print("gh_stub: pr edit --title failed", file=err)
             return int(sc["title_edit_exit"])
         labelled = "--add-label" in argv or "--remove-label" in argv
         if labelled and int(sc["label_edit_exit"]):
-            print("gh_stub: pr edit label failed", file=sys.stderr)
+            print("gh_stub: pr edit label failed", file=err)
             return int(sc["label_edit_exit"])
         return 0
     if argv[:2] == ["pr", "ready"]:
@@ -284,9 +289,9 @@ def main(argv):
         return int(sc["merge_exit"])
     if argv[:2] == ["label", "list"]:
         if int(sc["label_list_exit"]):
-            print("gh_stub: label list failed", file=sys.stderr)
+            print("gh_stub: label list failed", file=err)
             return int(sc["label_list_exit"])
-        print(json.dumps([{"name": n} for n in sc["labels"]]))
+        print(json.dumps([{"name": n} for n in sc["labels"]]), file=out)
         return 0
     if argv[:2] == ["label", "create"]:
         if argv[2:3] and argv[2].lower() in {n.lower() for n in sc["label_create_exists"]}:
@@ -294,27 +299,27 @@ def main(argv):
             print(
                 'label with name "%s" already exists; use `--force` to update its color '
                 "and description" % argv[2],
-                file=sys.stderr,
+                file=err,
             )
             return 1
         if int(sc["label_create_exit"]):
-            print("gh_stub: label create failed", file=sys.stderr)
+            print("gh_stub: label create failed", file=err)
             return int(sc["label_create_exit"])
         return 0
     if argv[:2] == ["issue", "create"]:
         if int(sc["issue_exit"]):
-            print("gh_stub: issue create failed", file=sys.stderr)
+            print("gh_stub: issue create failed", file=err)
             return int(sc["issue_exit"])
-        print(sc["issue_create"]["url"])
+        print(sc["issue_create"]["url"], file=out)
         return 0
     if argv[:2] == ["issue", "comment"]:
         return int(sc["issue_comment_exit"])
     if argv[:2] == ["issue", "list"]:
         if int(sc["issue_list_exit"]):
-            print("gh_stub: issue list failed", file=sys.stderr)
+            print("gh_stub: issue list failed", file=err)
             return int(sc["issue_list_exit"])
         if sc["issue_list_raw"] is not None:
-            print(sc["issue_list_raw"])
+            print(sc["issue_list_raw"], file=out)
             return 0
         state = argv[argv.index("--state") + 1].upper() if "--state" in argv else "OPEN"
         limit = int(argv[argv.index("--limit") + 1]) if "--limit" in argv else 30
@@ -323,10 +328,32 @@ def main(argv):
             for i in sc["issues"]
             if state == "ALL" or str(i.get("state", "OPEN")).upper() == state
         ]
-        print(json.dumps(rows[:limit]))
+        print(json.dumps(rows[:limit]), file=out)
         return 0
-    print("gh_stub: unhandled: %s" % " ".join(argv), file=sys.stderr)
+    print("gh_stub: unhandled: %s" % " ".join(argv), file=err)
     return 2
+
+
+def answer(argv, env=os.environ, cwd=""):
+    """(exit code, stdout, stderr) of `gh <argv>` in the environment `env` and the directory
+    `cwd`. `RepoCase` calls this in the test process, and the program below prints it: one
+    code for both, so that they cannot differ."""
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        code = respond(argv, env, cwd, out, err)
+    except Exception:  # as the interpreter ends a program
+        import traceback  # only here: it adds to the start of every other call
+
+        traceback.print_exc(file=err)
+        code = 1
+    return code, out.getvalue(), err.getvalue()
+
+
+def main(argv):
+    code, out, err = answer(argv)
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+    return code
 
 
 if __name__ == "__main__":

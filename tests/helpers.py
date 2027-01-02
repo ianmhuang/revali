@@ -1,6 +1,7 @@
 """Shared test scaffolding: temp repos, fake gh/claude/runner, isolated REVALI_HOME."""
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -16,13 +17,18 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from revali import config  # noqa: E402
+from revali import config, procs  # noqa: E402
 from revali.engines.base import GIT_SETTINGS, names_credential  # noqa: E402
 from tests.fixtures import make_sample_repo  # noqa: E402
 
 FAKE_BIN = os.path.join(HERE, "fixtures", "fake_bin")
 GH_STUB = os.path.join(FAKE_BIN, "gh_stub.py")
 CLAUDE_STUB = os.path.join(FAKE_BIN, "claude_stub.py")
+
+if FAKE_BIN not in sys.path:
+    sys.path.insert(0, FAKE_BIN)
+
+import gh_stub  # noqa: E402
 
 TEST_REVIEW_MUL = """import unittest
 
@@ -83,10 +89,57 @@ def claude_entry(data=None, write_tests=True, **kw):
     return entry
 
 
+_RUN, _POPEN = subprocess.run, subprocess.Popen
+
+
+def answers_gh(cmd, frame):
+    """Whether `subprocess.run(cmd)`, called in `frame`, is revali asking the fake gh: by itself,
+    or through a test's stand-in for `run` that passes the call on. Not when a test has replaced
+    `Popen`: its replacement is then what it gets."""
+    if not isinstance(cmd, list) or cmd[:2] != [sys.executable, GH_STUB]:
+        return False
+    while frame and frame.f_globals is not procs.__dict__:
+        frame = frame.f_back
+    return frame is not None and subprocess.Popen is _POPEN
+
+
+@functools.wraps(subprocess.run)
+def _run(*args, **kw):
+    """`subprocess.run` during a RepoCase: revali's calls of the fake gh, some 29,000 in the
+    suite, are answered in this process, with the environment and the directory of the call."""
+    cmd = args[0] if args else kw.get("args")
+    if not answers_gh(cmd, sys._getframe(1)):
+        return _RUN(*args, **kw)
+    code, out, err = gh_stub.answer(list(cmd[2:]), kw["env"], kw.get("cwd") or "")
+    # line ends as the program writes them and `text=True` reads them
+    out, err = (
+        text.replace("\n", os.linesep).replace("\r\n", "\n").replace("\r", "\n")
+        for text in (out, err)
+    )
+    return subprocess.CompletedProcess(cmd, code, out, err)
+
+
+def _ended_child(pid):
+    """Whether pid is a child of this process that has ended. It stays there, and alive to
+    `os.kill(pid, 0)`, until this process collects it, which is left to the test. In use
+    `revali stop` is no parent of the run it ends."""
+    if os.name == "nt":  # an ended process is not alive there
+        return False
+    if not hasattr(os, "waitid"):  # macOS before Python 3.13
+        state = _RUN(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+        return state.stdout.strip().startswith("Z")
+    try:
+        return bool(os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT))
+    except OSError:
+        return False
+
+
 class RepoCase(unittest.TestCase):
     """A fixture repo in a temp dir (with a space in the path), fake gh/claude/runner,
-    private REVALI_HOME. Subclasses set `runner`, `with_remote`, `with_branch`."""
+    private REVALI_HOME. Subclasses set `runner`, `with_remote`, `with_branch`, and
+    `real_pause` when they check the pause before a command is tried again."""
 
+    real_pause = False
     with_remote = True
     with_branch = True
     runner = "local"
@@ -139,6 +192,30 @@ class RepoCase(unittest.TestCase):
         )
         patch.start()
         self.addCleanup(patch.stop)
+        self._wait_for_less()
+
+    def _wait_for_less(self):
+        """What the suite would only wait for: a process for each gh call, the pause before a
+        retry, and the 5 s `revali stop` gives a process that has ended."""
+        from revali import merge, pipeline, pr
+
+        alive = pipeline.pid_alive
+        patches = [
+            mock.patch.object(subprocess, "run", _run),
+            mock.patch.object(
+                pipeline, "pid_alive", lambda pid: not _ended_child(pid) and alive(pid)
+            ),
+        ]
+        if not self.real_pause:
+            retries, _wait = procs.run_retry.__defaults__
+            patches += [
+                mock.patch.object(procs.run_retry, "__defaults__", (retries, 0.0)),
+                mock.patch.object(merge, "RETRY_WAIT_S", 0.0),
+                mock.patch.object(pr, "RETRY_WAIT_S", 0.0),
+            ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def _cleanup(self):
         os.chdir(self._cwd_backup)
