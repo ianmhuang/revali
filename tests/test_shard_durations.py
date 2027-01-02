@@ -21,6 +21,10 @@ from tests.run_parallel import (
 
 RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 
+# (shards, workers in each) of .github/workflows/test.yml: 4 CPUs on Windows and Ubuntu, 3 on
+# macOS, and two workers per CPU on the last two
+CI_JOBS = {"windows": (11, 4), "macos": (5, 6), "ubuntu": (2, 8)}
+
 # one slow class of one test, two fast classes of five
 UNEVEN = """
 import time
@@ -277,6 +281,29 @@ class ThisRepository(unittest.TestCase):
         parts = [select_shard(self.everything, k, 11, weights) for k in range(1, 12)]
         self.assertEqual(sorted(t for p in parts for t in p), sorted(self.everything))
         self.assertTrue(all(parts))
+
+    def test_the_workers_of_every_ci_shard_are_about_even(self):
+        # M3.96.3.4.4: a run takes as long as its slowest worker. (shards, workers per job)
+        weights = class_weights(self.everything, self.durations)
+
+        def seconds(ids):
+            return sum(weights[name] for name in classes_in(ids))
+
+        for system, (shards, workers) in CI_JOBS.items():
+            parts = [
+                select_shard(self.everything, k, shards, weights) for k in range(1, shards + 1)
+            ]
+            loads = [
+                (seconds(ids), max(weights[name] for name in classes_in(ids)))
+                for part in parts
+                for ids in shard(part, workers, weights)
+            ]
+            self.assertEqual(len(loads), shards * workers)
+            mean = sum(load for load, _ in loads) / len(loads)
+            for load, longest in loads:
+                with self.subTest(system=system):
+                    # one class cannot be split, so a worker that holds only it is fine
+                    self.assertLessEqual(load, max(1.1 * mean, longest + 0.01))
 
     def test_the_docstring_says_how_to_refresh_the_file(self):
         with open(RUNNER, "r", encoding="utf-8") as fh:

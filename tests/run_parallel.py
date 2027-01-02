@@ -31,7 +31,8 @@ does not import is reported by shard 1 only. Neither variable is passed on to th
 so a test that starts this runner itself is not sharded by it and has its own worker count.
 
 Classes are placed by weight, heaviest first onto the least loaded worker or shard. The
-weight is a class's seconds in `durations.json` in the start directory. A class the file
+weight is a class's seconds in `durations.json` in the start directory, its setUpClass and
+tearDownClass included, module fixtures not. A class the file
 does not list weighs its test count times the median seconds per test of the listed classes.
 Without a usable file, every class weighs its test count. `--durations-out FILE` writes the
 seconds of each class this run ran, and only those: a shard or a run given names writes a
@@ -202,15 +203,20 @@ def counts_of(result: unittest.TestResult) -> Dict[str, int]:
 
 
 class TimedResult(unittest.TextTestResult):
-    """A text result that also keeps each class's seconds: from the start of its first test
-    to the end of its last one, in this worker."""
+    """A text result that also keeps each class's seconds in this worker: from the start of its
+    setUpClass to the end of its tearDownClass when a `TimedSuite` runs the tests. A class of
+    which no test started has none."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.setups: Dict[str, float] = {}
         self.spans: Dict[str, List[float]] = {}
+        self.current: Optional[str] = None  # the class of the last test that started
 
     def startTest(self, test):
-        self.spans.setdefault(class_of(test.id()), [time.monotonic(), 0.0])
+        self.current = class_of(test.id())
+        began = self.setups.get(self.current, time.monotonic())
+        self.spans.setdefault(self.current, [began, 0.0])
         super().startTest(test)
 
     def stopTest(self, test):
@@ -223,6 +229,23 @@ class TimedResult(unittest.TextTestResult):
         return {name: round(max(0.0, end - start), 2) for name, (start, end) in self.spans.items()}
 
 
+class TimedSuite(unittest.TestSuite):
+    """A suite that tells its `TimedResult` when a class's fixtures run. unittest has no public
+    hook for them; these two methods are called before every test, and the second one once more
+    after the last. Without them a class's seconds would only lose its fixtures."""
+
+    def _handleClassSetUp(self, test, result):
+        result.setups.setdefault(class_of(test.id()), time.monotonic())
+        super()._handleClassSetUp(test, result)
+
+    def _tearDownPreviousClass(self, test, result):
+        super()._tearDownPreviousClass(test, result)
+        done = result.current
+        if done is not None and (test is None or class_of(test.id()) != done):
+            result.spans[done][1] = time.monotonic()
+            result.current = None  # module fixtures and the next class are not its own
+
+
 def run_worker_mode(ids_file: str, top: str) -> int:
     """`--worker`: run the ids listed in the file the way `python -m unittest <ids>` would,
     then write the counts and each class's seconds to `<ids_file>.json` for the parent."""
@@ -230,7 +253,9 @@ def run_worker_mode(ids_file: str, top: str) -> int:
         sys.path.insert(0, top)
     with open(ids_file, "r", encoding="utf-8") as fh:
         ids = [line.strip() for line in fh if line.strip()]
-    suite = unittest.TestLoader().loadTestsFromNames(ids)
+    loader = unittest.TestLoader()
+    loader.suiteClass = TimedSuite
+    suite = loader.loadTestsFromNames(ids)
     result = unittest.TextTestRunner(verbosity=1, resultclass=TimedResult).run(suite)
     record = counts_of(result)
     record["ran"] = result.testsRun
