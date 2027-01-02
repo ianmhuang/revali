@@ -81,8 +81,14 @@ method = "squash"
 # (Xeon 6973P), 437 s (EPYC 9V74), 454 s (Xeon 8573C), 512 s (Xeon 8573C) and 566 s (EPYC
 # 7763) for shards 1 to 8. The median Windows shard of the five runs took 704 s on an EPYC
 # 7763, 643 s on a Xeon 8573C and 517 s on an EPYC 9V74. The slowest Windows job took 9.7
-# minutes, macOS 10.1 and Ubuntu 6.3, and the whole run 10.2 (run 50609905789). The docs and
-# the workflow point here instead of repeating the figures.
+# minutes, macOS 10.1 and Ubuntu 6.3, and the whole run 10.2 (run 50609905789). By
+# 2027-01-01 the suite had grown and the slowest job took 12.0 minutes, the median of
+# eight runs. Since ci-faster-jobs Windows runs as eleven jobs with its temporary files on
+# the runner's faster drive, and macOS as five with two workers per CPU, as Ubuntu: the
+# slowest job of three runs took 8.0, 8.3 and 7.3 minutes (run 53244815378, three
+# attempts). The whole runs took 8.0, 8.4 and 11.1, the last with 5.1 minutes of waiting
+# for a macOS machine. The docs and the workflow point here instead of repeating the
+# figures.
 # Keep this above the job's timeout-minutes in .github/workflows/test.yml, so a hung leg is
 # cancelled and reported as failed before merge stops waiting.
 checks_timeout_min = 75
