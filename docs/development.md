@@ -16,6 +16,14 @@ python tools/doc_audit.py --dry-run                 # the documentation audit; w
 Tests use a fake `gh` (via `REVALI_GH_CMD`) and real `git`, each test in its own copy of a fixture
 repository (built once per process), which is why the parallel runner exists.
 
+In a test built on `RepoCase` ([tests/helpers.py](../tests/helpers.py)):
+
+- revali's calls of the fake `gh` start no process: the test process answers them with the code the program
+  runs. A test that sets another `REVALI_GH_CMD`, or replaces `subprocess.run` or `subprocess.Popen`, gets what
+  it asked for.
+- revali does not pause before it tries a failed command again. A test of the pause itself sets
+  `real_pause = True` on its class.
+
 ## revali's own CI
 
 revali's own CI ([.github/workflows/test.yml](../.github/workflows/test.yml)) runs lint and the suite on Linux,

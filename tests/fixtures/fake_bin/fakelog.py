@@ -88,6 +88,6 @@ def append(path, line):
             os.close(fd)
 
 
-def record(path, entry):
-    given = [name for name in PLANTED if name in os.environ and PLANTED_ENV in os.environ]
+def record(path, entry, env=os.environ):
+    given = [name for name in PLANTED if name in env and PLANTED_ENV in env]
     append(path, json.dumps(dict(entry, planted=given) if given else entry))
