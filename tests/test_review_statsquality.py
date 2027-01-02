@@ -189,6 +189,18 @@ class Table(StatsCase):
             )
             self.assertEqual(self.rounds(), ("1/1", 1))
 
+    def test_an_approved_round_that_was_never_validated(self):  # AC-2
+        """The next run continues it for nothing, or reviews anew when the branch was rewritten:
+        then it pays for a round 1 of its own."""
+        approved = old(1, "error", "APPROVE", exit=1, kind="feature")
+        for name, cost, expected in (
+            ("continued", 1.0, ("1/1", 1)),
+            ("reviewed anew", 2.0, ("0/1", 2)),
+        ):
+            with self.subTest(name):
+                self.history(approved, ready(1, cost_usd=cost), old(1, cost_usd=cost))
+                self.assertEqual(self.rounds(), expected)
+
     def test_wrong_types_print_as_no_data(self):  # AC-10
         fields = [name for name in NEW_FIELDS if name != "failed_causes"]
         for bad in (None, -1, 2.5, True, ["x"], {"a": 1}):
