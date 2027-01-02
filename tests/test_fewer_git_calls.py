@@ -3,6 +3,7 @@ be used again, and that everything that can change is still asked for."""
 
 import contextlib
 import os
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -68,11 +69,27 @@ class Again(RepoCase):
             "diff_text": lambda: gitops.diff_text(base, head, self.repo),
             "merge_base": lambda: gitops.merge_base(base, head, self.repo),
             "trailer_commits": lambda: gitops.trailer_commits(base, head, "X", self.repo),
+            "diff_numstat": lambda: gitops.diff_numstat(base, head, self.repo),
+            "last_add_commit": lambda: gitops.last_add_commit(base, head, "new.txt", self.repo),
+            "diff_paths": lambda: gitops.diff_paths(base, head, self.repo),
+            "added_matching": lambda: gitops.added_matching(base, head, self.repo, ["*"]),
         }
+
+    def test_every_question_revali_asks_by_id_is_checked_here(self):
+        # AC-8: one that goes round `_about` shows its ids in an error (review round 1, F1)
+        asked = set()
+        for folder, _, files in os.walk(os.path.dirname(gitops.__file__)):
+            for name in files:
+                if name.endswith(".py"):
+                    with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                        asked |= set(re.findall(r"gitops\.(\w+)\(\s*\*ctx\.compared", fh.read()))
+        self.assertGreater(len(asked), 5)
+        self.assertEqual(asked - set(self.questions("", "")), set())
 
     def test_two_full_ids_are_asked_about_once(self):
         # AC-3
         for name, ask in self.questions(self.base, self.head).items():
+            gitops.between.cache_clear()  # some of them are about the same answer of git
             with self.subTest(name=name), git_starts() as started:
                 self.assertEqual(ask(), ask())
                 self.assertEqual(len(started), 1)

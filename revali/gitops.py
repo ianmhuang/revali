@@ -51,7 +51,7 @@ class Commit(str):
 _FULL_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 
-@functools.lru_cache(maxsize=16)
+@functools.lru_cache(maxsize=32)
 def between(cwd: str, args: Tuple[str, ...]) -> str:
     """Output of a git command about two commits given by their full ids. What lies between two
     commits never changes, so the last answers are kept; a failure raises and is not. Ask
@@ -235,8 +235,8 @@ def diff_numstat(base: str, head: str, cwd: str) -> List[Tuple[int, int, Tuple[s
     Read with -z, so a rename never comes back as git's `dir/{old => new}` and a name is never
     quoted. Renames are found with -M whatever `diff.renames` says, as in `_entries` and
     `diff_text`, so a copy is never reported."""
-    res = git_ok(["diff", "-M", "--no-color", "--numstat", "-z", "%s...%s" % (base, head)], cwd)
-    fields = res.stdout.split("\0")
+    args = ["diff", "-M", "--no-color", "--numstat", "-z", "%s...%s" % (base, head)]
+    fields = _about(args, base, head, cwd).split("\0")
     out: List[Tuple[int, int, Tuple[str, ...]]] = []
     i = 0
     while i < len(fields):
@@ -583,11 +583,8 @@ def commit_paths(sha: str, cwd: str, diff_filter: str = "AM") -> List[str]:
 def last_add_commit(base: str, head: str, path: str, cwd: str) -> str:
     """The newest commit in base..head that added `path` (a file deleted and re-created is
     added twice; the later add wins), "" when no commit in the range added it."""
-    res = git_ok(
-        ["log", "-1", "--diff-filter=A", "--format=%H", "%s..%s" % (base, head), "--", path],
-        cwd,
-    )
-    return res.stdout.strip()
+    args = ["log", "-1", "--diff-filter=A", "--format=%H", "%s..%s" % (base, head), "--", path]
+    return _about(args, base, head, cwd).strip()
 
 
 def worktree_holding(branch: str, cwd: str) -> str:
