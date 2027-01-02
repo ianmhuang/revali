@@ -330,6 +330,7 @@ class ThisRepository(unittest.TestCase):
                 for ids in shard(part, workers, weights)
             ]
             self.assertEqual(len(loads), shards * workers)
+            self.assertEqual(sorted(t for p in parts for t in p), sorted(self.everything))
             mean = sum(load for load, _ in loads) / len(loads)
             for load, longest in loads:
                 with self.subTest(system=system):
