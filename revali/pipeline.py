@@ -404,7 +404,7 @@ def _record_history(
 ) -> None:
     """The history row for this run. With `log`, the run's timing is closed, written to the
     log as one `run: timing` line, and stored in the row (`stage_s`, `sandbox_s`). `extra`
-    adds fields (`revali archive`: `merged_outside`, `stage_before`)."""
+    adds fields (`revali archive`: `merged_outside`, `stage_before`; a round: `quality`)."""
     timing = {}
     if log is not None:
         log.timing.close()
@@ -676,7 +676,7 @@ def _show_stop(ctx, state: State, rdir: str, log: RunLog, stage: str) -> None:
 
 def _review_and_validate(args, ctx, state: State, rdir: str, log: RunLog, baseline) -> int:
     from revali import pr as prstage
-    from revali import review
+    from revali import quality, review
 
     _rerun_bookkeeping(ctx, state, rdir, log)
     resume_round = _approved_round_awaiting_validation(ctx, state)
@@ -789,7 +789,7 @@ def _review_and_validate(args, ctx, state: State, rdir: str, log: RunLog, baseli
             EXIT_ACTION,
         )
         prstage.update_body(ctx, state, rdir, log)
-        _record_history(state, EXIT_ACTION, log)
+        _record_history(state, EXIT_ACTION, log, quality.kind_field(ctx))
         print(
             "ACTION NEEDED: the reviewer has questions (round %d). Answer them in %s, adjust "
             "change.md if the acceptance criteria were unclear, then run again.\n%s%s%s"
@@ -821,7 +821,7 @@ def _review_and_validate(args, ctx, state: State, rdir: str, log: RunLog, baseli
             message += "; " + LAST_CYCLE
         _stage(state, rdir, log, "needs_action", message, EXIT_ACTION)
         prstage.update_body(ctx, state, rdir, log)
-        _record_history(state, EXIT_ACTION, log)
+        _record_history(state, EXIT_ACTION, log, quality.kind_field(ctx))
         print(
             "ACTION NEEDED: changes requested (round %d, fix cycle %d of %d). Full review: %s\n"
             "Fix what blocks, or answer each finding in %s (fixed / wontfix: <reason>)%s\n%s%s"
@@ -868,7 +868,7 @@ def _validate_and_finish(
 ) -> int:
     """After an APPROVE (this run's, or one a previous run recorded and never validated)."""
     from revali import pr as prstage
-    from revali import readynotes, review, stophint, validate
+    from revali import quality, readynotes, review, stophint, validate
 
     counts = review.counts_label(data, review_path)
     others = review.non_blocking_note(data, round_no, review_path, rdir)
@@ -893,7 +893,7 @@ def _validate_and_finish(
             message += "; " + LAST_CYCLE
         _stage(state, rdir, log, "needs_action", message, EXIT_ACTION)
         prstage.update_body(ctx, state, rdir, log)
-        _record_history(state, EXIT_ACTION, log)
+        _record_history(state, EXIT_ACTION, log, quality.failure_fields(ctx, vout))
         print(
             "ACTION NEEDED: %s\nFix (or correct the test if the diagnosis says the test is wrong, "
             "and say so in %s)%s%s"
@@ -912,7 +912,7 @@ def _validate_and_finish(
     _stage(state, rdir, log, "ready_to_merge", message, EXIT_OK)
     prstage.mark_ready(ctx, state, log)
     prstage.update_body(ctx, state, rdir, log)
-    _record_history(state, EXIT_OK, log)
+    _record_history(state, EXIT_OK, log, quality.ready_fields(ctx, state, rdir, data))
     flags = []
     if state.fallback:
         flags.append("a reviewer round ran on a fallback model")

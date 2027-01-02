@@ -95,6 +95,16 @@ def related_items(section: str) -> Tuple[List[Tuple[str, str]], List[str]]:
     return items, other
 
 
+# the optional front matter of a fix for a bug an earlier change brought in, which
+# `revali stats --quality` counts: what each field accepts
+ESCAPED_FROM = re.compile(r"#([1-9][0-9]*)")
+FOUND_BY = ("user", "author", "ci", "review", "audit", "other")
+AC_GAP = ("yes", "no")
+ESCAPE_FIELDS = {
+    "escaped_from": "#<number>, the pull request that brought the bug in",
+    "found_by": "one of " + ", ".join(FOUND_BY),
+    "ac_gap": "one of " + ", ".join(AC_GAP),
+}
 FRONT_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*?)\s*$")
 
 
@@ -105,6 +115,8 @@ class ChangeDoc:
     author_model: str = ""
     status: str = ""
     release: str = ""  # optional: the PR's release label, overriding `[pr] kind_labels`
+    # the ESCAPE_FIELDS it gives: (1-based line number, value in lower case)
+    escape: Dict[str, Tuple[int, str]] = field(default_factory=dict)
     sections: Dict[str, str] = field(default_factory=dict)
     acs: List[Tuple[str, str]] = field(default_factory=list)
     # per AC, the text without its note (what the length check measures)
@@ -122,6 +134,26 @@ class ChangeDoc:
     @property
     def ac_ids(self) -> List[str]:
         return [ac_id for ac_id, _ in self.acs]
+
+    def escape_fields(self) -> dict:
+        """The ESCAPE_FIELDS as the history row holds them, without one that is refused."""
+        out: dict = {}
+        if self.kind != "fix":
+            return out
+        for key, (_, value) in self.escape.items():
+            if not _escape_fits(key, value):
+                continue
+            if key == "escaped_from":
+                out[key] = int(value[1:])
+            else:
+                out[key] = value == "yes" if key == "ac_gap" else value
+        return out
+
+
+def _escape_fits(key: str, value: str) -> bool:
+    if key == "escaped_from":
+        return ESCAPED_FROM.fullmatch(value) is not None
+    return value in (FOUND_BY if key == "found_by" else AC_GAP)
 
 
 def parse(text: str) -> ChangeDoc:
@@ -144,6 +176,8 @@ def parse(text: str) -> ChangeDoc:
                     doc.status = value.lower()
                 elif key == "release":
                     doc.release = value
+                elif key in ESCAPE_FIELDS:
+                    doc.escape[key] = (idx + 1, value.lower())
             idx += 1
         idx += 1  # closing ---
     current = None
@@ -292,6 +326,23 @@ def validate(doc: ChangeDoc, allowed_kinds=V1_KINDS) -> List[str]:
         seen.add(ac_id)
         if len(body.strip()) < 8:
             problems.append("change.md: %s is too short to be testable" % ac_id)
+    return problems
+
+
+def escape_problems(doc: ChangeDoc) -> List[str]:
+    """What is wrong with the ESCAPE_FIELDS, each with its line and what the field accepts."""
+    problems = []
+    for key, (number, value) in doc.escape.items():
+        if doc.kind in ALL_KINDS and doc.kind != "fix":
+            problems.append(
+                "change.md: line %d: '%s' is only for kind: fix, where it is %s"
+                % (number, key, ESCAPE_FIELDS[key])
+            )
+        elif not _escape_fits(key, value):
+            problems.append(
+                "change.md: line %d: '%s' is '%s'; it must be %s"
+                % (number, key, value, ESCAPE_FIELDS[key])
+            )
     return problems
 
 

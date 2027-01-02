@@ -91,9 +91,38 @@ What is left passed, or ended in NEEDS_INFO.
 | `--since YYYY-MM-DD` | the branches whose first history row is on or after that date |
 | `--repo <owner/name>` | one repository |
 
+`--by` also takes `model`, the model of the first review round, and `kind`, the `kind:` of `change.md`.
+
 With or without `--by`, every number then covers only what is kept. A branch whose first row has no readable date
 or version is in the group `(unknown)`, printed last; `--since` leaves one without a readable date out and says
 how many there were. Compare one repository with itself when the mix of projects has changed.
+
+### How good the changes are
+
+`revali stats --quality` prints another table, for the same groups and with the same options:
+
+| Column | What it counts |
+|---|---|
+| `passed in one round` | branches with one review round in all, out of those that reached `ready_to_merge`; one approved and run again for a low finding has two |
+| `failed validations by cause` | failed platforms by the cause the diagnosis gave, and the review rounds they came from |
+| `criteria without a test` | acceptance criteria the last round listed as not testable, out of all |
+| `test lines per code line` | added lines of tests, the Reviewer's among them, for each added line of code |
+| `reviewer test lines per criterion` | added lines of the Reviewer's tests for each acceptance criterion |
+| `escaped bugs` | merged fixes that name a pull request of the group in `escaped_from`, out of its merged changes |
+
+- `-` means that nothing is recorded: all but the first column need rows of a revali that writes these fields.
+- A file is a test by its path: in `test_dir` or a directory `test` or `tests`, or named like `test_x.py`,
+  `x_test.go` or `x.spec.ts`. Markdown files and `[review] exclude` are neither code nor tests.
+- Lines below the table say how the escaped bugs were found, and how many name a pull request outside it.
+
+A fix tells where its bug came from in the front matter of `change.md`, with `kind: fix` only; each field is
+optional, and preflight stops with exit 2 on another value:
+
+| Field | Value |
+|---|---|
+| `escaped_from` | `#<number>`, the pull request that brought the bug in |
+| `found_by` | `user`, `author`, `ci`, `review`, `audit` or `other` |
+| `ac_gap` | `yes` when a criterion of that pull request was wrong or missing, else `no` |
 
 [Back to top](#workflow)
 

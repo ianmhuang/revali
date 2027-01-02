@@ -324,8 +324,13 @@ def locate(
         if release:
             problems.append(release)
 
-    if problems:
-        raise Stop(EXIT_ERROR, "before revali can run:\n  - " + "\n  - ".join(problems))
+    escape = changedoc.escape_problems(ctx.doc) if ctx.doc else []
+    if problems or escape:
+        # a setup fault is an error; optional fields the author wrote wrong are theirs to fix
+        raise Stop(
+            EXIT_ERROR if problems else EXIT_ACTION,
+            "before revali can run:\n  - " + "\n  - ".join(problems + escape),
+        )
     for warning in ctx.cfg.warnings:
         ctx.notes.append(warning)
     return ctx

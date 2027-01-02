@@ -164,8 +164,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--by",
         choices=stats.BY,
         default="",
-        help="one row per month or per revali version instead of per repository, with how the "
-        "first rounds ended; a pipeline counts where its first history row is",
+        help="one row per month, per revali version, per model of the first review round or per "
+        "kind of change instead of per repository, with how the first rounds ended; for a month "
+        "or a version a pipeline counts where its first history row is",
+    )
+    p_stats.add_argument(
+        "--quality",
+        action="store_true",
+        help="another table: changes passed in one round, causes of failed validations, criteria "
+        "without a test, how much test code, escaped bugs; `-` where nothing is recorded",
     )
     p_stats.add_argument(
         "--since",
