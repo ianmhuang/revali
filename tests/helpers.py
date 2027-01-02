@@ -1,6 +1,8 @@
 """Shared test scaffolding: temp repos, fake gh/claude/runner, isolated REVALI_HOME."""
 
+import atexit
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -8,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -196,6 +199,149 @@ _sp.Popen.__init__ = _POPEN
 _procs.subprocess = _Env(_sp, run=_run)
 
 
+_CASE = [None]
+_SAVED = {}
+_STORE = []
+_STATS = {"runs": 0, "run_s": 0.0, "hits": 0, "hit_s": 0.0, "saved_s": 0.0, "save_s": 0.0}
+
+
+_ACTIVE = []  # the mock patches in force
+_P = mock._patch
+_ENTER, _EXIT = _P.__enter__, _P.__exit__
+
+
+def _enter(self):
+    res = _ENTER(self)
+    _ACTIVE.append(self)
+    return res
+
+
+def _exit(self, *exc):
+    _ACTIVE[:] = [x for x in _ACTIVE if x is not self]
+    return _EXIT(self, *exc)
+
+
+_P.__enter__, _P.__exit__ = _enter, _exit
+
+
+def _patched():
+    """The patches in force, for the key; None when one is not a plain value."""
+    out = []
+    for x in _ACTIVE:
+        if x.attribute == "local_config_path":  # RepoCase.setUp
+            continue
+        if not isinstance(x.new, (str, int, float, tuple, type(None))):
+            return None
+        out.append((x.attribute, x.new))
+    return out
+
+
+def _write_stats():
+    if os.environ.get("EXP_STATS") and _STATS["runs"]:
+        with open(os.environ["EXP_STATS"], "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(_STATS) + "\n")
+
+
+atexit.register(_write_stats)
+
+
+def _walk(root):
+    for d, dirs, files in os.walk(root):
+        dirs.sort()
+        for name in sorted(files):
+            yield os.path.join(d, name)
+
+
+def _key(case, argv, chain):
+    """What the run sees: the files, the branch, the commit messages and the environment, with
+    the random part of the temporary directory's name taken out."""
+    tag = os.path.basename(case.tmp)[-8:]
+    h = hashlib.sha1(repr((type(case).__qualname__, type(case).__module__, argv, chain)).encode())
+    env = sorted((k, v.replace(tag, "#")) for k, v in os.environ.items())
+    h.update(repr(env).encode())
+    for path in _walk(case.tmp):
+        rel = os.path.relpath(path, case.tmp).replace(os.sep, "/")
+        inside = rel.split("/.git/", 1)[1] if "/.git/" in rel else None
+        if rel.startswith("sample.git/") or (
+            inside and inside not in ("HEAD", "config", "logs/HEAD")
+        ):
+            continue
+        with open(path, "rb") as fh:
+            data = fh.read().replace(tag.encode(), b"#")
+        if inside == "logs/HEAD":
+            data = b"\n".join(ln.split(b"\t", 1)[-1] for ln in data.split(b"\n"))
+        h.update(rel.encode() + b"\0" + data + b"\0")
+    return h.hexdigest()
+
+
+def _put(src, dst, old, new):
+    old, new = old.encode(), new.encode()
+    for d, _dirs, files in os.walk(src):
+        to = os.path.join(dst, os.path.relpath(d, src))
+        os.makedirs(to, exist_ok=True)
+        for name in files:
+            a, b = os.path.join(d, name), os.path.join(to, name)
+            with open(a, "rb") as fh:
+                data = fh.read()
+            if "objects" not in d:
+                data = data.replace(old, new)
+            with open(b, "wb") as fh:
+                fh.write(data)
+            shutil.copystat(a, b)
+
+
+def run_cli(argv):
+    case = _CASE[0]
+    first = case is not None and list(argv) == ["run", "--foreground"] and not case.exp_ran
+    if case is not None:
+        case.exp_ran = True
+    if not first:
+        return _run_cli(argv)
+    chain, frame = [], sys._getframe(1)
+    while frame is not None and frame.f_code.co_filename.startswith(HERE):
+        chain.append(frame.f_code.co_name)
+        frame = frame.f_back
+    _STATS["runs"] += 1
+    patched = _patched()
+    if os.environ.get("EXP_SAVED") != "1" or chain[0].startswith("test") or patched is None:
+        start = time.perf_counter()
+        res = _run_cli(argv)
+        _STATS["run_s"] += time.perf_counter() - start
+        return res
+    chain = [n for n in chain if not n.startswith("test")]
+    start = time.perf_counter()
+    key = _key(case, argv, (chain, patched))
+    tag = os.path.basename(case.tmp)[-8:]
+    if key in _SAVED:
+        src, old, code, out, took = _SAVED[key]
+        os.chdir(os.path.dirname(case.tmp))
+        for name in os.listdir(case.tmp):
+            path = os.path.join(case.tmp, name)
+            rmtree_force(path) if os.path.isdir(path) else os.remove(path)
+        _put(src, case.tmp, old, tag)
+        os.chdir(case.repo)
+        _MEMO.clear()
+        _STATS["hits"] += 1
+        _STATS["hit_s"] += time.perf_counter() - start
+        _STATS["saved_s"] += took
+        return code, out.replace(old, tag)
+    _STATS["save_s"] += time.perf_counter() - start
+    start = time.perf_counter()
+    code, out = _run_cli(argv)
+    took = time.perf_counter() - start
+    _STATS["run_s"] += took
+    if code == 0:
+        start = time.perf_counter()
+        if not _STORE:
+            _STORE.append(tempfile.mkdtemp(prefix="revali saved ", dir=make_sample_repo._TEMP))
+            atexit.register(rmtree_force, _STORE[0])
+        src = os.path.join(_STORE[0], str(len(_SAVED)))
+        _put(case.tmp, src, "\0none", "\0none")
+        _SAVED[key] = (src, tag, code, out, took)
+        _STATS["save_s"] += time.perf_counter() - start
+    return code, out
+
+
 class RepoCase(unittest.TestCase):
     """A fixture repo in a temp dir (with a space in the path), fake gh/claude/runner,
     private REVALI_HOME. Subclasses set `runner`, `with_remote`, `with_branch`."""
@@ -209,6 +355,8 @@ class RepoCase(unittest.TestCase):
         # Windows runners: C:\Users\RUNNER~1\...), so expected paths built from it match
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="revali test "))
         self.addCleanup(self._cleanup)
+        self.exp_ran = False
+        _CASE[0] = self
         self.info = make_sample_repo.create(
             os.path.join(self.tmp, "sample"),
             with_remote=self.with_remote,
@@ -254,6 +402,7 @@ class RepoCase(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def _cleanup(self):
+        _CASE[0] = None
         os.chdir(self._cwd_backup)
         os.environ.clear()
         os.environ.update(self._env_backup)
@@ -335,7 +484,7 @@ def captured():
         yield out
 
 
-def run_cli(argv):
+def _run_cli(argv):
     """Run revali.cli.main in-process, returning (exit_code, stdout). argparse ends
     --version, -h and usage errors with SystemExit; its code is returned like any other."""
     from revali.cli import main

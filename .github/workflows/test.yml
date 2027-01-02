@@ -84,15 +84,23 @@ jobs:
           - os: macos-latest
             python: "3.x"
             shard: 1
-            shards: 3
+            shards: 5
           - os: macos-latest
             python: "3.x"
             shard: 2
-            shards: 3
+            shards: 5
           - os: macos-latest
             python: "3.x"
             shard: 3
-            shards: 3
+            shards: 5
+          - os: macos-latest
+            python: "3.x"
+            shard: 4
+            shards: 5
+          - os: macos-latest
+            python: "3.x"
+            shard: 5
+            shards: 5
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -125,5 +133,28 @@ jobs:
           else
             echo "::warning::no git.exe in $bin, the suite runs git through its launcher"
           fi
+      # experiment M3.96.3.4: the tests' files on D: in place of C:
+      - name: temp on D
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "C_TEMP=$env:TEMP" >> $env:GITHUB_ENV
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
       - name: suite
+        env:
+          EXP_SAVED: "1"
+          EXP_STATS: ${{ runner.temp }}/exp-stats.jsonl
         run: python tests/run_parallel.py
+      - name: saved copies used
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: sed 's/^/STATS /' "$RUNNER_TEMP/exp-stats.jsonl"
+      # the same tests in every arm on one machine, since machines differ by 1.6 times
+      - name: compare on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard <= 4 }}
+        shell: pwsh
+        run: python .github/exp_ab.py 2 "C-plain:0:$env:C_TEMP" "D-plain:0:$env:RUNNER_TEMP" "D-saved:1:$env:RUNNER_TEMP"
+      - name: compare elsewhere
+        if: ${{ !cancelled() && (runner.os == 'macOS' || (runner.os == 'Linux' && matrix.shard == 1)) }}
+        run: python .github/exp_ab.py 2 "plain:0:" "saved:1:"
