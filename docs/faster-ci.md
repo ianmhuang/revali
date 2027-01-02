@@ -41,8 +41,8 @@ gh api "repos/{owner}/{repo}/actions/runs/<run id>/jobs?per_page=100" --jq '[.jo
 | the processor is idle while the tests run | two test processes per processor | 12% less on macOS, 5 to 27% on Ubuntu; nothing on Windows |
 | tests write many small files on GitHub's Windows machines | point `TEMP` and `TMP` at `RUNNER_TEMP`, which is on another drive | 6 to 15% less on AMD processors, nothing clear on Intel |
 
-- The first three rows are from November 2026. The suite then grew until the slowest job took 12 minutes, and
-  the other rows, with the times recorded again, brought it to 5 in January 2027.
+- The first three rows are from November 2026. The suite then grew until the slowest job took 12 minutes. The
+  other rows, with 20 jobs instead of 15 and the times recorded again, brought it to 5 in January 2027.
 - Starting a process is what costs most on Windows, so the rows about starts help there first.
 
 ## Check that nothing was lost
