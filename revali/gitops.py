@@ -1,6 +1,7 @@
 """Thin wrappers over git and gh. Every call goes through procs.run (UTF-8, logged)."""
 
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -36,6 +37,43 @@ def git_ok(args: list, cwd: str, log: Logger = None) -> Result:
     return res
 
 
+class Commit(str):
+    """A full commit id that an error names by `name`, the ref it was read from."""
+
+    name: str
+
+    def __new__(cls, sha: str, name: str) -> "Commit":
+        self = super().__new__(cls, sha)
+        self.name = name
+        return self
+
+
+_FULL_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+
+
+@functools.lru_cache(maxsize=16)
+def between(cwd: str, args: Tuple[str, ...]) -> str:
+    """Output of a git command about two commits given by their full ids. What lies between two
+    commits never changes, so the last answers are kept; a failure raises and is not. Ask
+    through `_about`, which comes here only with such ids."""
+    return git_ok(list(args), cwd).stdout
+
+
+def _about(args: List[str], base: str, head: str, cwd: str) -> str:
+    """Output of `git <args>`, a question about what lies between `base` and `head`. A name, a
+    short id or `HEAD` may mean another commit the next time, so git is asked each time."""
+    try:
+        if _FULL_ID.fullmatch(base) and _FULL_ID.fullmatch(head):
+            return between(os.path.abspath(cwd), tuple(args))
+        return git_ok(args, cwd).stdout
+    except GitError as exc:
+        text = str(exc)
+        for commit in (base, head):
+            if isinstance(commit, Commit):
+                text = text.replace(commit, commit.name)
+        raise GitError(text) from exc
+
+
 def repo_root(cwd: str) -> Optional[str]:
     try:
         res = _git(["rev-parse", "--show-toplevel"], cwd)
@@ -62,6 +100,15 @@ def describe(cwd: str) -> str:
 def current_branch(cwd: str) -> str:
     res = git_ok(["rev-parse", "--abbrev-ref", "HEAD"], cwd)
     return res.stdout.strip()
+
+
+def branch_and_head(cwd: str) -> Tuple[str, str]:
+    """`current_branch` and the commit it is at, in one call."""
+    res = _git(["rev-parse", "HEAD", "--abbrev-ref", "HEAD"], cwd)
+    found = res.stdout.split()
+    if res.ok and len(found) == 2:
+        return found[1], found[0]
+    return current_branch(cwd), rev_parse("HEAD", cwd) or ""  # raises what it always raised
 
 
 def rev_parse(ref: str, cwd: str) -> Optional[str]:
@@ -103,9 +150,12 @@ def tracked_under(cwd: str, path: str) -> List[str]:
 def committed_under(cwd: str, path: str, ref: str = "HEAD") -> List[str]:
     """The files commit `ref` holds under `path` (what a push of it would carry), [] when
     `ref` does not resolve (a branch with no commit yet). Literal pathspec, as tracked_under."""
-    if rev_parse(ref, cwd) is None:
-        return []
-    res = git_ok(["ls-tree", "-r", "-z", "--name-only", ref, "--", ":(literal)%s" % path], cwd)
+    args = ["ls-tree", "-r", "-z", "--name-only", ref, "--", ":(literal)%s" % path]
+    res = _git(args, cwd)
+    if not res.ok:
+        if rev_parse(ref, cwd) is None:
+            return []
+        res = git_ok(args, cwd)
     return [p for p in res.stdout.split("\0") if p]
 
 
@@ -167,9 +217,17 @@ def is_ancestor(ancestor: str, descendant: str, cwd: str) -> bool:
     return res.returncode == 0
 
 
-def commits_between(base: str, head: str, cwd: str) -> int:
-    res = git_ok(["rev-list", "--count", "%s..%s" % (base, head)], cwd)
-    return int(res.stdout.strip() or 0)
+def behind_and_ahead(base: str, head: str, cwd: str) -> Optional[Tuple[int, int]]:
+    """How many commits `base` has that `head` has not, and the other way round; None when git
+    cannot compare them. Nothing behind: `base` is an ancestor of `head`."""
+    res = _git(["rev-list", "--left-right", "--count", "%s...%s" % (base, head)], cwd)
+    counts = res.stdout.split() if res.ok else []
+    return (int(counts[0]), int(counts[1])) if len(counts) == 2 else None
+
+
+def merge_base(base: str, head: str, cwd: str) -> str:
+    """The commit `base` and `head` have in common. Raises GitError."""
+    return _about(["merge-base", base, head], base, head, cwd).strip()
 
 
 def diff_numstat(base: str, head: str, cwd: str) -> List[Tuple[int, int, Tuple[str, ...]]]:
@@ -201,7 +259,7 @@ def _entries(base: str, head: str, cwd: str) -> List[Tuple[str, Tuple[str, ...]]
     """(status letter, names) of each changed file in git's order, names "/" separated:
     (path,), or (old, new) for a rename (found with -M, as in `diff_numstat`)."""
     args = ["diff", "-M", "--no-color", "--name-status", "-z", "%s...%s" % (base, head)]
-    fields = git_ok(args, cwd).stdout.split("\0")
+    fields = _about(args, base, head, cwd).split("\0")
     entries: List[Tuple[str, Tuple[str, ...]]] = []
     i = 0
     while i < len(fields) and fields[i]:
@@ -313,7 +371,7 @@ def diff_text(
         "--dst-prefix=b/",
         "%s...%s" % (base, head),
     ]
-    text = git_ok(args, cwd).stdout
+    text = _about(args, base, head, cwd)
     entries = _entries(base, head, cwd) if exclude or drop else []
     if not any(left_out(names, exclude, drop) for _, names in entries):
         return text
@@ -322,7 +380,7 @@ def diff_text(
         return cut
     out = [n for _, names in entries if left_out(names, exclude, drop) for n in names]
     paths = [":(top)"] + [":(top,exclude,literal)%s" % n for n in out]
-    return git_ok(args + ["--"] + paths, cwd).stdout
+    return _about(args + ["--"] + paths, base, head, cwd)
 
 
 def diff_paths(
@@ -470,17 +528,14 @@ def trailer_commits(base: str, head: str, key: str, cwd: str) -> List[Tuple[str,
     """(sha, value) of the commits in base..head whose message carries the trailer `key`,
     oldest first; several values of one trailer are joined with commas. Needs git 2.22
     (`%(trailers:key=...)`)."""
-    res = git_ok(
-        [
-            "log",
-            "--reverse",
-            "--format=%H%x1f%(trailers:key=" + key + ",valueonly,separator=%x2c)",
-            "%s..%s" % (base, head),
-        ],
-        cwd,
-    )
+    args = [
+        "log",
+        "--reverse",
+        "--format=%H%x1f%(trailers:key=" + key + ",valueonly,separator=%x2c)",
+        "%s..%s" % (base, head),
+    ]
     out = []
-    for line in res.stdout.splitlines():
+    for line in _about(args, base, head, cwd).splitlines():
         sha, _, value = line.partition("\x1f")
         if sha.strip() and value.strip():
             out.append((sha.strip(), value.strip()))

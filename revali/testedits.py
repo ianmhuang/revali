@@ -456,19 +456,19 @@ def reason(old: str, new: str) -> str:
         return "the file cannot be read as Python"
 
 
-def edited(base: str, pattern: str, trailer: str, cwd: str) -> List[Tuple[str, str]]:
+def edited(base: str, head: str, pattern: str, trailer: str, cwd: str) -> List[Tuple[str, str]]:
     """(path, `reason`) of each test file of an earlier Reviewer that the branch changes or
     deletes: a file on the base that matches `pattern`, against the base, and a file a round on
-    this branch committed (its commit carries `trailer`), against the last such commit."""
+    this branch committed (its commit carries `trailer`), against the last such commit. `base` is a
+    commit the branch is on top of."""
     before: Dict[str, str] = {}
-    for sha, _ in gitops.trailer_commits(base, "HEAD", trailer, cwd):
+    for sha, _ in gitops.trailer_commits(base, head, trailer, cwd):
         before.update({p: sha for p in gitops.commit_paths(sha, cwd)})
         for path in gitops.commit_paths(sha, cwd, "D"):
             before.pop(path, None)
-    fork = gitops.git_ok(["merge-base", base, "HEAD"], cwd).stdout.strip()
-    for status, names in gitops.name_status(base, "HEAD", cwd):
+    for status, names in gitops.name_status(base, head, cwd):
         if status not in ("A", "C") and gitops.matches_any(names[0], [pattern]):
-            before.setdefault(names[0], fork)
+            before.setdefault(names[0], base)
     out = []
     for path in sorted(before):
         old = gitops.file_at(before[path], path, cwd)
