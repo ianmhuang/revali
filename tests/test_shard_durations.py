@@ -340,7 +340,14 @@ class ThisRepository(unittest.TestCase):
     def test_the_two_files_list_the_same_classes(self):
         # they are refreshed together: a class in one only is estimated on the other systems
         self.assertGreater(len(self.linux), 1000)
-        self.assertEqual(sorted(set(self.linux) ^ set(self.durations)), [])
+        self.assertEqual(
+            sorted(set(self.linux) ^ set(self.durations)),
+            [],
+            "these classes are in only one of tests/%s and tests/%s: record both again, each on "
+            "its own system, with the commands in the docstring of tests/run_parallel.py. A class "
+            "whose setUpClass skips on one system has no seconds there: skip in setUp instead."
+            % (DURATIONS_FILE, LINUX_FILE),
+        )
 
     def test_the_docstring_says_how_to_refresh_the_file(self):
         with open(RUNNER, "r", encoding="utf-8") as fh:

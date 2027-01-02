@@ -55,6 +55,8 @@ def over_budget(ids: Sequence[str], durations: Dict[str, float], budget: float) 
             % (len(unlisted), len(counts), per_test),
             "What to do, in this order:",
             "1. Record the times again, on the idle Windows host: %s" % RECORD,
+            "   and with them those of Linux, in tests/durations-linux.json (the docstring of",
+            "   tests/run_parallel.py has both commands).",
             "2. Still over: make slow tests cheaper (CONVENTIONS.md, Test time).",
             "3. Only with the user's approval: raise BUDGET_S in tests/test_time_budget.py, and",
             "   add CI shards in .github/workflows/test.yml if the run has become too long.",

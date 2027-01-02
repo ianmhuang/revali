@@ -3,7 +3,7 @@
 The commands for working on revali itself: its test suite and the scripts in `tools/`.
 
 ```
-python tests/run_parallel.py                        # the suite, one worker per CPU (-j N, or RUN_PARALLEL_JOBS=N); --shard K/N runs one of N parts; --durations-out tests/durations.json refreshes the class times that balance them
+python tests/run_parallel.py                        # the suite, one worker per CPU (-j N, or RUN_PARALLEL_JOBS=N); --shard K/N runs one of N parts; --durations-out FILE records the class times that balance them
 python tests/run_parallel.py tests.test_pipeline    # a module, a class or a test, as for unittest
 python -m unittest discover -s tests -t .           # the same tests, serially
 python tests/fixtures/make_sample_repo.py "<dir>"   # throwaway sample project
@@ -43,8 +43,8 @@ Every leg runs as jobs in parallel, each one shard of the suite (`RUN_PARALLEL_S
   for each other.
 - The shards are balanced by recorded seconds per test class: [tests/durations.json](../tests/durations.json)
   for Windows, [tests/durations-linux.json](../tests/durations-linux.json) for Ubuntu and macOS. Starting a
-  process costs so much more on Windows that one file cannot serve all three. The runner's docstring says how
-  to refresh both.
+  process costs so much more on Windows that one file cannot serve all three. `RUN_PARALLEL_DURATIONS` names
+  the file a run uses, the Windows one by default. The runner's docstring says how to refresh both.
 - [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the seconds recorded on Windows add up to
   more than the suite's budget.
 - revali's own `revali.toml` raises `checks_timeout_min` above the job's `timeout-minutes`; its comment has the

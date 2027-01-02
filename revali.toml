@@ -87,8 +87,11 @@ method = "squash"
 # the runner's faster drive, and macOS as five with two workers per CPU, as Ubuntu: the
 # slowest job of three runs took 8.0, 8.3 and 7.3 minutes (run 53244815378, three
 # attempts). The whole runs took 8.0, 8.4 and 11.1, the last with 5.1 minutes of waiting
-# for a macOS machine. The docs and the workflow point here instead of repeating the
-# figures.
+# for a macOS machine. Since perf/fewer-git-calls revali asks git less: 5.4, 5.3 and 5.4
+# minutes (run 53261215260, three attempts). Since ci/even-shards the class times are recorded
+# again, those for macOS and Ubuntu on Linux: 5.0, 4.9 and 5.2 minutes (run 53269179414, three
+# attempts), and the whole runs 5.1, 5.0 and 9.8, the last with 5.3 minutes of waiting for a
+# macOS machine. The docs and the workflow point here instead of repeating the figures.
 # Keep this above the job's timeout-minutes in .github/workflows/test.yml, so a hung leg is
 # cancelled and reported as failed before merge stops waiting.
 checks_timeout_min = 75
