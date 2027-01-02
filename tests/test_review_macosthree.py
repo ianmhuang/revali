@@ -11,6 +11,10 @@ AC-2: `tests/test_ci_workflow.py` passes on the workflow as committed and report
 on a copy whose macOS leg is not shards 1..3 of 3; the reviewer tests that read the matrix
 report a failure on a copy with the two jobs of before. `tests/test_review_shardtime.py` is
 left out of that: its class lists this repository's suite seven times before its first test.
+
+Since ci-faster-jobs (AC-7, author's change) the leg is five jobs, 1/5 to 5/5, and the copies
+are broken in the last of the five; the classes keep their names, which tests/durations.json
+records.
 """
 
 import importlib
@@ -165,20 +169,20 @@ class ThreeMacosJobs(unittest.TestCase):
         self.legs = legs(self.text)
         self.macos = on(self.legs, "macos")
 
-    def test_three_jobs_on_the_latest_macos_and_python_one_shard_each(self):
-        self.assertEqual(len(self.macos), 3, self.legs)
+    def test_five_jobs_on_the_latest_macos_and_python_one_shard_each(self):
+        self.assertEqual(len(self.macos), 5, self.legs)
         self.assertEqual(
             sorted(self.macos, key=lambda leg: leg.get("shard", "")),
             [
-                {"os": "macos-latest", "python": "3.x", "shard": str(k), "shards": "3"}
-                for k in (1, 2, 3)
+                {"os": "macos-latest", "python": "3.x", "shard": str(k), "shards": "5"}
+                for k in range(1, 6)
             ],
         )
-        self.assertEqual(macos_values(self.text), ["1/3", "2/3", "3/3"])
+        self.assertEqual(macos_values(self.text), ["%d/5" % k for k in range(1, 6)])
 
-    def test_the_three_values_run_every_test_once(self):
+    def test_the_five_values_run_every_test_once(self):
         values = macos_values(self.text)
-        self.assertEqual(values, ["1/3", "2/3", "3/3"])
+        self.assertEqual(values, ["%d/5" % k for k in range(1, 6)])
         tree = Tree(self)
         whole = tree.listed("")
         self.assertEqual(len(whole), Tree.TESTS, whole)
@@ -198,7 +202,7 @@ class ThreeMacosJobs(unittest.TestCase):
         self.assertNotIn("--shard", "\n".join(suite[0]))
 
     def test_the_other_legs_and_the_coreutils_step_are_what_they_were(self):
-        self.assertEqual(len(self.macos), 3, self.legs)
+        self.assertEqual(len(self.macos), 5, self.legs)
         ubuntu = on(self.legs, "ubuntu")
         windows = on(self.legs, "windows")
         # ubuntu-shards AC-2 (author's change): two shard jobs per Python version (was one
@@ -221,8 +225,8 @@ class ThreeMacosJobs(unittest.TestCase):
         self.assertEqual(
             sorted(windows, key=lambda leg: int(leg["shard"])),
             [
-                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "8"}
-                for k in range(1, 9)
+                {"os": "windows-latest", "python": "3.x", "shard": str(k), "shards": "11"}
+                for k in range(1, 12)
             ],
         )
         # ubuntu-shards AC-2 (author's change): was ["", ""]
@@ -231,12 +235,13 @@ class ThreeMacosJobs(unittest.TestCase):
         )
         self.assertEqual(
             sorted(shard_value(self.text, leg) for leg in windows),
-            ["%d/8" % k for k in range(1, 9)],
+            sorted("%d/11" % k for k in range(1, 12)),
         )
-        # four Ubuntu, eight Windows and three macOS jobs, and no other
+        # four Ubuntu, eleven Windows and five macOS jobs, and no other
         # (ubuntu-shards AC-2 (author's change): was two Ubuntu jobs, 11 in all;
-        # ci-windows-8-shards AC-6 (author's change): was six Windows jobs, 13 in all)
-        self.assertEqual(len(self.legs), 15, self.legs)
+        # ci-windows-8-shards AC-6 (author's change): was six Windows jobs, 13 in all;
+        # ci-faster-jobs AC-7 (author's change): was eight Windows and three macOS, 15 in all)
+        self.assertEqual(len(self.legs), 20, self.legs)
         every = steps(self.text)
         brew = [i for i, step in enumerate(every) if any("brew " in ln for ln in step)]
         self.assertEqual(len(brew), 1, every)
@@ -246,7 +251,7 @@ class ThreeMacosJobs(unittest.TestCase):
         self.assertLess(brew[0], suite[0], "coreutils is on PATH before the suite runs")
 
 
-# --- AC-2: copies of the workflow whose macOS leg is not shards 1..3 of 3 ----------------
+# --- AC-2: copies of the workflow whose macOS leg is not shards 1..5 of 5 ----------------
 
 
 def shard_of(entry):
@@ -279,28 +284,31 @@ def the_two_jobs_of_before(entries):
     return [with_field(entry, "shards", 2) for entry in entries[:2]]
 
 
-def the_third_job_missing(entries):
-    return entries[:2]
+def the_last_job_missing(entries):
+    return entries[:-1]
 
 
-def the_third_job_on_shard_one(entries):
-    return entries[:2] + [with_field(entries[2], "shard", 1)]
+def the_last_job_on_shard_one(entries):
+    return entries[:-1] + [with_field(entries[-1], "shard", 1)]
 
 
-def three_jobs_of_four_shards(entries):
-    return [with_field(entry, "shards", 4) for entry in entries]
+def five_jobs_of_six_shards(entries):
+    return [with_field(entry, "shards", 6) for entry in entries]
 
 
-def the_third_job_twice(entries):
-    return entries + entries[2:]
+def the_last_job_twice(entries):
+    return entries + entries[-1:]
 
 
 BROKEN = {
     "the two jobs of before": (the_two_jobs_of_before, ["1/2", "2/2"]),
-    "the third job missing": (the_third_job_missing, ["1/3", "2/3"]),
-    "the third job on shard 1": (the_third_job_on_shard_one, ["1/3", "1/3", "2/3"]),
-    "three jobs of four shards": (three_jobs_of_four_shards, ["1/4", "2/4", "3/4"]),
-    "the third job twice": (the_third_job_twice, ["1/3", "2/3", "3/3", "3/3"]),
+    "the last job missing": (the_last_job_missing, ["1/5", "2/5", "3/5", "4/5"]),
+    "the last job on shard 1": (
+        the_last_job_on_shard_one,
+        ["1/5", "1/5", "2/5", "3/5", "4/5"],
+    ),
+    "five jobs of six shards": (five_jobs_of_six_shards, ["1/6", "2/6", "3/6", "4/6", "5/6"]),
+    "the last job twice": (the_last_job_twice, ["1/5", "2/5", "3/5", "4/5", "5/5", "5/5"]),
 }
 READERS = (
     ("tests.test_review_macosleg", "MacosLeg"),
@@ -340,9 +348,9 @@ class WorkflowTestsCheckTheThreeJobs(unittest.TestCase):
 
     def setUp(self):
         self.good = workflow()
-        self.assertEqual(macos_values(self.good), ["1/3", "2/3", "3/3"])
+        self.assertEqual(macos_values(self.good), ["%d/5" % k for k in range(1, 6)])
 
-    def test_the_authors_tests_accept_the_three_jobs_and_nothing_else(self):
+    def test_the_authors_tests_accept_the_five_jobs_and_nothing_else(self):
         ran, failed, hits = run_on("tests.test_ci_workflow", "Workflow", self.good)
         self.assertGreater(ran, 0)
         self.assertGreater(hits, 0, "the workflow tests read the workflow through open()")

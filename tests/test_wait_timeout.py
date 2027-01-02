@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import time
 import unittest
 from unittest import mock
 
@@ -59,12 +60,31 @@ class Accepted(RepoCase):
         self.assertEqual(pipeline.parse_duration(args.timeout), 540)
 
     def test_zero_looks_once_and_returns(self):
-        with mock.patch.object(pipeline, "owner_alive", return_value=4321):
-            with mock.patch.object(pipeline.time, "sleep") as slept:
-                code, out = run_cli(["wait", "--timeout", "0"])
+        code, out, slept = self.wait_on_a_live_run("0")
         self.assertEqual(code, 4, out)
         self.assertIn("still running (pid 4321)", out)
         slept.assert_not_called()
+
+    def test_a_wait_that_sleeps_is_seen(self):
+        # the check above holds only while this one sees the sleep of `revali wait` itself
+        code, out, slept = self.wait_on_a_live_run("0.01s")
+        self.assertEqual(code, 4, out)
+        slept.assert_called()
+
+    def wait_on_a_live_run(self, timeout):
+        """(exit code, output, the sleeps of pipeline.py). Another part of the process sleeps
+        meanwhile, as `subprocess` does while it waits for a child; that one does not count."""
+
+        def alive(*_args, **_kwargs):
+            time.sleep(0)
+            return 4321
+
+        clock = mock.Mock(wraps=time)
+        clock.sleep = mock.Mock()
+        with mock.patch.object(pipeline, "owner_alive", side_effect=alive):
+            with mock.patch.object(pipeline, "time", clock):
+                code, out = run_cli(["wait", "--timeout", timeout])
+        return code, out, clock.sleep
 
 
 if __name__ == "__main__":

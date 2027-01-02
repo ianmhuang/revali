@@ -3,7 +3,11 @@
 # `revali merge` waits for these checks, so every leg runs as jobs that are each one shard
 # of the suite (`RUN_PARALLEL_SHARD`, see tests/run_parallel.py, which balances them by
 # tests/durations.json) and together run every test once: two for each Ubuntu Python
-# version, eight on Windows and three on macOS. Lint runs on the first Ubuntu 3.x job only.
+# version, eleven on Windows and five on macOS. That is 20, and 5 for macOS, the most a free
+# GitHub account runs at once. Lint runs on the first Ubuntu 3.x job only.
+# macOS and Ubuntu run two workers per CPU, since most tests wait for a process they started;
+# Windows runs one, where starting the process is the work and a second worker gains nothing.
+# On Windows the tests' files go to RUNNER_TEMP, whose drive is faster than the one TEMP is on.
 # The macOS jobs install GNU coreutils first: the sandbox runs each
 # step under `timeout`, and the suite stands this machine's bash in for the sandbox host.
 # revali.toml raises checks_timeout_min above the job's timeout-minutes (its comment has the
@@ -52,47 +56,67 @@ jobs:
           - os: windows-latest
             python: "3.x"
             shard: 1
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 2
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 3
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 4
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 5
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 6
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 7
-            shards: 8
+            shards: 11
           - os: windows-latest
             python: "3.x"
             shard: 8
-            shards: 8
+            shards: 11
+          - os: windows-latest
+            python: "3.x"
+            shard: 9
+            shards: 11
+          - os: windows-latest
+            python: "3.x"
+            shard: 10
+            shards: 11
+          - os: windows-latest
+            python: "3.x"
+            shard: 11
+            shards: 11
           - os: macos-latest
             python: "3.x"
             shard: 1
-            shards: 3
+            shards: 5
           - os: macos-latest
             python: "3.x"
             shard: 2
-            shards: 3
+            shards: 5
           - os: macos-latest
             python: "3.x"
             shard: 3
-            shards: 3
+            shards: 5
+          - os: macos-latest
+            python: "3.x"
+            shard: 4
+            shards: 5
+          - os: macos-latest
+            python: "3.x"
+            shard: 5
+            shards: 5
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -125,5 +149,18 @@ jobs:
           else
             echo "::warning::no git.exe in $bin, the suite runs git through its launcher"
           fi
+      - name: temp files in RUNNER_TEMP
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      # counted first, so that a count that fails ends the job
+      - name: two workers per CPU
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          jobs="$(python -c 'import os; print(2 * (os.cpu_count() or 1))')"
+          echo "RUN_PARALLEL_JOBS=$jobs" >> "$GITHUB_ENV"
       - name: suite
         run: python tests/run_parallel.py

@@ -142,6 +142,7 @@ class Matrix(WorkflowCase):
         # macos-ci AC-2 (author's change): macOS on the latest 3.x is back, as two jobs;
         # macos-three-shards AC-2 (author's change): three.
         # ubuntu-shards AC-2 (author's change): each Ubuntu leg is two shard jobs.
+        # ci-faster-jobs AC-7 (author's change): eleven Windows and five macOS jobs.
         target = tomllib.loads(read("pyproject.toml"))["tool"]["black"]["target-version"]
         self.assertEqual(len(target), 1)
         m = re.fullmatch(r"py(\d)(\d+)", target[0])
@@ -150,8 +151,8 @@ class Matrix(WorkflowCase):
             [(leg["os"], leg["python"]) for leg in self.legs],
             [("ubuntu-latest", pinned)] * 2  # ubuntu-shards AC-2 (author's change)
             + [("ubuntu-latest", "3.x")] * 2  # ubuntu-shards AC-2 (author's change)
-            + [("windows-latest", "3.x")] * 8
-            + [("macos-latest", "3.x")] * 3,  # macos-three-shards AC-2 (author's change)
+            + [("windows-latest", "3.x")] * 11
+            + [("macos-latest", "3.x")] * 5,
         )
 
     def test_legs_drive_runner_and_interpreter(self):
