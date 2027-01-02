@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from tests.helpers import ROOT, rmtree_force
 from tools import line_coverage
@@ -191,6 +192,37 @@ class AFailingSuite(unittest.TestCase):
                 self.assertNotRegex(out, r"\d\s?%")
                 self.assertEqual(tree(root), before)
                 self.assertEqual(os.listdir(temp), [])
+
+
+class AFolderThatStays(unittest.TestCase):
+    def test_the_result_stands_and_the_folder_is_named(self):
+        # AC-7, AC-8, AC-10: the system refuses to delete the temporary folder, as Windows does
+        # while a process has a file in it open. The suite's own result must still come out
+        tmp = tempfile.mkdtemp(prefix="revali review coverage ")
+        self.addCleanup(rmtree_force, tmp)
+        root = os.path.join(tmp, "checkout")
+        make_checkout(root, passing=PASSING)
+        for suite, expected in ((0, 0), (1, 1)):
+            temp = os.path.join(tmp, "temp %d" % suite)
+            os.mkdir(temp)
+            out, err = io.StringIO(), io.StringIO()
+            done = subprocess.CompletedProcess([], suite)
+            with (
+                self.subTest(suite=suite),
+                mock.patch.object(tempfile, "tempdir", temp),
+                mock.patch.object(line_coverage.sys, "monitoring", object(), create=True),
+                mock.patch.object(line_coverage.subprocess, "run", return_value=done),
+                mock.patch.object(line_coverage.shutil, "rmtree"),
+                mock.patch.object(line_coverage, "REMOVE_PAUSE_S", 0),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                code = line_coverage.main(["--root", root])
+                self.assertEqual(code, expected, err.getvalue())
+                left = os.listdir(temp)
+                self.assertEqual(len(left), 1)
+                self.assertIn(os.path.join(temp, left[0]), err.getvalue())
+                self.assertEqual("%" in out.getvalue(), suite == 0, out.getvalue())
 
 
 class AnOlderPython(unittest.TestCase):
