@@ -104,7 +104,7 @@ class EveryArgumentHasAHelpText(unittest.TestCase):
         "init": {"author"},  # feature/init; --author: M3.55.2
         "release": {"version", "notes", "dry_run"},  # feature/release
         "badges": set(),  # feature/badges-command
-        "stats": {"by", "since", "repo"},  # feature/stats-trend; M3.60
+        "stats": {"by", "since", "repo", "quality"},  # feature/stats-trend; M3.60; M3.96.1
         "version": set(),
     }
 
