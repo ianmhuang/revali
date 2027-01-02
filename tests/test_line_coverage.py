@@ -145,6 +145,29 @@ class Measured(unittest.TestCase):
         self.assertEqual(run.call_args_list, [])
         self.assertIn("needs Python 3.12 or newer, this is 3.11.9", err.getvalue())
 
+    def test_a_folder_in_use_is_tried_again_and_then_named(self):
+        # PR #219 round 1 F1: Windows deletes no file that a process which outlived the suite
+        # has open. That must not cost the figures or end in a traceback
+        for failures, said in ((3, ""), (99, "could not delete %s: " % self.temp)):
+            calls, err = [], io.StringIO()
+
+            def rmtree(path, ignore_errors, calls=calls, failures=failures):
+                self.assertTrue(ignore_errors)
+                calls.append(path)
+                if len(calls) > failures:
+                    os.rmdir(path)
+
+            with (
+                self.subTest(failures=failures),
+                mock.patch.object(line_coverage.shutil, "rmtree", rmtree),
+                mock.patch.object(line_coverage, "REMOVE_PAUSE_S", 0),
+                contextlib.redirect_stderr(err),
+            ):
+                os.makedirs(self.temp, exist_ok=True)
+                line_coverage.remove(self.temp)
+                self.assertEqual(len(calls), min(failures + 1, line_coverage.REMOVE_TRIES))
+                self.assertEqual(err.getvalue()[: len(said) or None], said)
+
     def test_a_folder_without_revali_is_refused(self):
         err = io.StringIO()
         with (

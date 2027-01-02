@@ -1,7 +1,8 @@
 # Making CI faster
 
 `revali merge` waits for your project's CI, so a slow CI is a slow merge. This page is what worked in
-revali's own repository, where the slowest job went from 12 minutes to 5 with every test kept.
+revali's own repository, where the last round of changes took the slowest job from 12 minutes to 5 with every
+test kept.
 
 The numbers here are revali's: a Python suite of about 6,800 tests that mostly start `git`. They show which
 kind of change is worth a try; yours will differ, so measure before and after each one.
@@ -40,7 +41,9 @@ gh api "repos/{owner}/{repo}/actions/runs/<run id>/jobs?per_page=100" --jq '[.jo
 | the processor is idle while the tests run | two test processes per processor | 12% less on macOS, 5 to 27% on Ubuntu; nothing on Windows |
 | tests write many small files on GitHub's Windows machines | point `TEMP` and `TMP` at `RUNNER_TEMP`, which is on another drive | 6 to 15% less on AMD processors, nothing clear on Intel |
 
-Starting a process is what costs most on Windows, so the rows about starts help there first.
+- The first three rows are from November 2026. The suite then grew until the slowest job took 12 minutes, and
+  the other rows, with the times recorded again, brought it to 5 in January 2027.
+- Starting a process is what costs most on Windows, so the rows about starts help there first.
 
 ## Check that nothing was lost
 

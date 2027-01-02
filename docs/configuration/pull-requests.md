@@ -5,7 +5,7 @@ label a PR gets, which badges a README shows, and the reminder about long docume
 
 ## Required CI checks
 
-When that wait is long, [Making CI faster](../faster-ci.md) has what worked in revali's repository.
+When the wait for CI is long, [Making CI faster](../faster-ci.md) has what worked in revali's repository.
 
 `revali merge` waits until no check of the PR is pending, and a skipped check does not hold it. That
 is too early in a project whose CI skips its tests on a draft PR: just after the PR is marked ready,

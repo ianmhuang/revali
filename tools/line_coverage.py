@@ -17,13 +17,16 @@ the one this runs on counts as not run.
 import argparse
 import collections
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_ENV = "REVALI_COVERAGE_OUT"
 PACKAGE_ENV = "REVALI_COVERAGE_PACKAGE"
+REMOVE_TRIES, REMOVE_PAUSE_S = 10, 0.5
 
 # Written as sitecustomize.py to a folder on PYTHONPATH, which Python imports at every start. It
 # keeps its own references, since tests replace functions of `os`, and writes each line at once,
@@ -118,6 +121,18 @@ def report(package, ran):
     return out
 
 
+def remove(folder):
+    """Delete the temporary folder. Windows refuses while a process that outlived the suite still
+    has its file there open: wait a few seconds for it, then say what is left."""
+    for left in reversed(range(REMOVE_TRIES)):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder):
+            return
+        if left:
+            time.sleep(REMOVE_PAUSE_S)
+    print("could not delete %s: a process still uses it" % folder, file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Which lines of revali/ the test suite runs.")
     parser.add_argument("-j", "--jobs", type=int, help="worker processes, as for the suite")
@@ -137,7 +152,8 @@ def main(argv=None):
     command = [sys.executable, runner, "-s", tests, "-t", root]
     if args.jobs is not None:
         command += ["-j", str(args.jobs)]
-    with tempfile.TemporaryDirectory(prefix="revali-coverage-") as tmp:
+    tmp = tempfile.mkdtemp(prefix="revali-coverage-")
+    try:
         hook, out = os.path.join(tmp, "hook"), os.path.join(tmp, "out")
         os.mkdir(hook)
         os.mkdir(out)
@@ -152,6 +168,8 @@ def main(argv=None):
             print("the suite failed, so there is no coverage to give", file=sys.stderr)
             return 1
         print("\n".join(report(package, lines_run(out))))
+    finally:
+        remove(tmp)
     return 0
 
 
