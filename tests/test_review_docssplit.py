@@ -26,6 +26,7 @@ DOCS = (
     "development.md",
     "getting-started.md",
     "author-tools.md",
+    "faster-ci.md",
 )
 
 
