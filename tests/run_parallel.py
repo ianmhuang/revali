@@ -27,24 +27,30 @@ directories (the defaults are this repository's `tests/` and root).
 the collected classes are split into N shards the way they are split over workers, so N
 runs with K = 1..N on the same tree run every test exactly once (CI runs every leg this
 way: two jobs per Ubuntu Python version, eleven on Windows, five on macOS). A module that
-does not import is reported by shard 1 only. Neither variable is passed on to the workers,
-so a test that starts this runner itself is not sharded by it and has its own worker count.
+does not import is reported by shard 1 only. No RUN_PARALLEL_ variable is passed on to the
+workers, so a test that starts this runner itself is not sharded by it and has its own worker
+count.
 
 Classes are placed by weight, heaviest first onto the least loaded worker or shard. The
 weight is a class's seconds in `durations.json` in the start directory, its setUpClass and
-tearDownClass included, module fixtures not. A class the file
-does not list weighs its test count times the median seconds per test of the listed classes.
-Without a usable file, every class weighs its test count. `--durations-out FILE` writes the
+tearDownClass included, module fixtures not. The environment variable RUN_PARALLEL_DURATIONS
+names another file there. A class the file does not list weighs its test count times the
+median seconds per test of the listed classes. Without a usable file, every class weighs its
+test count; a RUN_PARALLEL_DURATIONS that names no file is refused, since a typo would
+otherwise only show as uneven shards. `--durations-out FILE` writes the
 seconds of each class this run ran, and only those: a shard or a run given names writes a
 smaller file, and so does a run where a module does not import or a setUpClass fails. When
 a worker leaves no result the file is not written, so a lost worker does not drop its
-classes from a refresh. The same file also spreads classes over the workers of a
-Linux run, whose relative class times were not measured. To refresh the committed file
-after the suite has changed, run the whole suite, unsharded and with every test passing, on
-the Windows host (its seconds balance the shard jobs of every CI leg, the Ubuntu and macOS
-ones included):
+classes from a refresh.
+
+Two files are committed, because starting a process costs so much more on Windows that its
+seconds say little about the other systems: `durations.json` for the Windows jobs, and
+`durations-linux.json` for the Ubuntu and macOS ones. To refresh them after the suite has
+changed, run the whole suite, unsharded and with every test passing, on an idle Windows
+machine and on an idle Linux one (WSL will do):
 
     python tests/run_parallel.py --durations-out tests/durations.json
+    python tests/run_parallel.py --durations-out tests/durations-linux.json
 """
 
 import argparse
@@ -65,6 +71,7 @@ ROOT = os.path.dirname(HERE)
 
 JOBS_ENV = "RUN_PARALLEL_JOBS"
 SHARD_ENV = "RUN_PARALLEL_SHARD"
+DURATIONS_ENV = "RUN_PARALLEL_DURATIONS"
 DURATIONS_FILE = "durations.json"
 COUNT_KEYS = ("failures", "errors", "skipped", "expected failures", "unexpected successes")
 FAILING_KEYS = ("failures", "errors", "unexpected successes")
@@ -123,6 +130,16 @@ def load_durations(path: str) -> Dict[str, float]:
         if math.isfinite(seconds) and seconds >= 0:
             out[str(name)] = seconds
     return out
+
+
+def durations_path(start_dir: str, environ=os.environ) -> str:
+    """The durations file in `start_dir` that RUN_PARALLEL_DURATIONS names when set and not
+    blank, else `durations.json`, which may be missing."""
+    name = (environ.get(DURATIONS_ENV) or "").strip()
+    path = os.path.join(start_dir, name or DURATIONS_FILE)
+    if name and not os.path.isfile(path):
+        raise SystemExit("%s=%r: no such file in %s" % (DURATIONS_ENV, name, start_dir))
+    return path
 
 
 def class_weights(ids: Sequence[str], durations: Dict[str, float]) -> Optional[Dict[str, float]]:
@@ -358,7 +375,7 @@ def main(argv=None) -> int:
     broken = [t for t in tests if is_failed_import(t)]
     ids = [t.id() for t in tests if not is_failed_import(t)]
     collected = len(ids)
-    weights = class_weights(ids, load_durations(os.path.join(start_dir, DURATIONS_FILE)))
+    weights = class_weights(ids, load_durations(durations_path(start_dir)))
     if part:
         ids = select_shard(ids, *part, weights)
         if part[0] != 1:
@@ -378,9 +395,10 @@ def main(argv=None) -> int:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"  # the logs are read back as UTF-8
     env["PYTHONUTF8"] = "1"
-    # this run's shard and worker count, not those of a runner a test starts
+    # this run's shard, worker count and durations, not those of a runner a test starts
     env.pop(SHARD_ENV, None)
     env.pop(JOBS_ENV, None)
+    env.pop(DURATIONS_ENV, None)
     buckets = shard(ids, args.jobs, weights)
     seconds: Dict[str, float] = {}
     silent = 0  # workers that ended without writing their result

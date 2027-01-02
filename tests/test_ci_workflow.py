@@ -193,7 +193,19 @@ class Workflow(unittest.TestCase):
         self.assertIn(command + "  ", read("docs", "development.md"))
         suite = self.text.split("- name: suite\n", 1)[1]
         self.assertNotIn("if:", suite)
-        self.assertRegex(suite, r"^\s*run: %s\s*$" % re.escape(command))
+        # the step is the command and, since M3.96.3.4.4, the class times it takes: nothing
+        # else. `windows && '' || 'x'` would give 'x' on every system: '' is false there
+        lines = [ln.strip() for ln in suite.splitlines() if ln.strip()]
+        self.assertEqual(
+            [ln for ln in lines if not ln.startswith("#")],
+            [
+                "env:",
+                "RUN_PARALLEL_DURATIONS: "
+                "${{ runner.os != 'Windows' && 'durations-linux.json' || '' }}",
+                "run: %s" % command,
+            ],
+        )
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "tests", "durations-linux.json")))
 
     def test_no_git_identity_is_configured(self):
         # AC-5: the suite sets its own identity; the workflow does not

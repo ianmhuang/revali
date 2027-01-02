@@ -41,10 +41,12 @@ Every leg runs as jobs in parallel, each one shard of the suite (`RUN_PARALLEL_S
 
 - The 20 jobs, 5 of them macOS, are all a free GitHub account runs at once, so two runs at the same time wait
   for each other.
-- The shards are balanced by the seconds per test class recorded in
-  [tests/durations.json](../tests/durations.json) (the runner's docstring says how to refresh it).
-- [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the same seconds add up to more than the
-  suite's budget.
+- The shards are balanced by recorded seconds per test class: [tests/durations.json](../tests/durations.json)
+  for Windows, [tests/durations-linux.json](../tests/durations-linux.json) for Ubuntu and macOS. Starting a
+  process costs so much more on Windows that one file cannot serve all three. The runner's docstring says how
+  to refresh both.
+- [tests/test_time_budget.py](../tests/test_time_budget.py) fails when the seconds recorded on Windows add up to
+  more than the suite's budget.
 - revali's own `revali.toml` raises `checks_timeout_min` above the job's `timeout-minutes`; its comment has the
   measured times.
 - A leg's time depends on the runner it lands on, so every leg prints the CPU model and the logical processor

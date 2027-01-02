@@ -24,9 +24,9 @@ from tests.run_parallel import DURATIONS_FILE, SHARD_ENV, class_of, load_duratio
 RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 RECORD = "python tests/run_parallel.py --durations-out tests/%s" % DURATIONS_FILE
 
-# 1.25 times the 12965 s recorded on 2026-12-20. Raise it only with the user's approval
-# (CONVENTIONS.md, Test time).
-BUDGET_S = 16200
+# 1.25 times the 9532 s recorded on 2027-01-02, to the nearest 100. Raise it only with the
+# user's approval (CONVENTIONS.md, Test time).
+BUDGET_S = 11900
 
 
 def over_budget(ids: Sequence[str], durations: Dict[str, float], budget: float) -> str:
@@ -132,6 +132,12 @@ class ThisSuite(unittest.TestCase):
         problem = over_budget(ids, durations, BUDGET_S)
         if problem:
             self.fail(problem)
+
+    def test_the_budget_is_at_most_a_quarter_over_the_recorded_total(self):
+        # a recording that got faster lowers the budget, or what was won may be lost unseen
+        total = sum(load_durations(os.path.join(ROOT, "tests", DURATIONS_FILE)).values())
+        limit = round(1.25 * total / 100) * 100
+        self.assertLessEqual(BUDGET_S, limit, "lower BUDGET_S to %d" % limit)
 
 
 if __name__ == "__main__":

@@ -8,9 +8,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from tests.helpers import ROOT, rmtree_force
 from tests.run_parallel import (
+    DURATIONS_ENV,
     DURATIONS_FILE,
     SHARD_ENV,
     class_weights,
@@ -21,9 +23,15 @@ from tests.run_parallel import (
 
 RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 
-# (shards, workers in each) of .github/workflows/test.yml: 4 CPUs on Windows and Ubuntu, 3 on
-# macOS, and two workers per CPU on the last two
-CI_JOBS = {"windows": (11, 4), "macos": (5, 6), "ubuntu": (2, 8)}
+LINUX_FILE = "durations-linux.json"
+
+# (shards, workers in each, class times) of .github/workflows/test.yml: 4 CPUs on Windows and
+# Ubuntu, 3 on macOS, and two workers per CPU on the last two
+CI_JOBS = {
+    "windows": (11, 4, DURATIONS_FILE),
+    "macos": (5, 6, LINUX_FILE),
+    "ubuntu": (2, 8, LINUX_FILE),
+}
 
 # one slow class of one test, two fast classes of five
 UNEVEN = """
@@ -197,6 +205,26 @@ class Runner(unittest.TestCase):
         self.tree.durations({SLOW: 30.0, FAST_A: 1.0, FAST_B: 1.0})
         self.assertEqual(self.shard_classes(2), [[FAST_A, FAST_B], [SLOW]])
 
+    def test_the_variable_names_another_file(self):
+        self.tree.durations({SLOW: 30.0, FAST_A: 1.0, FAST_B: 1.0})
+        with open(os.path.join(self.tree.tests, "other.json"), "w", encoding="utf-8") as fh:
+            json.dump({SLOW: 1.0, FAST_A: 1.0, FAST_B: 30.0}, fh)
+        for name, expected in (
+            ("other.json", [[FAST_A, SLOW], [FAST_B]]),
+            ("", [[FAST_A, FAST_B], [SLOW]]),
+            ("  ", [[FAST_A, FAST_B], [SLOW]]),
+        ):
+            with self.subTest(name=name), mock.patch.dict(os.environ, {DURATIONS_ENV: name}):
+                self.assertEqual(self.shard_classes(2), expected)
+
+    def test_a_variable_that_names_no_file_is_refused(self):
+        with mock.patch.dict(os.environ, {DURATIONS_ENV: "typo.json"}):
+            code, out = self.tree.run()
+        self.assertEqual(code, 1, out)
+        self.assertIn("%s='typo.json': no such file in " % DURATIONS_ENV, out)
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("worker(s)", out)
+
     def test_a_bad_file_splits_by_count_and_fails_nothing(self):
         by_count = self.shard_classes(2)
         for data in (b"{broken", b"[]", b"\xe9\xe9", {"tests.other.Case": 5.0}):
@@ -272,6 +300,7 @@ class ThisRepository(unittest.TestCase):
             raise AssertionError(res.stderr)
         cls.everything = [line.strip() for line in res.stdout.splitlines() if line.strip()]
         cls.durations = load_durations(os.path.join(ROOT, "tests", DURATIONS_FILE))
+        cls.linux = load_durations(os.path.join(ROOT, "tests", LINUX_FILE))
 
     def test_the_committed_file_gives_weights(self):
         self.assertIsNotNone(class_weights(self.everything, self.durations))
@@ -283,18 +312,20 @@ class ThisRepository(unittest.TestCase):
         self.assertTrue(all(parts))
 
     def test_the_workers_of_every_ci_shard_are_about_even(self):
-        # M3.96.3.4.4: a run takes as long as its slowest worker. (shards, workers per job)
-        weights = class_weights(self.everything, self.durations)
-
-        def seconds(ids):
-            return sum(weights[name] for name in classes_in(ids))
-
-        for system, (shards, workers) in CI_JOBS.items():
+        # M3.96.3.4.4: a run takes as long as its slowest worker
+        # before it, one file served all three systems and was two weeks old
+        for system, (shards, workers, name) in CI_JOBS.items():
+            weights = class_weights(
+                self.everything, self.linux if name == LINUX_FILE else self.durations
+            )
             parts = [
                 select_shard(self.everything, k, shards, weights) for k in range(1, shards + 1)
             ]
             loads = [
-                (seconds(ids), max(weights[name] for name in classes_in(ids)))
+                (
+                    sum(weights[cls] for cls in classes_in(ids)),
+                    max(weights[cls] for cls in classes_in(ids)),
+                )
                 for part in parts
                 for ids in shard(part, workers, weights)
             ]
@@ -305,10 +336,16 @@ class ThisRepository(unittest.TestCase):
                     # one class cannot be split, so a worker that holds only it is fine
                     self.assertLessEqual(load, max(1.1 * mean, longest + 0.01))
 
+    def test_the_two_files_list_the_same_classes(self):
+        # they are refreshed together: a class in one only is estimated on the other systems
+        self.assertGreater(len(self.linux), 1000)
+        self.assertEqual(sorted(set(self.linux) ^ set(self.durations)), [])
+
     def test_the_docstring_says_how_to_refresh_the_file(self):
         with open(RUNNER, "r", encoding="utf-8") as fh:
             text = fh.read()
-        self.assertIn("--durations-out tests/%s" % DURATIONS_FILE, text)
+        for name in (DURATIONS_FILE, LINUX_FILE):
+            self.assertIn("--durations-out tests/%s\n" % name, text)
 
 
 if __name__ == "__main__":

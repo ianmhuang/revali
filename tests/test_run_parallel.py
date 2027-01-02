@@ -269,6 +269,7 @@ class EnvCase(unittest.TestCase):
     def test_the_runners_variables_stop_at_the_runner(self):
         self.assertNotIn("RUN_PARALLEL_SHARD", os.environ)
         self.assertNotIn("RUN_PARALLEL_JOBS", os.environ)
+        self.assertNotIn("RUN_PARALLEL_DURATIONS", os.environ)
 """
 
 
@@ -365,7 +366,9 @@ class Shards(unittest.TestCase):
 
     def test_the_variables_are_not_passed_to_the_workers(self):
         t = self.tree(test_env=NO_VARIABLE_IN_WORKERS)
-        code, out = t.run(env={SHARD_ENV: "1/1", "RUN_PARALLEL_JOBS": "2"})
+        t.write("other.json", "{}")
+        env = {SHARD_ENV: "1/1", "RUN_PARALLEL_JOBS": "2", "RUN_PARALLEL_DURATIONS": "other.json"}
+        code, out = t.run(env=env)
         self.assertEqual(code, 0, out)
         self.assertRegex(last_lines(out)[0], r"^Ran 1 tests in .*\(shard 1 of 1\)$")
 
