@@ -27,23 +27,30 @@ directories (the defaults are this repository's `tests/` and root).
 the collected classes are split into N shards the way they are split over workers, so N
 runs with K = 1..N on the same tree run every test exactly once (CI runs every leg this
 way: two jobs per Ubuntu Python version, eleven on Windows, five on macOS). A module that
-does not import is reported by shard 1 only. Neither variable is passed on to the workers,
-so a test that starts this runner itself is not sharded by it and has its own worker count.
+does not import is reported by shard 1 only. No RUN_PARALLEL_ variable is passed on to the
+workers, so a test that starts this runner itself is not sharded by it and has its own worker
+count.
 
 Classes are placed by weight, heaviest first onto the least loaded worker or shard. The
-weight is a class's seconds in `durations.json` in the start directory. A class the file
-does not list weighs its test count times the median seconds per test of the listed classes.
-Without a usable file, every class weighs its test count. `--durations-out FILE` writes the
+weight is a class's seconds in `durations.json` in the start directory, its setUpClass and
+tearDownClass included, module fixtures not. The environment variable RUN_PARALLEL_DURATIONS
+names another file there. A class the file does not list weighs its test count times the
+median seconds per test of the listed classes. Without a usable file, every class weighs its
+test count; a RUN_PARALLEL_DURATIONS that names no file is refused, since a typo would
+otherwise only show as uneven shards. `--durations-out FILE` writes the
 seconds of each class this run ran, and only those: a shard or a run given names writes a
 smaller file, and so does a run where a module does not import or a setUpClass fails. When
 a worker leaves no result the file is not written, so a lost worker does not drop its
-classes from a refresh. The same file also spreads classes over the workers of a
-Linux run, whose relative class times were not measured. To refresh the committed file
-after the suite has changed, run the whole suite, unsharded and with every test passing, on
-the Windows host (its seconds balance the shard jobs of every CI leg, the Ubuntu and macOS
-ones included):
+classes from a refresh.
+
+Two files are committed, because starting a process costs so much more on Windows that its
+seconds say little about the other systems: `durations.json` for the Windows jobs, and
+`durations-linux.json` for the Ubuntu and macOS ones. To refresh them after the suite has
+changed, run the whole suite, unsharded and with every test passing, on an idle Windows
+machine and on an idle Linux one (WSL will do):
 
     python tests/run_parallel.py --durations-out tests/durations.json
+    python tests/run_parallel.py --durations-out tests/durations-linux.json
 """
 
 import argparse
@@ -64,6 +71,7 @@ ROOT = os.path.dirname(HERE)
 
 JOBS_ENV = "RUN_PARALLEL_JOBS"
 SHARD_ENV = "RUN_PARALLEL_SHARD"
+DURATIONS_ENV = "RUN_PARALLEL_DURATIONS"
 DURATIONS_FILE = "durations.json"
 COUNT_KEYS = ("failures", "errors", "skipped", "expected failures", "unexpected successes")
 FAILING_KEYS = ("failures", "errors", "unexpected successes")
@@ -122,6 +130,16 @@ def load_durations(path: str) -> Dict[str, float]:
         if math.isfinite(seconds) and seconds >= 0:
             out[str(name)] = seconds
     return out
+
+
+def durations_path(start_dir: str, environ=os.environ) -> str:
+    """The durations file in `start_dir` that RUN_PARALLEL_DURATIONS names when set and not
+    blank, else `durations.json`, which may be missing."""
+    name = (environ.get(DURATIONS_ENV) or "").strip()
+    path = os.path.join(start_dir, name or DURATIONS_FILE)
+    if name and not os.path.isfile(path):
+        raise SystemExit("%s=%r: no such file in %s" % (DURATIONS_ENV, name, start_dir))
+    return path
 
 
 def class_weights(ids: Sequence[str], durations: Dict[str, float]) -> Optional[Dict[str, float]]:
@@ -202,15 +220,20 @@ def counts_of(result: unittest.TestResult) -> Dict[str, int]:
 
 
 class TimedResult(unittest.TextTestResult):
-    """A text result that also keeps each class's seconds: from the start of its first test
-    to the end of its last one, in this worker."""
+    """A text result that also keeps each class's seconds in this worker: from the start of its
+    setUpClass to the end of its tearDownClass when a `TimedSuite` runs the tests. A class of
+    which no test started has none."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.setups: Dict[str, float] = {}
         self.spans: Dict[str, List[float]] = {}
+        self.current: Optional[str] = None  # the class of the last test that started
 
     def startTest(self, test):
-        self.spans.setdefault(class_of(test.id()), [time.monotonic(), 0.0])
+        self.current = class_of(test.id())
+        began = self.setups.get(self.current, time.monotonic())
+        self.spans.setdefault(self.current, [began, 0.0])
         super().startTest(test)
 
     def stopTest(self, test):
@@ -223,6 +246,23 @@ class TimedResult(unittest.TextTestResult):
         return {name: round(max(0.0, end - start), 2) for name, (start, end) in self.spans.items()}
 
 
+class TimedSuite(unittest.TestSuite):
+    """A suite that tells its `TimedResult` when a class's fixtures run. unittest has no public
+    hook for them; these two methods are called before every test, and the second one once more
+    after the last. Without them a class's seconds would only lose its fixtures."""
+
+    def _handleClassSetUp(self, test, result):
+        result.setups.setdefault(class_of(test.id()), time.monotonic())
+        super()._handleClassSetUp(test, result)
+
+    def _tearDownPreviousClass(self, test, result):
+        super()._tearDownPreviousClass(test, result)
+        done = result.current
+        if done is not None and (test is None or class_of(test.id()) != done):
+            result.spans[done][1] = time.monotonic()
+            result.current = None  # module fixtures and the next class are not its own
+
+
 def run_worker_mode(ids_file: str, top: str) -> int:
     """`--worker`: run the ids listed in the file the way `python -m unittest <ids>` would,
     then write the counts and each class's seconds to `<ids_file>.json` for the parent."""
@@ -230,7 +270,9 @@ def run_worker_mode(ids_file: str, top: str) -> int:
         sys.path.insert(0, top)
     with open(ids_file, "r", encoding="utf-8") as fh:
         ids = [line.strip() for line in fh if line.strip()]
-    suite = unittest.TestLoader().loadTestsFromNames(ids)
+    loader = unittest.TestLoader()
+    loader.suiteClass = TimedSuite
+    suite = loader.loadTestsFromNames(ids)
     result = unittest.TextTestRunner(verbosity=1, resultclass=TimedResult).run(suite)
     record = counts_of(result)
     record["ran"] = result.testsRun
@@ -333,7 +375,7 @@ def main(argv=None) -> int:
     broken = [t for t in tests if is_failed_import(t)]
     ids = [t.id() for t in tests if not is_failed_import(t)]
     collected = len(ids)
-    weights = class_weights(ids, load_durations(os.path.join(start_dir, DURATIONS_FILE)))
+    weights = class_weights(ids, load_durations(durations_path(start_dir)))
     if part:
         ids = select_shard(ids, *part, weights)
         if part[0] != 1:
@@ -353,9 +395,10 @@ def main(argv=None) -> int:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"  # the logs are read back as UTF-8
     env["PYTHONUTF8"] = "1"
-    # this run's shard and worker count, not those of a runner a test starts
+    # this run's shard, worker count and durations, not those of a runner a test starts
     env.pop(SHARD_ENV, None)
     env.pop(JOBS_ENV, None)
+    env.pop(DURATIONS_ENV, None)
     buckets = shard(ids, args.jobs, weights)
     seconds: Dict[str, float] = {}
     silent = 0  # workers that ended without writing their result

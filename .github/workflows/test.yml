@@ -2,7 +2,7 @@
 # opens a draft PR for each review, so a pull_request trigger would run every push twice.
 # `revali merge` waits for these checks, so every leg runs as jobs that are each one shard
 # of the suite (`RUN_PARALLEL_SHARD`, see tests/run_parallel.py, which balances them by
-# tests/durations.json) and together run every test once: two for each Ubuntu Python
+# recorded class times) and together run every test once: two for each Ubuntu Python
 # version, eleven on Windows and five on macOS. That is 20, and 5 for macOS, the most a free
 # GitHub account runs at once. Lint runs on the first Ubuntu 3.x job only.
 # macOS and Ubuntu run two workers per CPU, since most tests wait for a process they started;
@@ -169,4 +169,7 @@ jobs:
           jobs="$(python -c 'import os; print(2 * (os.cpu_count() or 1))')"
           echo "RUN_PARALLEL_JOBS=$jobs" >> "$GITHUB_ENV"
       - name: suite
+        env:
+          # the class times that balance the shards; empty is tests/durations.json, from Windows
+          RUN_PARALLEL_DURATIONS: ${{ runner.os != 'Windows' && 'durations-linux.json' || '' }}
         run: python tests/run_parallel.py

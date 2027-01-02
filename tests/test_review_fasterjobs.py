@@ -175,7 +175,8 @@ class Jobs(unittest.TestCase):
         self.assertEqual(len(self.jobs), 20)
 
     def test_the_jobs_of_each_system_run_the_suite_once(self):
-        # AC-2: on the suite as it is, split the way the runner splits it in each job
+        # AC-2: on the suite as it is, split by the class times of the Windows jobs. The macOS
+        # and Ubuntu jobs have their own since ci/even-shards: see tests/test_shard_durations.py
         res = subprocess.run(
             [sys.executable, RUNNER, "--list"],
             cwd=ROOT,

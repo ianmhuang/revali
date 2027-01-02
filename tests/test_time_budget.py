@@ -6,9 +6,9 @@ seconds grew by 37% and nothing said so. `BUDGET_S` is the one place that holds 
 is in the seconds of tests/durations.json, the sum over the test classes as the Windows host
 recorded them, so it does not depend on the machine the suite runs on.
 
-A class's seconds run from the start of its first test to the end of its last one
-(`TimedResult` in tests/run_parallel.py), so `setUpClass`, `tearDownClass` and module fixtures
-are not in them, and the budget does not see what they cost.
+A class's seconds run from the start of its `setUpClass` to the end of its `tearDownClass`
+(`TimedSuite` in tests/run_parallel.py). Module fixtures are not in them, and the budget does
+not see what they cost.
 """
 
 import os
@@ -24,9 +24,9 @@ from tests.run_parallel import DURATIONS_FILE, SHARD_ENV, class_of, load_duratio
 RUNNER = os.path.join(ROOT, "tests", "run_parallel.py")
 RECORD = "python tests/run_parallel.py --durations-out tests/%s" % DURATIONS_FILE
 
-# 1.25 times the 12965 s recorded on 2026-12-20. Raise it only with the user's approval
-# (CONVENTIONS.md, Test time).
-BUDGET_S = 16200
+# 1.25 times the 9532 s recorded on 2027-01-02, to the nearest 100. Raise it only with the
+# user's approval (CONVENTIONS.md, Test time).
+BUDGET_S = 11900
 
 
 def over_budget(ids: Sequence[str], durations: Dict[str, float], budget: float) -> str:
@@ -55,6 +55,8 @@ def over_budget(ids: Sequence[str], durations: Dict[str, float], budget: float) 
             % (len(unlisted), len(counts), per_test),
             "What to do, in this order:",
             "1. Record the times again, on the idle Windows host: %s" % RECORD,
+            "   and with them those of Linux, in tests/durations-linux.json (the docstring of",
+            "   tests/run_parallel.py has both commands).",
             "2. Still over: make slow tests cheaper (CONVENTIONS.md, Test time).",
             "3. Only with the user's approval: raise BUDGET_S in tests/test_time_budget.py, and",
             "   add CI shards in .github/workflows/test.yml if the run has become too long.",
@@ -132,6 +134,12 @@ class ThisSuite(unittest.TestCase):
         problem = over_budget(ids, durations, BUDGET_S)
         if problem:
             self.fail(problem)
+
+    def test_the_budget_is_at_most_a_quarter_over_the_recorded_total(self):
+        # a recording that got faster lowers the budget, or what was won may be lost unseen
+        total = sum(load_durations(os.path.join(ROOT, "tests", DURATIONS_FILE)).values())
+        limit = round(1.25 * total / 100) * 100
+        self.assertLessEqual(BUDGET_S, limit, "lower BUDGET_S to %d" % limit)
 
 
 if __name__ == "__main__":
